@@ -36,7 +36,7 @@ function regrasTopo(css) {
   return out;
 }
 function css() {
-  const base = ler('app.css') + ler('animacoes.css');
+  const base = ler('app.css') + ler('animacoes.css') + ler('design.css');
   const sem = base.replace(/\/\*[\s\S]*?\*\//g, '');
   const escuras = regrasTopo(sem).map((r) => r.trim()).filter((r) => r.startsWith(':root[data-theme="dark"]'));
   const espelho = escuras.map((r) => {
@@ -50,10 +50,12 @@ function css() {
 const seguro = (js) => js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const programa = seguro([config, nucleo(), ...UI.map(ler)].join('\n'));
 const corpoApp = `<div id="app"><div class="splash"><img src="${png('emblema.png')}" alt=""></div></div>\n<div id="toasts" aria-live="polite"></div>`;
+const FONTES_CSS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap">';
 const scripts = CDN.map((u) => `<script src="${u}"></script>`).join('\n');
 const titulo = `${firma.nome}`;
 
 const artifact = `<title>${titulo}</title>
+${FONTES_CSS}
 <style>
 ${css()}
 </style>
@@ -72,6 +74,7 @@ const completo = `<!doctype html>
 <meta name="robots" content="noindex, nofollow">
 <title>${titulo}</title>
 <link rel="icon" type="image/png" href="${png('favicon.png')}">
+${FONTES_CSS}
 <style>
 ${css()}
 </style>

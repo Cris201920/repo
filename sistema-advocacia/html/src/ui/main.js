@@ -50,7 +50,7 @@ async function entrar(master) {
   await Dados.abrir(master, B, B.usuario.id);
   S.usuario = { id: B.usuario.id, nome: B.usuario.nome, papel: B.podeAdmin ? 'admin' : 'advogado', email: '' };
   LocalAPI.definirUsuario(S.usuario);
-  Dados.aoMudar(aoMudarDados);
+  Dados.aoMudar(aoMudarDados); Dados.aoErro((er) => registrarFalhaSync(er && er.message));
   renderShell(); await carregarOpcoes().catch(() => {});
   if (!location.hash || location.hash === '#') location.hash = '#/painel'; else rotear();
 }
@@ -73,26 +73,40 @@ setInterval(conferirInatividade, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirInatividade(); });
 
 // ---------- estrutura ----------
-const NAV = [
-  ['#/painel', 'Painel', 'home'], ['#/cadastro', 'Cadastro', 'plus'], ['#/agenda', 'Agenda de prazos', 'clock'],['#/atendimentos', 'Atendimentos', 'chat'], ['#/clientes', 'Clientes', 'users'], ['#/processos', 'Casos e processos', 'scale'], ['#/pendencias', 'Pendências', 'check'], ['#/documentos', 'Documentos', 'file'],
+// Menu em grupos recolhíveis (só aparece o que existe e funciona)
+const GRUPOS_MENU = (u) => [
+  { id: 'visao', t: 'Visão geral', itens: [['#/painel', 'Painel', 'home'], ['#/notificacoes', 'Notificações', 'bell'], ['#/agenda', 'Agenda de prazos', 'clock']] },
+  { id: 'gestao', t: 'Gestão jurídica', itens: [['#/cadastro', 'Cadastro', 'plus'], ['#/clientes', 'Clientes', 'users'], ['#/processos', 'Casos e processos', 'scale'], ['#/atendimentos', 'Atendimentos', 'chat'], ['#/pendencias', 'Pendências', 'check']] },
+  { id: 'docs', t: 'Documentos', itens: [['#/documentos', 'Central de documentos', 'file']] },
+  ...(COM_IA ? [{ id: 'ia', t: 'Inteligência artificial', itens: [['#/assistente', (S.firma.assistenteNome || 'Assistente jurídico'), 'spark']] }] : []),
+  { id: 'sistema', t: 'Sistema', itens: [['#/aparencia', 'Aparência', 'palette'], ['#/usuarios', 'Segurança e backup', 'shield'], ...(u.papel === 'admin' ? [['#/auditoria', 'Auditoria', 'log']] : [])] },
 ];
+const menuAbertos = () => { try { return JSON.parse(localStorage.getItem('menuGrupos') || '{}'); } catch { return {}; } };
+function htmlMenu(u) {
+  const ab = menuAbertos();
+  return GRUPOS_MENU(u).map((g) => { const aberto = ab[g.id] !== false;
+    return `<div class="grupo${aberto ? '' : ' fechado'}" data-g="${g.id}"><button type="button" class="grp-b" aria-expanded="${aberto}" aria-controls="gi-${g.id}"><span>${g.t}</span>${ico('chevron')}</button>
+      <div class="grp-itens" id="gi-${g.id}"><div>${g.itens.map(([h, t, i]) => `<a href="${h}" data-h="${h}" title="${esc(t)}">${ico(i)}<span class="t">${esc(t)}</span>${h === '#/notificacoes' ? '<span class="cont-notif" id="contNotif" hidden></span>' : ''}</a>`).join('')}</div></div></div>`; }).join('');
+}
 function renderShell() {
   const u = S.usuario, f = S.firma;
   $('#app').innerHTML = `<div class="shell"><aside class="side" id="side">
       <div class="brand">${logoImg('', f.nome)}</div>
-      <nav class="nav">${NAV.map(([h, t, i]) => `<a href="${h}" data-h="${h}">${ico(i)} ${t}</a>`).join('')}
-        ${COM_IA ? `<a class="ia" href="#/assistente" data-h="#/assistente">${ico('spark')} ${esc(f.assistenteNome || 'Assistente IA')}</a>` : ''}
-        <div class="grp">Administração</div><a href="#/usuarios" data-h="#/usuarios">${ico('shield')} Acesso e segurança</a>${u.papel === 'admin' ? `<a href="#/auditoria" data-h="#/auditoria">${ico('log')} Auditoria</a>` : ''}</nav>
-      <div class="side-foot">Dados criptografados com a senha do escritório<br>${esc(f.nome)}</div></aside>
+      <nav class="nav" aria-label="Menu principal">${htmlMenu(u)}</nav>
+      <div class="side-foot"><button type="button" class="btn-compacta" id="menuCompacto" title="Recolher ou expandir o menu" aria-label="Recolher ou expandir o menu">${ico('panel')}<span class="t">Recolher menu</span></button><span class="side-txt">Dados criptografados<br>${esc(f.nome)}</span></div></aside>
     <div class="main"><header class="top"><button class="burger" id="burger" aria-label="Menu">${ico('menu').replace('<svg', '<svg width="24" height="24"')}</button>
       <div class="search">${ico('search')}<input id="gs" type="search" placeholder="Buscar clientes, casos, documentos…  (Ctrl+K)" autocomplete="off"><div class="search-res" id="gr" hidden></div></div>
       <button class="btn sm gold" id="novidades" hidden>↻ Há novidades de colegas — atualizar</button>
-      <div style="margin-left:auto">${botaoTema()}</div>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="tema-btn sino" id="sino" aria-label="Notificações" title="Notificações">${ico('bell')}<span class="cont-notif" id="contSino" hidden></span></button>${botaoTema()}</div>
       <div style="position:relative"><button class="userbtn" id="ub"><span class="avatar">${esc(iniciais(u.nome))}</span><span class="small" style="font-weight:600">${esc(primeiroNome(u.nome))}</span></button>
         <div class="menu" id="um" hidden><div class="who"><b>${esc(u.nome)}</b><div class="small muted">${B.tipo === 'claude' ? (u.papel === 'admin' ? 'Editor / dono' : 'Colaborador') : 'Neste aparelho'}</div></div><button id="msair">Bloquear (sair)</button></div></div></header>
       ${B.podeGravar === false ? '<div class="note" style="margin:12px 28px 0">Você está com acesso <b>somente leitura</b>: peça ao dono para convidar você como Editor para poder lançar dados.</div>' : ''}
       <main class="content" id="view"></main></div></div>`;
-  ligarTema();
+  ligarTema(); Aparencia.aplicar();
+  $$('.grp-b').forEach((b) => (b.onclick = () => { const g = b.closest('.grupo'), fechou = g.classList.toggle('fechado'); b.setAttribute('aria-expanded', String(!fechou)); const ab = menuAbertos(); ab[g.dataset.g] = !fechou; try { localStorage.setItem('menuGrupos', JSON.stringify(ab)); } catch { /* ok */ } }));
+  $('#menuCompacto').onclick = () => { Aparencia.salvar({ menuCompacto: !Aparencia.ler().menuCompacto }); };
+  $('#sino').onclick = () => { location.hash = '#/notificacoes'; };
+  atualizarContadorNotif();
   $('#burger').onclick = () => $('#side').classList.toggle('open');
   $('#ub').onclick = (e) => { e.stopPropagation(); $('#um').hidden = !$('#um').hidden; };
   document.addEventListener('click', (e) => { if (!e.target.closest('#um')) $('#um') && ($('#um').hidden = true); if (!e.target.closest('.search')) $('#gr') && ($('#gr').hidden = true); });
@@ -115,7 +129,9 @@ function renderShell() {
 
 // Quando outra pessoa grava: telas sem filtros atualizam sozinhas; as demais avisam (para não perder o que a pessoa está fazendo)
 let tAtualiza = null;
+const atualizarNotifSuave = debounce(() => atualizarContadorNotif(), 600);
 function aoMudarDados(colecao, info = {}) {
+  if (S.usuario && colecao !== 'conversas') atualizarNotifSuave();
   if (!S.usuario || colecao === 'auditoria' || colecao === 'conversas' || info.propria) return;
   clearTimeout(tAtualiza);
   tAtualiza = setTimeout(() => {
@@ -135,7 +151,8 @@ async function rotear() {
   $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.h === base));
   $('#side') && $('#side').classList.remove('open');
   if ($('#novidades')) $('#novidades').hidden = true;
-  const id = partes[1];
+  const id = partes[1]; atualizarNotifSuave();
+  if (Aparencia.emPrevia && partes[0] !== 'aparencia') Aparencia.previa(null);
   try {
     switch (partes[0] || 'painel') {
       case 'painel': return await pagePainel();
@@ -148,6 +165,8 @@ async function rotear() {
       case 'cadastro': return await pageCadastro();
       case 'agenda': return await pageAgenda();
       case 'usuarios': return await pageAcesso();
+      case 'aparencia': return pageAparencia();
+      case 'notificacoes': return await pageNotificacoes();
       case 'auditoria': return S.usuario.papel === 'admin' ? await pageAuditoria() : (location.hash = '#/painel');
       default: location.hash = '#/painel';
     }

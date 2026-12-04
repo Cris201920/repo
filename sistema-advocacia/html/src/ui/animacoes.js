@@ -1,7 +1,6 @@
 /* Animações que precisam de script: onda no clique, pulso ao digitar e números que contam */
 'use strict';
 
-const SEM_MOVIMENTO = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
 // onda que nasce no ponto do clique
 document.addEventListener('pointerdown', (e) => {

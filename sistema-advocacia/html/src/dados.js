@@ -86,6 +86,8 @@ const Dados = (() => {
   const lista = (nome) => [...(st.cache[nome] || new Map()).values()];
   const obter = (nome, id) => (st.cache[nome] || new Map()).get(docId(nome, id)) || null;
 
+  let aoErroGravar = null;
+  const avisarErro = (er) => { try { if (aoErroGravar) aoErroGravar(er); } catch { /* ok */ } };
   // Se a gravação falhar (sem permissão, sem conexão), a tela volta ao que estava: nada aparece como salvo sem estar.
   async function gravar(nome, reg) {
     const e = st, id = docId(nome, reg.id), mapa = e.cache[nome], antes = mapa.get(id), copia = { ...reg }; e.ultima = Date.now();
@@ -95,7 +97,7 @@ const Dados = (() => {
     } catch (er) {
       if (mapa.get(id) === copia) { if (antes) mapa.set(id, antes); else mapa.delete(id); }
       if (e.locais[nome]) e.locais[nome].delete(id);
-      throw er;
+      avisarErro(er); throw er;
     }
     if (e === st && guardado(nome, id)) conferirDepois(nome, id);
   }
@@ -109,12 +111,12 @@ const Dados = (() => {
         try { await e.b.atualizar(c, id, await encReg(campos)); }
         catch (er) { if (er && er.code === 'invalid_argument') await e.b.definir(c, id, await encReg(novo)); else throw er; }   // alguém apagou: recria
       });
-    } catch (er) { if (mapa.get(id) === novo) mapa.set(id, atual); throw er; }
+    } catch (er) { if (mapa.get(id) === novo) mapa.set(id, atual); avisarErro(er); throw er; }
   }
   async function remover(nome, idReg) {
     const e = st, id = docId(nome, idReg), mapa = e.cache[nome], antes = mapa.get(id); mapa.delete(id); liberar(nome, id); e.ultima = Date.now();
     try { await serial(nome + '/' + id, async () => { const c = caminho(nome); if (c) await e.b.remover(c, id); }); }
-    catch (er) { if (antes && !mapa.has(id)) mapa.set(id, antes); throw er; }
+    catch (er) { if (antes && !mapa.has(id)) mapa.set(id, antes); avisarErro(er); throw er; }
   }
 
   // textos extraídos dos documentos (busca e IA): ficam em coleção própria para não pesar na abertura
@@ -140,6 +142,7 @@ const Dados = (() => {
   return {
     abrir, fechar, lista, obter, gravar, alterar, remover, novoId, agora,
     gravarTexto, lerTexto, todosTextos, removerTexto,
+    aoErro(f) { aoErroGravar = f; },
     aoMudar(f) { st.ouvintes.add(f); return () => st.ouvintes.delete(f); },
     get master() { return st.master; }, get backend() { return st.b; }, get aberto() { return !!st.master; },
   };

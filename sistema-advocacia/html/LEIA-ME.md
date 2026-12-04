@@ -19,6 +19,16 @@ Um só arquivo HTML com o sistema do escritório:
 - Se a gravação falhar (sem permissão ou sem conexão), a tela volta ao que estava e mostra o erro: nada aparece como salvo sem estar.
 - Uma atualização atrasada do banco não apaga da tela o que acabou de ser salvo (`src/dados.js`).
 
+## Etapa 1 e 2 da transformação (design e painel)
+- **Aparência** (menu *Sistema*): 15 temas (Executive Gold, Midnight Black, Royal Blue, Emerald Office, Burgundy Law, Platinum Silver, Ivory Classic, Obsidian, Ocean Professional, Amethyst, Copper Luxury, Minimal White, Forest Dark, Sandstone, Neon Modern), pré-visualização antes de aplicar, cores livres (principal, destaque, menu, fundo, cartões), fonte (Inter, Manrope, DM Sans), tamanho, densidade, estilo dos cartões, sombras, animações (ligadas/reduzidas/desligadas), menu compacto e botão de restaurar. Fica guardado em cada aparelho. O visual original (claro/escuro/automático + paletas) continua sendo o padrão.
+- **Menu** em grupos recolhíveis (Visão geral, Gestão jurídica, Documentos, Sistema) e modo compacto.
+- **Painel**: 8 indicadores reais, gráficos em SVG (clientes e atendimentos por mês, casos por área, situação dos casos, pendências por urgência, atividade mensal), agenda de hoje, últimos casos/clientes, atalhos; cada pessoa pode ocultar e reordenar os cartões.
+- **Notificações**: lembretes internos gerados dos dados (prazos vencidos/próximos, atividade da equipe, backup necessário, aviso de senha padrão, falhas de gravação), com lidas/não lidas, filtros, contador e preferências. **Não são movimentações nem avisos oficiais de tribunais.**
+- Código: `src/ui/aparencia.js` (temas), `src/ui/painel.js`, `src/ui/notificacoes.js`, `src/localapi-extra.js` (estatísticas e notificações), `src/design.css` (design system).
+
+## Ainda não feito (próximas etapas)
+Agenda com calendário e eventos, Kanban de tarefas, linha do tempo processual e CRM de clientes (etiquetas, favoritos, histórico), central de documentos com versões e duplicados, biblioteca de modelos com variáveis, relatórios em PDF/Excel, módulo financeiro, evolução do assistente de IA (hoje desativado), tour e central de ajuda.
+
 ## Como funciona a senha
 A senha do escritório **criptografa os dados no próprio navegador** (PBKDF2 600 mil iterações → chave AES‑256‑GCM).
 O armazenamento só guarda texto cifrado. **Se a senha for perdida, ninguém recupera os dados**: faça cópias de segurança

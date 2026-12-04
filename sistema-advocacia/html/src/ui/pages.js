@@ -8,58 +8,6 @@ const opClientes = (lista, vazioTxt) => [['', vazioTxt || 'Selecione…'], ...li
 const primeiroNome = (n) => { const p = String(n || '').split(/\s+/).filter(Boolean); return (/^(dr|dra|sr|sra|prof|profa)\.?$/i.test(p[0]) && p[1]) ? `${p[0]} ${p[1]}` : p[0] || ''; };
 const iniciais = (n) => String(n || '?').split(/\s+/).filter((x) => x && !/^(dr|dra|sr|sra|prof|profa)\.?$/i.test(x)).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 
-// ======================= PAINEL =======================
-async function pagePainel() {
-  const d = await api('/painel');
-  const h = new Date().getHours(), saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-  view(`
-  <div class="page-h"><div><h1>${S.usuario.compartilhado ? saud : saud + ', ' + esc(primeiroNome(S.usuario.nome))}</h1><div class="sub">${new Date().toLocaleDateString('pt-BR', { dateStyle: 'full' })}</div></div>
-    <div class="actions">
-      <button class="btn gold" id="aNovoAt">${ico('plus')} Novo atendimento</button>
-      <button class="btn" id="aNovoCli">${ico('users')} Novo cliente</button>
-      <button class="btn" id="aUp">${ico('upload')} Enviar documento</button>
-      ${COM_IA ? `<a class="btn" href="#/assistente">${ico('spark')} Assistente IA</a>` : ''}
-    </div></div>
-  ${d.totais.clientes === 0 ? `<div class="card" style="margin-bottom:18px"><div class="card-h"><h3>Primeiros passos</h3></div><div class="card-b">
-      <ol style="margin:0;padding-left:20px;line-height:1.7"><li><a href="#/cadastro"><b>Cadastre o primeiro cliente</b></a> e, se houver, o caso dele.</li>
-      <li>Registre os atendimentos e informe o <b>prazo</b> das providências: eles aparecem na <a href="#/agenda">Agenda de prazos</a>.</li>
-      <li>Envie ou escaneie os documentos na página do cliente.</li>
-      <li>De tempos em tempos, baixe uma <a href="#/usuarios"><b>cópia de segurança</b></a>.</li></ol></div></div>` : ''}
-  <div class="grid g4" style="margin-bottom:18px">
-    <div class="card stat"><div class="n">${d.totais.clientes}</div><div class="l">Clientes ativos</div></div>
-    <div class="card stat"><div class="n">${d.totais.processos}</div><div class="l">Casos em curso</div></div>
-    <div class="card stat"><div class="n">${d.totais.atendimentosMes}</div><div class="l">Atendimentos no mês</div></div>
-    <div class="card stat"><div class="n">${d.totais.documentos}</div><div class="l">Documentos</div></div>
-  </div>
-  <div class="grid g2">
-    <div style="display:flex;flex-direction:column;gap:18px">
-    <div class="card"><div class="card-h"><h3>Prazos e providências pendentes</h3><a class="small" href="#/agenda">abrir agenda</a></div>
-      ${d.prazos.length ? d.prazos.map((p) => `<div class="list-item"><div class="d"><b>${p.prazo.slice(8, 10)}</b>${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+p.prazo.slice(5, 7) - 1]}</div>
-        <div style="flex:1;min-width:0"><a href="#/atendimentos/${p.id}"><b>${esc(p.assunto)}</b></a><div class="small muted">${esc(p.cliente)}${p.providencias ? ' · ' + esc(p.providencias.slice(0, 90)) : ''}</div></div>
-        <div>${badgePrazo(p.prazo)}</div><button class="btn sm ghost" data-conc="${p.id}" title="Marcar como concluído">${ico('check')}</button></div>`).join('') : vazio('Nenhum prazo pendente. Ao registrar um atendimento, informe o prazo para que ele apareça aqui.', 'clock')}
-    </div>
-    <div class="card"><div class="card-h"><h3>Pendências — o que falta</h3><span class="badge ${d.pendencias.vencidas ? 'err' : d.pendencias.abertas ? 'warn' : 'ok'}">${d.pendencias.abertas} em aberto${d.pendencias.vencidas ? ` · ${d.pendencias.vencidas} vencida(s)` : ''}</span><a class="small" href="#/pendencias">ver todas</a></div>
-      ${d.pendencias.lista.length ? d.pendencias.lista.map((p) => `<div class="list-item"><div style="flex:1;min-width:0"><a href="#/clientes/${p.cliente_id}"><b>${esc(p.titulo)}</b></a><div class="small muted">${esc(p.cliente)}${p.tipo === 'tarefa' ? ' · tarefa' : ''}</div></div><div>${p.prazo ? badgePrazo(p.prazo) : ''}</div></div>`).join('') : vazio('Nenhuma pendência em aberto. Use “Aplicar modelo” na página de um cliente para criar o checklist.', 'check')}
-    </div>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:18px">
-      <div class="card"><div class="card-h"><h3>Últimos atendimentos</h3><a class="small" href="#/atendimentos">ver todos</a></div>
-        ${d.atendimentos.length ? d.atendimentos.map((a) => `<div class="list-item"><div style="flex:1;min-width:0"><a href="#/atendimentos/${a.id}"><b>${esc(a.assunto)}</b></a><div class="small muted">${esc(a.cliente)} · ${L.canal[a.canal] || a.canal}</div></div><div class="small muted">${fData(a.data_hora)}</div></div>`).join('') : vazio('Nenhum atendimento registrado ainda.', 'chat')}
-      </div>
-      ${d.aniversarios.length ? `<div class="card"><div class="card-h"><h3>Aniversariantes</h3><span class="small muted">próximos 30 dias</span></div>
-        ${d.aniversarios.map((n) => `<div class="list-item"><div class="d"><b>${n.dia.slice(0, 2)}</b>${MESES_ABREV[+n.dia.slice(3, 5) - 1]}</div><div style="flex:1;min-width:0"><a href="#/clientes/${n.id}"><b>${esc(n.nome)}</b></a><div class="small muted">${n.idade} anos${n.telefone ? ' · ' + esc(n.telefone) : ''}${linkWhats(n.telefone)}</div></div><div><span class="badge ${n.em === 0 ? 'gold' : 'info'}">${n.em === 0 ? 'Hoje' : n.em === 1 ? 'Amanhã' : `em ${n.em} dias`}</span></div></div>`).join('')}
-      </div>` : ''}
-      <div class="card"><div class="card-h"><h3>Documentos recentes</h3><a class="small" href="#/documentos">ver todos</a></div>
-        ${d.documentos.length ? d.documentos.map((x) => `<div class="list-item"><div style="flex:1;min-width:0"><b>${esc(x.titulo)}</b><div class="small muted">${esc(x.cliente || 'Sem cliente')} · ${L.categoria[x.categoria] || x.categoria}</div></div><div class="small muted">${fUTC(x.criado_em).slice(0, 10)}</div></div>`).join('') : vazio('Nenhum documento enviado ainda.')}
-      </div>
-    </div>
-  </div>`);
-  $('#aNovoAt').onclick = () => abrirAtendimento({}, pagePainel);
-  $('#aNovoCli').onclick = () => abrirCliente({}, () => { location.hash = '#/clientes'; });
-  $('#aUp').onclick = () => abrirUpload({}, () => { location.hash = '#/documentos'; });
-  $$('[data-conc]').forEach((b) => (b.onclick = async () => { try { await api(`/atendimentos/${b.dataset.conc}/concluir`, { method: 'POST', body: { concluido: true } }); toast('Marcado como concluído.'); pagePainel(); } catch (e) { falha(e); } }));
-}
-
 // ======================= ATENDIMENTOS =======================
 const CAMPOS_AT = (cl, procs) => [
   { n: 'cliente_id', label: 'Cliente', tipo: 'select', op: opClientes(cl), req: true, col: 'c2' },
@@ -478,6 +426,7 @@ async function pageAcesso() {
     const b = $('#bk'), rot = b.innerHTML; b.disabled = true;
     try {
       const r = await exportarCopia((f, t) => { b.textContent = `Preparando… ${f} de ${t}`; });
+      if (r.salvo) registrarBackupFeito();
       if (r.salvo) toast(r.faltando.length ? `Cópia salva, mas ${r.faltando.length} arquivo(s) não foram encontrados (veja o LEIA-ME.txt dentro do ZIP).` : 'Cópia de segurança salva.', !!r.faltando.length);
     } catch (e) { falha(e); } finally { b.disabled = false; b.innerHTML = rot; }
   };

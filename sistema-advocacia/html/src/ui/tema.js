@@ -12,5 +12,5 @@ const Tema = (() => {
   const paleta = () => { try { const v = localStorage.getItem('paleta'); if (PALETAS.some((p) => p[0] === v)) return v; } catch { /* sem armazenamento */ } return 'ouro'; };
   function aplicarPaleta() { const p = paleta(); if (p === 'ouro') raiz.removeAttribute('data-paleta'); else raiz.setAttribute('data-paleta', p); }
   aplicar(); aplicarPaleta();
-  return { PALETAS, paleta, setPaleta(p) { try { localStorage.setItem('paleta', p); } catch { /* ok */ } raiz.classList.add('trocando-cor'); aplicarPaleta(); setTimeout(() => raiz.classList.remove('trocando-cor'), 500); }, pref, aplicar, set(p) { try { localStorage.setItem(KEY, p); } catch { /* ok */ } aplicar(); } };
+  return { PALETAS, paleta, aplicarPaleta, setPaleta(p) { try { localStorage.setItem('paleta', p); } catch { /* ok */ } raiz.classList.add('trocando-cor'); aplicarPaleta(); setTimeout(() => raiz.classList.remove('trocando-cor'), 500); }, pref, aplicar, set(p) { try { localStorage.setItem(KEY, p); } catch { /* ok */ } aplicar(); } };
 })();

@@ -10,7 +10,7 @@
   --brand-bg:#f8f4eb; --login-card:#f8f4eb; --login-line:#e3d9c3; --btn-primary:#11161f; --btn-primary-h:#1d2635; --bubble-user:#11161f; --viewer-bg:#eee;
   --link:var(--pc); --side-line:#000; --page-glow:#222b3b; --page-glow-2:#2a2418;
   color-scheme:light;
-  --radius:10px; --shadow:0 1px 2px rgba(17,22,31,.06),0 4px 14px rgba(17,22,31,.05);
+  --sec:var(--info); --radius:10px; --sh:1; --fs:1; --shadow:0 1px 2px rgba(17,22,31,calc(.06*var(--sh))),0 4px 14px rgba(17,22,31,calc(.05*var(--sh)));
   --serif:"Cormorant Garamond","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
   --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
@@ -46,7 +46,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   --nav:#0a0d13; --nav-2:#161c28; --nav-ink:#c3c9d5; --nav-line:#1e2533;
   --gold-soft:color-mix(in srgb,var(--pa) 20%,transparent); --gold-dark:var(--pd);
   --ok:#62c28f; --ok-soft:rgba(47,122,85,.22); --warn:#e0a24a; --warn-soft:rgba(168,106,16,.24); --err:#ef7d73; --err-soft:rgba(176,55,47,.24); --info:#7fb0e6; --info-soft:rgba(47,95,148,.28);
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.28);
+  --shadow:0 1px 2px rgba(0,0,0,calc(.4*var(--sh))),0 6px 18px rgba(0,0,0,calc(.28*var(--sh)));
   --field:#10151e; --code-bg:#222a3a; --row-hover:#1d2433; --note-ink:#e9d3a6; --mark-bg:#5d4a10; --mark-ink:#fff3c4;
   --brand-bg:#0a0d13; --login-card:#171c26; --login-line:#2d3649; --btn-primary:#2b3650; --btn-primary-h:#36435f; --bubble-user:#26324a; --viewer-bg:#1c2230;
   --link:var(--pd); --side-line:#1e2533; --page-glow:#1a2234; --page-glow-2:#2a2112;
