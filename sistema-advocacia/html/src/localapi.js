@@ -52,6 +52,7 @@ const LocalAPI = (() => {
       if (r.metodo !== metodo) continue;
       const m = r.re.exec(caminho); if (!m) continue;
       const params = {}; r.nomes.forEach((n, i) => { params[n] = decodeURIComponent(m[i + 1]); });
+      if (metodo === 'DELETE' && sessao.usuario && sessao.usuario.papel === 'estagiario') throw new HttpError(403, 'Estagiários não podem excluir registros. Peça a um(a) advogado(a).');
       const form = typeof FormData !== 'undefined' && corpo instanceof FormData ? corpo : null;
       return r.fn({ params, q, body: form ? {} : (corpo || {}), form, usuario: sessao.usuario });
     }
@@ -467,7 +468,8 @@ const LocalAPI = (() => {
   rota('POST', '/auth/recuperacao', async ({ body, usuario }) => {
     if (usuario.papel !== 'admin') throw new HttpError(403, 'Só quem administra pode gerar a chave de recuperação.');
     const meta = await Dados.backend.obter('config', 'seguranca');
-    if (!meta || !(await Cofre.abrir(meta, String(body.atual || '')))) throw bad('Senha atual incorreta.');
+    const confere = usuario.email ? !(await Contas.entrar(Dados.backend, usuario.email, String(body.atual || ''))).erro : !!(meta && (await Cofre.abrir(meta, String(body.atual || ''))));
+    if (!meta || !confere) throw bad('Senha atual incorreta.');
     const chave = Cofre.gerarChaveRecuperacao();
     await Dados.backend.definir('config', 'seguranca', await Cofre.comRecuperacao(meta, Dados.master, chave));
     await auditar('chave_recuperacao', 'config', null, meta.rec ? 'Chave de recuperação substituída' : 'Chave de recuperação criada'); return { chave };

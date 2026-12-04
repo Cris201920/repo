@@ -13,7 +13,7 @@ async function carregar() {
   pdfjs = pdfjs || await import(path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs'));
   const mammoth = req('mammoth');
   const mammothShim = { extractRawText: ({ arrayBuffer }) => mammoth.extractRawText({ buffer: Buffer.from(arrayBuffer) }) };
-  const fn = new Function('FIRMA', 'PDFLib', 'fflate', 'pdfjsLib', 'mammoth', nucleo() + '\nreturn { Cofre, Dados, Docs, IA, LocalAPI, Arq, criarBackendLocal, Modelos, Minutas, jsonTolerante };');
+  const fn = new Function('FIRMA', 'PDFLib', 'fflate', 'pdfjsLib', 'mammoth', nucleo() + '\nreturn { Cofre, Dados, Contas, Docs, IA, LocalAPI, Arq, criarBackendLocal, Modelos, Minutas, jsonTolerante };');
   return fn({ nome: 'Escritório Teste', assistenteNome: 'Assistente Jurídico' }, req('pdf-lib'), req('fflate'), pdfjs, mammothShim);
 }
 async function ambiente({ backend, master, meta, uid = 'u1', nome = 'Dra. Ana' } = {}) {
@@ -453,4 +453,64 @@ test('minutas: valor por extenso, dados do cliente, pendências destacadas e sal
   const s = (await A.call('POST', '/minutas/salvar', contrato)).data;
   const doc = A.M.Dados.obter('documentos', s.id); assert.equal(doc.cliente_id, c); assert.equal(doc.processo_id, p); assert.equal(doc.categoria, 'contrato'); assert.equal(doc.origem, 'minuta');
   assert.ok((await A.call('GET', '/admin/auditoria')).data.some((x) => x.acao === 'gerar_minuta'));
+});
+
+test('contas: primeiro acesso, login por e-mail e senha, equipe, redefinição, desativação e migração do sistema antigo', async () => {
+  const M = await carregar(), { Contas, Cofre, Dados } = M;
+  const b = M.criarBackendLocal({ memoria: true }); await b.iniciar();
+  assert.equal(await Contas.temContas(b), false);
+  await assert.rejects(Contas.criarPrimeiro(b, { nome: '', email: 'a@b.com', senha: 'Tigre2030a' }), /nome/); await assert.rejects(Contas.criarPrimeiro(b, { nome: 'Ana', email: 'sem-arroba', senha: 'Tigre2030a' }), /e-mail válido/);
+  await assert.rejects(Contas.criarPrimeiro(b, { nome: 'Ana', email: 'ana@exemplo.com', senha: 'curta1' }), /ao menos 8/); await assert.rejects(Contas.criarPrimeiro(b, { nome: 'Ana', email: 'ana@exemplo.com', senha: 'somenteletras' }), /letras e números/);
+  const ana = await Contas.criarPrimeiro(b, { nome: 'Dra. Ana', email: 'Ana@Exemplo.com ', senha: 'Direito2030' });
+  assert.equal(ana.perfil.papel, 'admin'); assert.equal(ana.perfil.email, 'ana@exemplo.com');
+  await assert.rejects(Contas.criarPrimeiro(b, { nome: 'Outra', email: 'o@x.com', senha: 'Tigre2030a' }), /Já existe uma conta/);
+
+  // nada em claro no armazenamento: nem e-mail, nem nome, nem a chave
+  const bruto = JSON.stringify([...(await b.listar('config'))]); assert.ok(!/ana@exemplo|Dra\. Ana/i.test(bruto), 'e-mail e nome não ficam em claro');
+  const meta = await b.obter('config', 'seguranca'); assert.ok(!meta.wrapped && meta.ver, 'sistema novo não tem senha única');
+
+  // login
+  const l1 = await Contas.entrar(b, ' ANA@exemplo.com', 'Direito2030'); assert.ok(l1.master); assert.equal(l1.perfil.nome, 'Dra. Ana');
+  assert.match((await Contas.entrar(b, 'ana@exemplo.com', 'errada1234')).erro, /incorretos/); assert.match((await Contas.entrar(b, 'naoexiste@x.com', 'Direito2030')).erro, /incorretos/);
+  await Dados.abrir(l1.master, b, 'u1'); const eu = l1.perfil.id;
+  assert.ok(await Contas.retomar(b, l1.master, eu)); assert.equal(await Contas.retomar(b, l1.master, 'u-' + '0'.repeat(24)), null);
+
+  // equipe: conta nova entra com a senha padrão e é obrigada a trocar
+  await assert.rejects(Contas.adicionar({ nome: 'Bia', email: 'ana@exemplo.com', papel: 'advogado' }), /Já existe uma conta/); await assert.rejects(Contas.adicionar({ nome: 'Bia', email: 'bia@exemplo.com', papel: 'chefe' }), /Escolha o perfil/);
+  const bia = await Contas.adicionar({ nome: 'Bia Souza', email: 'bia@exemplo.com', papel: 'estagiario' }, 'Dra. Ana');
+  const l2 = await Contas.entrar(b, 'bia@exemplo.com', 'ADV2027'); assert.ok(l2.master && l2.perfil.trocar === true && l2.perfil.papel === 'estagiario');
+  // as duas pessoas abrem a MESMA chave mestra (veem os mesmos dados)
+  assert.deepEqual(await Cofre.lerCampo(l2.master, await Cofre.campo(l1.master, { oi: 1 })), { oi: 1 });
+  await assert.rejects(Contas.trocarPropria(bia.id, 'errada1234', 'NovaSenha99'), /atual está incorreta/);
+  await assert.rejects(Contas.trocarPropria(bia.id, 'ADV2027', 'ADV2027'), /diferente/); await assert.rejects(Contas.trocarPropria(bia.id, 'ADV2027', 'fraca'), /ao menos 8/); await assert.rejects(Contas.trocarPropria(bia.id, 'ADV2027', 'bia@exemplo123'), /e-mail/);
+  assert.ok(await Contas.trocarPropria(bia.id, 'ADV2027', 'NovaSenha99'));
+  assert.match((await Contas.entrar(b, 'bia@exemplo.com', 'ADV2027')).erro, /incorretos/); const l3 = await Contas.entrar(b, 'bia@exemplo.com', 'NovaSenha99'); assert.ok(l3.master && l3.perfil.trocar === false);
+
+  // esqueceu a senha: o administrador redefine (senha temporária + troca obrigatória)
+  const rd = await Contas.redefinir(bia.id); assert.equal(rd.senha, 'ADV2027');
+  assert.match((await Contas.entrar(b, 'bia@exemplo.com', 'NovaSenha99')).erro, /incorretos/); assert.equal((await Contas.entrar(b, 'bia@exemplo.com', 'ADV2027')).perfil.trocar, true);
+
+  // perfis, desativação e proteção do último administrador
+  assert.equal((await Contas.alterar(bia.id, { papel: 'advogado' }, eu)).papel, 'advogado'); assert.ok(await Contas.entrar(b, 'bia@exemplo.com', 'ADV2027'), 'mudar o perfil não muda a senha');
+  await assert.rejects(Contas.alterar(eu, { papel: 'advogado' }, eu), /pelo menos um/); await assert.rejects(Contas.alterar(eu, { ativo: false }, eu), /pelo menos um|própria conta/);
+  await Contas.alterar(bia.id, { ativo: false }, eu); assert.match((await Contas.entrar(b, 'bia@exemplo.com', 'ADV2027')).erro, /incorretos|desativada/);
+  assert.equal((await Contas.listar()).find((u) => u.id === bia.id).ativo, false); const slotBia = await b.obter('config', bia.id); assert.equal(slotBia.wrapped, null, 'desativar remove o acesso à chave');
+  await assert.rejects(Contas.redefinir(bia.id), /desativada/);
+  const re = await Contas.alterar(bia.id, { ativo: true }, eu); assert.ok(re.reativada); assert.equal((await Contas.entrar(b, 'bia@exemplo.com', 'ADV2027')).perfil.trocar, true);
+  const lista = await Contas.listar(); assert.deepEqual(lista.map((u) => u.nome), ['Bia Souza', 'Dra. Ana']);
+  const cia = await Contas.adicionar({ nome: 'Cia', email: 'cia@exemplo.com', papel: 'admin' }); await Contas.alterar(eu, { papel: 'advogado' }, cia.id);   // com outro admin ativo pode
+
+  // chave de recuperação (opcional): permite criar nova senha sem outra pessoa
+  const rec = Cofre.gerarChaveRecuperacao(); await b.definir('config', 'seguranca', await Cofre.comRecuperacao(await b.obter('config', 'seguranca'), l1.master, rec));
+  await assert.rejects(Contas.redefinirComChave(b, 'ana@exemplo.com', 'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA', 'Outra2027x'), /Chave de recuperação incorreta/); await assert.rejects(Contas.redefinirComChave(b, 'ninguem@exemplo.com', rec, 'Outra2027x'), /Não há conta/);
+  const rr = await Contas.redefinirComChave(b, 'ana@exemplo.com', rec, 'Outra2027x'); assert.ok(rr.master); assert.match((await Contas.entrar(b, 'ana@exemplo.com', 'Direito2030')).erro, /incorretos/); assert.ok((await Contas.entrar(b, 'ana@exemplo.com', 'Outra2027x')).master);
+
+  // sistema antigo (senha única): entra com ela e cria a primeira conta; a senha única pode ser desativada
+  const b2 = M.criarBackendLocal({ memoria: true }); await b2.iniciar();
+  const velho = await Cofre.criar('ADV2027', 1000); await b2.definir('config', 'seguranca', velho.meta);
+  assert.ok(await Cofre.abrir(await b2.obter('config', 'seguranca'), 'ADV2027'));
+  const mig = await Contas.criarPrimeiro(b2, { nome: 'Dono', email: 'dono@exemplo.com', senha: 'Direito2030', master: velho.master, meta: velho.meta, desativarSenhaUnica: true });
+  assert.equal(await Cofre.abrir(await b2.obter('config', 'seguranca'), 'ADV2027'), null, 'senha única desativada');
+  const lm = await Contas.entrar(b2, 'dono@exemplo.com', 'Direito2030'); assert.deepEqual(await Cofre.lerCampo(lm.master, await Cofre.campo(velho.master, 7)), 7, 'a conta abre a mesma chave dos dados antigos');
+  void mig;
 });

@@ -408,13 +408,17 @@ async function pageAcesso() {
   const adm = S.usuario.papel === 'admin', claude = B.tipo === 'claude';
   const iaOk = !!B.iaOk;
   view(`<div class="page-h"><div><h1>Acesso e segurança</h1><div class="sub">Como a equipe entra e como os dados são protegidos</div></div></div>
-    <div class="card"><div class="card-h"><h3>Senha</h3><span class="badge ok">Dados criptografados</span></div><div class="card-b">
-      <p style="margin:0">Todos os dados (clientes, atendimentos, documentos, notas) são <b>criptografados neste aparelho</b> com a senha padrão antes de serem guardados. Quem não souber a senha vê apenas texto ilegível.</p></div></div>
+    <div class="card"><div class="card-h"><h3>Contas e criptografia</h3><span class="badge ok">Dados criptografados</span></div><div class="card-b">
+      <p style="margin:0 0 10px">Todos os dados são <b>criptografados neste aparelho</b> antes de serem guardados. Cada pessoa entra com o <b>próprio e-mail e senha</b>; quem não tiver conta vê apenas texto ilegível.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="minhaConta">Minha conta e senha</button>${adm ? '<a class="btn gold" href="#/equipe">Gerenciar equipe e acessos</a>' : ''}</div></div></div>
     ${claude ? `<div class="card" style="margin-top:18px"><div class="card-h"><h3>Como dar acesso à equipe</h3></div><div class="card-b">
       <ol style="margin-top:0;padding-left:20px;line-height:1.6"><li>Cada pessoa precisa de uma conta no Claude (claude.ai).</li>
       <li>Quem publicou este sistema abre o menu <b>Compartilhar</b> da página e convida o e-mail de cada colaborador como <b>Editor</b> (só Editores conseguem gravar).</li>
       <li>A pessoa abre o link, informa a <b>senha do escritório</b> e pronto: tudo é sincronizado entre os aparelhos.</li></ol>
       <p class="small muted" style="margin-bottom:0">Quem não foi convidado não consegue abrir o sistema — e, mesmo que alguém consiga o link, sem a senha do escritório os dados continuam ilegíveis.</p></div></div>` : ''}
+    ${adm ? `<div class="card" style="margin-top:18px"><div class="card-h"><h3>Chave de recuperação (opcional)</h3><span class="badge" id="recBadge">…</span></div><div class="card-b">
+      <p style="margin-top:0">Se <b>todos</b> os administradores esquecerem a senha, a tela de login aceita esta chave para criar uma nova senha <b>sem perder os dados</b>. Gere uma e guarde no papel, separada das senhas.</p>
+      <button class="btn" id="recGerar">Gerar chave de recuperação</button></div></div>` : ''}
     <div class="card" style="margin-top:18px"><div class="card-h"><h3>Cópia de segurança</h3></div><div class="card-b">
       <p style="margin-top:0">Baixa um arquivo ZIP com todos os dados e documentos. <b>A cópia não é criptografada</b>: guarde em local seguro.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bk">${ico('down')} Baixar cópia de segurança</button>${adm ? `<button class="btn" id="rs">${ico('upload')} Restaurar de uma cópia</button><input type="file" id="rsArq" accept=".zip,application/zip" hidden>` : ''}</div>
@@ -422,6 +426,12 @@ async function pageAcesso() {
     <div class="card" style="margin-top:18px"><div class="card-h"><h3>Bloqueio automático</h3><span class="badge ok">Ativo</span></div><div class="card-b">
       <p style="margin:0">Depois de <b>${INATIVIDADE_MIN} minutos sem uso</b>, o sistema volta a pedir a senha do escritório. Ao sair da mesa, use também “Bloquear (sair)” no menu do seu nome.</p></div></div>
     ${COM_IA ? `<div class="card" style="margin-top:18px"><div class="card-h"><h3>Assistente de IA</h3>${iaOk ? '<span class="badge ok">Disponível</span>' : '<span class="badge">Indisponível</span>'}</div><div class="card-b" id="iaCard"></div></div>` : ''}`);
+  if ($('#minhaConta')) $('#minhaConta').onclick = minhaConta;
+  if ($('#recGerar')) {
+    api('/auth/recuperacao').then((r) => { const b = $('#recBadge'); if (!b) return; b.textContent = r.ativa ? 'Ativa' : 'Não configurada'; b.className = 'badge ' + (r.ativa ? 'ok' : 'warn'); if (r.ativa) $('#recGerar').textContent = 'Gerar nova chave'; }).catch(() => {});
+    $('#recGerar').onclick = () => modal({ titulo: 'Gerar chave de recuperação', tamanho: 'sm', corpo: formHTML([{ n: 'atual', label: 'Confirme com a sua senha', tipo: 'password', col: 'c6' }]) + '<p class="note small">Se já existia uma chave, ela deixa de valer.</p>',
+      botoes: [{ texto: 'Cancelar' }, { texto: 'Gerar', classe: 'gold', acao: async (ov) => { const r = await api('/auth/recuperacao', { method: 'POST', body: lerForm(ov) }); setTimeout(() => { mostrarChaveRecuperacao(r.chave); pageAcesso(); }, 250); } }] });
+  }
   $('#bk').onclick = async () => {
     const b = $('#bk'), rot = b.innerHTML; b.disabled = true;
     try {

@@ -852,6 +852,27 @@ const Cofre = (() => {
     } catch { return null; }
   }
   const exportar = async (master) => b64(new Uint8Array(await subtle.exportKey('raw', master)));
+  // ---- contas individuais: cada pessoa tem a chave mestra embrulhada pela própria senha ("slot") ----
+  async function criarSemSenha() {
+    const master = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+    return { master, meta: { v: 2, ver: b64(await cifrarBytes(master, te.encode('advocacia-ok'))) } };
+  }
+  async function criarSlot(master, senha, iter = ITER) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), kek = await chaveDaSenha(senha, salt, iter), raw = new Uint8Array(await subtle.exportKey('raw', master));
+    return { salt: b64(salt), iter, wrapped: b64(await cifrarBytes(kek, raw)) };
+  }
+  async function abrirSlot(slot, senha) {
+    try { if (!slot || !slot.wrapped) return null; return await importar(await decifrarBytes(await chaveDaSenha(senha, unb64(slot.salt), slot.iter), unb64(slot.wrapped))); } catch { return null; }
+  }
+  // senha de conta pessoal: mínimo de 8 caracteres com letras e números (a senha padrão temporária é a única exceção)
+  function avaliarSenhaConta(s) {
+    s = String(s || ''); if (s === SENHA_PADRAO) return null;
+    if (s.length < 8) return 'Use ao menos 8 caracteres.'; if (s.length > 200) return 'Senha longa demais.';
+    if (!/[A-Za-zÀ-ÿ]/.test(s) || !/\d/.test(s)) return 'Misture letras e números.';
+    if (/^(.)\1+$/.test(s) || /^(12345|abcde|senha|password|qwert)/i.test(s)) return 'Essa senha é fácil demais de adivinhar.';
+    return null;
+  }
+
   // trocar a senha mantém a chave de recuperação (se houver) do cadastro anterior
   async function trocarSenha(master, novaSenha, iter = ITER, metaAntiga = null) {
     const m = await montarMeta(master, novaSenha, iter);
@@ -898,7 +919,7 @@ const Cofre = (() => {
     if (/^(.)\1+$/.test(s) || /^(1234|abcd|senha|password|qwer)/i.test(s)) return 'Essa senha é fácil demais de adivinhar.';
     return null;
   }
-  return { criar, abrir, abrirComChaveSalva, exportar, trocarSenha, gerarChaveRecuperacao, comRecuperacao, abrirComRecuperacao, campo, lerCampo, bytes, lerBytes, sha256, b64, unb64, avaliarSenha, SENHA_PADRAO, ITER };
+  return { criarSemSenha, criarSlot, abrirSlot, avaliarSenhaConta, criar, abrir, abrirComChaveSalva, exportar, trocarSenha, gerarChaveRecuperacao, comRecuperacao, abrirComRecuperacao, campo, lerCampo, bytes, lerBytes, sha256, b64, unb64, avaliarSenha, SENHA_PADRAO, ITER };
 })();
 
 /* Backends: onde os dados (já cifrados) ficam guardados.
@@ -1208,6 +1229,114 @@ const Dados = (() => {
     aoMudar(f) { st.ouvintes.add(f); return () => st.ouvintes.delete(f); },
     get master() { return st.master; }, get backend() { return st.b; }, get aberto() { return !!st.master; },
   };
+})();
+
+/* Contas de acesso: cada pessoa entra com o próprio e-mail e senha.
+   Como funciona (sem servidor): a chave mestra que cifra os dados é guardada uma vez para cada pessoa, "embrulhada" pela senha dela.
+   Quem digita e-mail e senha certos abre a chave; o nome, o perfil e o estado da conta ficam cifrados com a chave mestra.
+   O e-mail não fica gravado em claro: o endereço do registro é um resumo (hash) dele. */
+const Contas = (() => {
+  const COL = 'config', te = new TextEncoder();
+  const PAPEIS = { admin: 'Administrador(a)', advogado: 'Advogado(a)', estagiario: 'Estagiário(a)' };
+  const norm = (e) => String(e || '').trim().toLowerCase();
+  const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 160;
+  const id = async (email) => 'u-' + (await Cofre.sha256(te.encode('adv:' + norm(email)))).slice(0, 24);
+  const falha = (msg, code) => { const e = new Error(msg); e.code = code || 'conta'; return e; };
+
+  const slots = async (b) => (await b.listar(COL)).filter((d) => /^u-[0-9a-f]{24}$/.test(d.id));
+  const temContas = async (b) => (await slots(b)).length > 0;
+
+  function validarNovaSenha(s, email) {
+    const e = Cofre.avaliarSenhaConta(s); if (e) throw falha(e, 'senha_fraca');
+    if (email && String(s).toLowerCase().includes(norm(email).split('@')[0]) && norm(email).split('@')[0].length >= 3) throw falha('A senha não deve conter o seu e-mail.', 'senha_fraca');
+  }
+  async function escrever(b, master, ident, perfil, senha) {
+    const slot = perfil.ativo === false || senha == null ? { wrapped: null, salt: null, iter: null } : await Cofre.criarSlot(master, senha);
+    await b.definir(COL, ident, { ...slot, perfil: await Cofre.campo(master, perfil) });
+  }
+
+  // ---- antes de entrar ----
+  async function entrar(b, email, senha) {
+    const ident = await id(email), slot = await b.obter(COL, ident);
+    const master = slot && await Cofre.abrirSlot(slot, senha);
+    if (!master) return { erro: 'E-mail ou senha incorretos.' };
+    let perfil; try { perfil = await Cofre.lerCampo(master, slot.perfil); } catch { return { erro: 'E-mail ou senha incorretos.' }; }
+    if (perfil.ativo === false) return { erro: 'Esta conta está desativada. Peça a um administrador.' };
+    return { master, perfil: { ...perfil, id: ident } };
+  }
+  async function retomar(b, master, ident) {                                 // sessão lembrada: confere se a conta ainda existe e está ativa
+    const slot = await b.obter(COL, ident); if (!slot || !slot.wrapped) return null;
+    try { const perfil = await Cofre.lerCampo(master, slot.perfil); return perfil.ativo === false ? null : { ...perfil, id: ident }; } catch { return null; }
+  }
+  // primeiro administrador: sistema novo (master nova) ou sistema que ainda usava a senha única (master já aberta)
+  async function criarPrimeiro(b, { nome, email, senha, master = null, meta = null, desativarSenhaUnica = true }) {
+    nome = String(nome || '').trim().slice(0, 120); email = norm(email);
+    if (!nome) throw falha('Informe o seu nome.'); if (!emailOk(email)) throw falha('Informe um e-mail válido.'); validarNovaSenha(senha, email);
+    if (await temContas(b)) throw falha('Já existe uma conta de acesso. Recarregue a página e entre com o seu e-mail.');
+    if (!master) {
+      if (await b.obter(COL, 'seguranca')) throw falha('O sistema já foi iniciado. Recarregue a página.');
+      const c = await Cofre.criarSemSenha(); master = c.master; meta = c.meta; await b.definir(COL, 'seguranca', meta);
+    }
+    const perfil = { nome, email, papel: 'admin', ativo: true, trocar: false, criado_em: new Date().toISOString().slice(0, 19).replace('T', ' ') };
+    const ident = await id(email); await escrever(b, master, ident, perfil, senha);
+    if (meta && desativarSenhaUnica) { const { wrapped, salt, iter, ...resto } = meta; await b.definir(COL, 'seguranca', resto); }
+    return { master, perfil: { ...perfil, id: ident } };
+  }
+
+  // ---- depois de entrar (precisam da chave mestra aberta em Dados) ----
+  const M = () => { if (!Dados.master) throw falha('Faça login primeiro.'); return Dados.master; };
+  async function listar() {
+    const l = [];
+    for (const d of await slots(Dados.backend)) { try { l.push({ ...(await Cofre.lerCampo(M(), d.data.perfil)), id: d.id }); } catch { /* registro de outra chave: ignora */ } }
+    return l.sort((a, b) => (b.ativo !== false) - (a.ativo !== false) || a.nome.localeCompare(b.nome));
+  }
+  const ativosAdmin = (l) => l.filter((u) => u.papel === 'admin' && u.ativo !== false);
+  async function adicionar({ nome, email, papel = 'advogado', senha = Cofre.SENHA_PADRAO }, por) {
+    nome = String(nome || '').trim().slice(0, 120); email = norm(email);
+    if (!nome) throw falha('Informe o nome.'); if (!emailOk(email)) throw falha('Informe um e-mail válido.'); if (!PAPEIS[papel]) throw falha('Escolha o perfil.');
+    validarNovaSenha(senha, email);
+    const ident = await id(email); if (await Dados.backend.obter(COL, ident)) throw falha('Já existe uma conta com este e-mail.');
+    const perfil = { nome, email, papel, ativo: true, trocar: true, criado_em: new Date().toISOString().slice(0, 19).replace('T', ' '), criado_por: por || '' };
+    await escrever(Dados.backend, M(), ident, perfil, senha); return { ...perfil, id: ident };
+  }
+  async function atual(ident) {
+    const slot = await Dados.backend.obter(COL, ident); if (!slot) throw falha('A conta não existe mais.');
+    return { slot, perfil: await Cofre.lerCampo(M(), slot.perfil) };
+  }
+  // o administrador define uma senha temporária; a pessoa é obrigada a trocá-la ao entrar
+  async function redefinir(ident, senha = Cofre.SENHA_PADRAO) {
+    const { perfil } = await atual(ident); validarNovaSenha(senha, perfil.email);
+    if (perfil.ativo === false) throw falha('A conta está desativada. Reative-a primeiro.');
+    await escrever(Dados.backend, M(), ident, { ...perfil, trocar: true }, senha); return { nome: perfil.nome, email: perfil.email, senha };
+  }
+  async function alterar(ident, { papel, ativo }, eu) {
+    const { perfil } = await atual(ident), todos = await listar(), novo = { ...perfil };
+    if (papel !== undefined) { if (!PAPEIS[papel]) throw falha('Perfil inválido.'); novo.papel = papel; }
+    if (ativo !== undefined) novo.ativo = !!ativo;
+    const virariaSemAdmin = perfil.papel === 'admin' && perfil.ativo !== false && ativosAdmin(todos).filter((u) => u.id !== ident).length === 0 && (novo.papel !== 'admin' || novo.ativo === false);
+    if (virariaSemAdmin) throw falha('É preciso manter pelo menos um(a) administrador(a) ativo(a).');
+    if (eu && ident === eu && (novo.ativo === false)) throw falha('Você não pode desativar a sua própria conta.');
+    if (ativo === true && perfil.ativo === false) { novo.trocar = true; await escrever(Dados.backend, M(), ident, novo, Cofre.SENHA_PADRAO); return { ...novo, id: ident, reativada: true }; }   // volta com senha temporária
+    if (novo.ativo === false) { await escrever(Dados.backend, M(), ident, novo, null); return { ...novo, id: ident }; }                                    // remove o acesso à chave
+    await Dados.backend.atualizar(COL, ident, { perfil: await Cofre.campo(M(), novo) }); return { ...novo, id: ident };                                      // só muda o perfil: a senha continua
+  }
+  async function trocarPropria(ident, atualSenha, nova) {
+    const slot = await Dados.backend.obter(COL, ident), m = slot && await Cofre.abrirSlot(slot, atualSenha);
+    if (!m) throw falha('A senha atual está incorreta.');
+    const perfil = await Cofre.lerCampo(M(), slot.perfil); validarNovaSenha(nova, perfil.email);
+    if (nova === atualSenha) throw falha('Escolha uma senha diferente da atual.'); if (perfil.trocar && nova === Cofre.SENHA_PADRAO) throw falha('Escolha uma senha própria: a senha padrão é só temporária.');
+    await escrever(Dados.backend, M(), ident, { ...perfil, trocar: false }, nova); return true;
+  }
+  // esqueceu a senha: a chave de recuperação do escritório (opcional) abre a chave mestra e permite criar nova senha para o e-mail informado
+  async function redefinirComChave(b, email, chave, nova) {
+    const meta = await b.obter(COL, 'seguranca'), master = await Cofre.abrirComRecuperacao(meta, chave);
+    if (!master) throw falha('Chave de recuperação incorreta.');
+    const ident = await id(email), slot = await b.obter(COL, ident); if (!slot) throw falha('Não há conta com este e-mail.');
+    let perfil; try { perfil = await Cofre.lerCampo(master, slot.perfil); } catch { throw falha('Não há conta com este e-mail.'); }
+    if (perfil.ativo === false) throw falha('Esta conta está desativada. Peça a um administrador.'); validarNovaSenha(nova, email);
+    await escrever(b, master, ident, { ...perfil, trocar: false }, nova); return { master, perfil: { ...perfil, trocar: false, id: ident } };
+  }
+  return { PAPEIS, norm, emailOk, id, temContas, entrar, retomar, criarPrimeiro, listar, adicionar, redefinir, alterar, trocarPropria, redefinirComChave };
 })();
 
 /* Docs: ler texto de PDF/Word, montar e dividir PDFs, ZIP, gerar Word (.docx) e entregar arquivos ao usuário. */
@@ -1793,6 +1922,7 @@ const LocalAPI = (() => {
       if (r.metodo !== metodo) continue;
       const m = r.re.exec(caminho); if (!m) continue;
       const params = {}; r.nomes.forEach((n, i) => { params[n] = decodeURIComponent(m[i + 1]); });
+      if (metodo === 'DELETE' && sessao.usuario && sessao.usuario.papel === 'estagiario') throw new HttpError(403, 'Estagiários não podem excluir registros. Peça a um(a) advogado(a).');
       const form = typeof FormData !== 'undefined' && corpo instanceof FormData ? corpo : null;
       return r.fn({ params, q, body: form ? {} : (corpo || {}), form, usuario: sessao.usuario });
     }
@@ -2208,7 +2338,8 @@ const LocalAPI = (() => {
   rota('POST', '/auth/recuperacao', async ({ body, usuario }) => {
     if (usuario.papel !== 'admin') throw new HttpError(403, 'Só quem administra pode gerar a chave de recuperação.');
     const meta = await Dados.backend.obter('config', 'seguranca');
-    if (!meta || !(await Cofre.abrir(meta, String(body.atual || '')))) throw bad('Senha atual incorreta.');
+    const confere = usuario.email ? !(await Contas.entrar(Dados.backend, usuario.email, String(body.atual || ''))).erro : !!(meta && (await Cofre.abrir(meta, String(body.atual || ''))));
+    if (!meta || !confere) throw bad('Senha atual incorreta.');
     const chave = Cofre.gerarChaveRecuperacao();
     await Dados.backend.definir('config', 'seguranca', await Cofre.comRecuperacao(meta, Dados.master, chave));
     await auditar('chave_recuperacao', 'config', null, meta.rec ? 'Chave de recuperação substituída' : 'Chave de recuperação criada'); return { chave };
@@ -3532,13 +3663,17 @@ async function pageAcesso() {
   const adm = S.usuario.papel === 'admin', claude = B.tipo === 'claude';
   const iaOk = !!B.iaOk;
   view(`<div class="page-h"><div><h1>Acesso e segurança</h1><div class="sub">Como a equipe entra e como os dados são protegidos</div></div></div>
-    <div class="card"><div class="card-h"><h3>Senha</h3><span class="badge ok">Dados criptografados</span></div><div class="card-b">
-      <p style="margin:0">Todos os dados (clientes, atendimentos, documentos, notas) são <b>criptografados neste aparelho</b> com a senha padrão antes de serem guardados. Quem não souber a senha vê apenas texto ilegível.</p></div></div>
+    <div class="card"><div class="card-h"><h3>Contas e criptografia</h3><span class="badge ok">Dados criptografados</span></div><div class="card-b">
+      <p style="margin:0 0 10px">Todos os dados são <b>criptografados neste aparelho</b> antes de serem guardados. Cada pessoa entra com o <b>próprio e-mail e senha</b>; quem não tiver conta vê apenas texto ilegível.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="minhaConta">Minha conta e senha</button>${adm ? '<a class="btn gold" href="#/equipe">Gerenciar equipe e acessos</a>' : ''}</div></div></div>
     ${claude ? `<div class="card" style="margin-top:18px"><div class="card-h"><h3>Como dar acesso à equipe</h3></div><div class="card-b">
       <ol style="margin-top:0;padding-left:20px;line-height:1.6"><li>Cada pessoa precisa de uma conta no Claude (claude.ai).</li>
       <li>Quem publicou este sistema abre o menu <b>Compartilhar</b> da página e convida o e-mail de cada colaborador como <b>Editor</b> (só Editores conseguem gravar).</li>
       <li>A pessoa abre o link, informa a <b>senha do escritório</b> e pronto: tudo é sincronizado entre os aparelhos.</li></ol>
       <p class="small muted" style="margin-bottom:0">Quem não foi convidado não consegue abrir o sistema — e, mesmo que alguém consiga o link, sem a senha do escritório os dados continuam ilegíveis.</p></div></div>` : ''}
+    ${adm ? `<div class="card" style="margin-top:18px"><div class="card-h"><h3>Chave de recuperação (opcional)</h3><span class="badge" id="recBadge">…</span></div><div class="card-b">
+      <p style="margin-top:0">Se <b>todos</b> os administradores esquecerem a senha, a tela de login aceita esta chave para criar uma nova senha <b>sem perder os dados</b>. Gere uma e guarde no papel, separada das senhas.</p>
+      <button class="btn" id="recGerar">Gerar chave de recuperação</button></div></div>` : ''}
     <div class="card" style="margin-top:18px"><div class="card-h"><h3>Cópia de segurança</h3></div><div class="card-b">
       <p style="margin-top:0">Baixa um arquivo ZIP com todos os dados e documentos. <b>A cópia não é criptografada</b>: guarde em local seguro.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bk">${ico('down')} Baixar cópia de segurança</button>${adm ? `<button class="btn" id="rs">${ico('upload')} Restaurar de uma cópia</button><input type="file" id="rsArq" accept=".zip,application/zip" hidden>` : ''}</div>
@@ -3546,6 +3681,12 @@ async function pageAcesso() {
     <div class="card" style="margin-top:18px"><div class="card-h"><h3>Bloqueio automático</h3><span class="badge ok">Ativo</span></div><div class="card-b">
       <p style="margin:0">Depois de <b>${INATIVIDADE_MIN} minutos sem uso</b>, o sistema volta a pedir a senha do escritório. Ao sair da mesa, use também “Bloquear (sair)” no menu do seu nome.</p></div></div>
     ${COM_IA ? `<div class="card" style="margin-top:18px"><div class="card-h"><h3>Assistente de IA</h3>${iaOk ? '<span class="badge ok">Disponível</span>' : '<span class="badge">Indisponível</span>'}</div><div class="card-b" id="iaCard"></div></div>` : ''}`);
+  if ($('#minhaConta')) $('#minhaConta').onclick = minhaConta;
+  if ($('#recGerar')) {
+    api('/auth/recuperacao').then((r) => { const b = $('#recBadge'); if (!b) return; b.textContent = r.ativa ? 'Ativa' : 'Não configurada'; b.className = 'badge ' + (r.ativa ? 'ok' : 'warn'); if (r.ativa) $('#recGerar').textContent = 'Gerar nova chave'; }).catch(() => {});
+    $('#recGerar').onclick = () => modal({ titulo: 'Gerar chave de recuperação', tamanho: 'sm', corpo: formHTML([{ n: 'atual', label: 'Confirme com a sua senha', tipo: 'password', col: 'c6' }]) + '<p class="note small">Se já existia uma chave, ela deixa de valer.</p>',
+      botoes: [{ texto: 'Cancelar' }, { texto: 'Gerar', classe: 'gold', acao: async (ov) => { const r = await api('/auth/recuperacao', { method: 'POST', body: lerForm(ov) }); setTimeout(() => { mostrarChaveRecuperacao(r.chave); pageAcesso(); }, 250); } }] });
+  }
   $('#bk').onclick = async () => {
     const b = $('#bk'), rot = b.innerHTML; b.disabled = true;
     try {
@@ -3725,18 +3866,19 @@ const marcarLidas = (ids) => { const l = notifLidas(), t = Date.now(); for (cons
 const sistemaNotif = { falhas: () => lerJSON('notifFalhas', []), backup: () => lerJSON('ultimoBackup', null) };
 function registrarFalhaSync(msg) { const l = sistemaNotif.falhas(); l.unshift({ id: 'sf-' + Date.now(), quando: new Date().toISOString().slice(0, 19).replace('T', ' '), msg: String(msg || '').slice(0, 200) }); gravarJSON('notifFalhas', l.slice(0, 15)); atualizarContadorNotif(); }
 function registrarBackupFeito() { gravarJSON('ultimoBackup', Date.now()); }
-let senhaPadraoEmUso = null;                                              // verificado uma vez por sessão (leva uma fração de segundo)
+let contasTemporarias = null;                                              // contas que ainda usam a senha temporária (verificado uma vez por sessão)
 async function verificarSenhaPadrao() {
-  if (senhaPadraoEmUso !== null || !S.usuario || S.usuario.papel !== 'admin') return;
-  senhaPadraoEmUso = false;
-  try { const meta = await B.obter('config', 'seguranca'); senhaPadraoEmUso = !!(meta && await Cofre.abrir(meta, Cofre.SENHA_PADRAO)); } catch { /* sem leitura: não avisa */ }
+  if (contasTemporarias !== null || !S.usuario || S.usuario.papel !== 'admin' || S.usuario.legado) return;
+  contasTemporarias = [];
+  try { contasTemporarias = (await Contas.listar()).filter((u) => u.ativo !== false && u.trocar).map((u) => u.nome); } catch { /* sem leitura: não avisa */ }
 }
 function notifSistema() {
   const l = [], ub = sistemaNotif.backup(), dias = ub ? Math.floor((Date.now() - ub) / 864e5) : null;
   if (S.usuario && S.usuario.papel === 'admin') {
     if (ub == null) l.push({ id: 'bk-nunca', cat: 'sistema', tipo: 'Backup necessário', nivel: 'warn', titulo: 'Nenhuma cópia de segurança foi baixada neste aparelho', detalhe: 'Baixe uma cópia em Segurança e backup.', quando: '', link: '#/usuarios', icone: 'down' });
     else if (dias >= 7) l.push({ id: 'bk-' + new Date(ub).toISOString().slice(0, 10), cat: 'sistema', tipo: 'Backup necessário', nivel: 'warn', titulo: `A última cópia de segurança foi há ${dias} dias`, detalhe: 'Recomenda-se uma cópia por semana, no mínimo.', quando: '', link: '#/usuarios', icone: 'down' });
-    if (senhaPadraoEmUso) l.push({ id: 'seg-padrao', cat: 'sistema', tipo: 'Aviso de segurança', nivel: 'warn', titulo: 'O sistema usa a senha padrão', detalhe: 'A senha padrão é curta e previsível. Quem copiar os dados armazenados pode tentar adivinhá-la.', quando: '', link: '#/usuarios', icone: 'shield' });
+    if (contasTemporarias && contasTemporarias.length) l.push({ id: 'seg-temp-' + contasTemporarias.join('|').length, cat: 'sistema', tipo: 'Aviso de segurança', nivel: 'warn', titulo: `${contasTemporarias.length} conta(s) ainda com senha temporária`, detalhe: `${contasTemporarias.slice(0, 4).join(', ')}${contasTemporarias.length > 4 ? '…' : ''} ainda não escolheu(escolheram) uma senha própria. A senha temporária é curta e previsível.`, quando: '', link: '#/equipe', icone: 'shield' });
+    if (S.usuario.legado) l.push({ id: 'seg-legado', cat: 'sistema', tipo: 'Aviso de segurança', nivel: 'warn', titulo: 'O sistema ainda usa a senha única do escritório', detalhe: 'Saia e entre de novo para criar a sua conta pessoal e passar a usar e-mail e senha.', quando: '', link: '', icone: 'shield' });
   }
   for (const f of sistemaNotif.falhas()) l.push({ id: f.id, cat: 'sistema', tipo: 'Falha ao gravar/sincronizar', nivel: 'err', titulo: 'Uma gravação não foi concluída', detalhe: f.msg, quando: f.quando, link: '', icone: 'shield' });
   return l;
@@ -4524,68 +4666,188 @@ async function blocoNotas(el, entidade, id) {
   }));
 }
 
-/* Início: tela da senha do escritório (cofre), estrutura do sistema e rotas */
+/* Login por e-mail e senha, primeiro acesso, migração do sistema antigo, "Esqueci a senha", Minha conta e Equipe */
+'use strict';
+
+// ---------- proteção contra tentativas em sequência (neste aparelho) ----------
+const Tentativas = {
+  ler() { try { return JSON.parse(localStorage.getItem('loginTent') || '{}'); } catch { return {}; } },
+  falhou() { const t = this.ler(); t.n = (t.n || 0) + 1; t.ate = t.n >= 4 ? Date.now() + Math.min(2 ** (t.n - 3), 60) * 1000 : 0; try { localStorage.setItem('loginTent', JSON.stringify(t)); } catch { /* ok */ } },
+  zerar() { try { localStorage.removeItem('loginTent'); } catch { /* ok */ } },
+  espera() { const t = this.ler(); return Math.max(0, Math.ceil(((t.ate || 0) - Date.now()) / 1000)); },
+};
+const campoL = (id, rot, tipo = 'text', extra = '', dica = '') => `<div style="margin-bottom:12px"><label for="${id}">${rot}</label><input id="${id}" type="${tipo}" ${extra}>${dica ? `<div class="small muted" style="margin-top:4px">${dica}</div>` : ''}</div>`;
+
+function telaLogin({ modo, meta, mensagem = '', email = '', podeVoltar = false }) {
+  const f = S.firma, criar = modo === 'criar', login = modo === 'login', legado = modo === 'abrir', aguardar = modo === 'aguardar', semAcesso = modo === 'sem-acesso';
+  const titulo = criar ? 'Primeiro acesso' : login ? 'Entrar' : legado ? 'Acesso restrito' : aguardar ? 'Sistema ainda não iniciado' : 'Sem acesso aos dados';
+  const sub = criar ? 'Crie a conta do administrador. Depois, cada pessoa da equipe entra com o próprio e-mail e senha.'
+    : login ? 'Entre com o seu e-mail e a sua senha.' : legado ? 'Digite a senha do escritório. Em seguida você criará a sua conta pessoal.'
+      : aguardar ? 'O administrador do escritório ainda não iniciou o sistema. Peça a ele para abrir este endereço primeiro.' : 'Abra esta página pelo Claude, logado na sua conta, e peça ao administrador para convidar você como Editor.';
+  const botao = criar ? 'Criar conta e entrar' : 'Entrar';
+  $('#app').innerHTML = `<div class="login"><div class="login-tema">${botaoTema()}</div><form class="login-card" id="lf" autocomplete="on" novalidate>
+    ${logoImg('logo', f.nome)}
+    <h2>${titulo}</h2><p class="sub">${sub}</p><div id="le" role="alert">${mensagem ? `<div class="err-msg">${esc(mensagem)}</div>` : ''}</div>
+    ${criar ? campoL('nome', 'Seu nome', 'text', 'autocomplete="name" maxlength="120"') : ''}
+    ${criar || login ? campoL('email', 'E-mail', 'email', `autocomplete="username" inputmode="email" maxlength="160" value="${esc(email)}"`) : ''}
+    ${criar || login || legado ? campoL('senha', legado ? 'Senha do escritório' : 'Senha', 'password', `autocomplete="${criar ? 'new-password' : 'current-password'}"`, criar ? 'Mínimo de 8 caracteres, com letras e números.' : '') : ''}
+    ${criar ? campoL('senha2', 'Repita a senha', 'password', 'autocomplete="new-password"') : ''}
+    ${aguardar || semAcesso ? '' : `<label class="chk small" style="margin-bottom:14px"><input type="checkbox" id="lembrar" checked> Manter aberto enquanto esta aba estiver aberta</label>
+      <button class="btn gold" style="width:100%;justify-content:center;padding:11px" id="lb" type="submit">${botao}</button>`}
+    ${login ? '<button type="button" class="linkbtn" id="esqueci">Esqueci a senha</button>' : ''}
+    ${login && meta && meta.wrapped ? '<button type="button" class="linkbtn" id="unica">Entrar com a senha única do escritório</button>' : ''}
+    ${legado && podeVoltar ? '<button type="button" class="linkbtn" id="voltar">Voltar para o login por e-mail</button>' : ''}
+    <div class="login-foot">Conteúdo protegido por sigilo profissional · ${esc(f.nome)}</div></form></div>`;
+  ligarTema();
+  if ($('#esqueci')) $('#esqueci').onclick = () => esqueciASenha(meta);
+  if ($('#unica')) $('#unica').onclick = () => telaLogin({ modo: 'abrir', meta, podeVoltar: true });
+  if ($('#voltar')) $('#voltar').onclick = () => telaLogin({ modo: 'login', meta });
+  if (!$('#lb')) return;
+  ($('#nome') || $('#email') || $('#senha')).focus();
+  let aviso = null; const tick = () => { const s = Tentativas.espera(), bt = $('#lb'); if (!bt) return; if (s > 0) { bt.disabled = true; bt.textContent = `Aguarde ${s}s para tentar de novo`; aviso = setTimeout(tick, 500); } else { bt.disabled = false; bt.textContent = botao; } };
+  tick();
+  $('#lf').onsubmit = async (e) => {
+    e.preventDefault(); const bt = $('#lb'), erro = (m, conta = false) => { $('#le').innerHTML = `<div class="err-msg">${esc(m)}</div>`; if (conta) Tentativas.falhou(); bt.disabled = false; bt.textContent = botao; tick(); };
+    if (Tentativas.espera() > 0) return tick();
+    bt.disabled = true; bt.textContent = 'Verificando…'; $('#le').innerHTML = '';
+    try {
+      let master, perfil = null;
+      if (criar) {
+        const nome = $('#nome').value, em = $('#email').value, s = $('#senha').value;
+        if (!String(nome).trim()) return erro('Informe o seu nome.'); if (!Contas.emailOk(Contas.norm(em))) return erro('Informe um e-mail válido.');
+        const m = Cofre.avaliarSenhaConta(s); if (m) return erro(m); if (s !== $('#senha2').value) return erro('As duas senhas não são iguais.');
+        ({ master, perfil } = await Contas.criarPrimeiro(B, { nome, email: em, senha: s }));
+      } else if (login) {
+        const em = $('#email').value, s = $('#senha').value; if (!em.trim() || !s) return erro('Informe o e-mail e a senha.');
+        const r = await Contas.entrar(B, em, s); if (r.erro) return erro(r.erro, true); ({ master, perfil } = r); Tentativas.zerar();
+      } else {
+        master = await Cofre.abrir(meta, $('#senha').value); if (!master) return erro('Senha incorreta.', true); Tentativas.zerar();
+        perfil = { id: 'legado', nome: B.usuario.nome || 'Administrador', email: '', papel: B.podeAdmin ? 'admin' : 'advogado', legado: true };
+      }
+      guardaSessao.gravar($('#lembrar').checked ? await Cofre.exportar(master) : null, perfil.id);
+      await entrar(master, perfil, meta);
+    } catch (err) { erro(err && err.code === 'invalid_argument' ? 'Sem permissão para gravar: só o dono ou um Editor pode.' : (err.message || 'Falha ao entrar.')); }
+  };
+}
+
+// ---------- esqueci a senha ----------
+function esqueciASenha(meta) {
+  const comChave = !!(meta && meta.rec);
+  modal({ titulo: 'Esqueci a senha', tamanho: 'sm', corpo: `<p style="margin-top:0">Por segurança, o sistema <b>não envia senha por e-mail</b>: os dados são criptografados com a sua senha.</p>
+    <p><b>Peça a um(a) administrador(a)</b> para abrir <i>Equipe</i> e usar <b>Redefinir senha</b> na sua conta. Você entrará com a senha temporária informada por ele(a) e escolherá uma nova em seguida.</p>
+    ${comChave ? `<hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><p><b>Tenho a chave de recuperação do escritório</b></p>
+      <form class="f" onsubmit="return false"><div class="c6"><label for="rce">E-mail da conta</label><input id="rce" type="email" autocomplete="username"></div>
+      <div class="c6"><label for="rck">Chave de recuperação</label><input id="rck" type="text" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:ui-monospace,Menlo,Consolas,monospace"></div>
+      <div class="c6"><label for="rcs">Nova senha</label><input id="rcs" type="password" autocomplete="new-password"></div></form>` : '<p class="small muted">Se nenhum administrador consegue entrar, só uma chave de recuperação (gerada antes, em <i>Segurança e backup</i>) ou uma cópia de segurança permite recuperar o acesso.</p>'}`,
+    botoes: [{ texto: comChave ? 'Cancelar' : 'Entendi' }, ...(comChave ? [{ texto: 'Criar nova senha', classe: 'gold', acao: async (ov) => {
+      if (Tentativas.espera() > 0) throw new Error(`Aguarde ${Tentativas.espera()}s para tentar de novo.`);
+      let r; try { r = await Contas.redefinirComChave(B, $('#rce', ov).value, $('#rck', ov).value, $('#rcs', ov).value); } catch (e) { if (/incorreta/.test(e.message)) Tentativas.falhou(); throw e; }
+      Tentativas.zerar(); guardaSessao.gravar(await Cofre.exportar(r.master), r.perfil.id);
+      for (const o of $$('.overlay')) if (o !== ov && o.parentNode) o.parentNode.removeChild(o);
+      await entrar(r.master, r.perfil, meta); toast('Nova senha criada. Você já está dentro.'); } }] : [])] });
+}
+
+// ---------- troca obrigatória (senha temporária) e criação da conta no sistema antigo ----------
+function pedirNovaSenha(perfil, { obrigatoria = false } = {}) {
+  const m = modal({ titulo: obrigatoria ? 'Escolha a sua senha' : 'Trocar a minha senha', tamanho: 'sm', corpo: `${obrigatoria ? '<p style="margin-top:0">Você entrou com uma <b>senha temporária</b>. Escolha uma senha só sua para continuar.</p>' : ''}
+    <form class="f" onsubmit="return false"><div class="c6"><label for="ns0">Senha atual</label><input id="ns0" type="password" autocomplete="current-password" ${obrigatoria ? 'value=""' : ''}></div>
+    <div class="c6"><label for="ns1">Nova senha</label><input id="ns1" type="password" autocomplete="new-password"><div class="small muted">Mínimo de 8 caracteres, com letras e números.</div></div>
+    <div class="c6"><label for="ns2">Repita a nova senha</label><input id="ns2" type="password" autocomplete="new-password"></div></form>`,
+    botoes: [...(obrigatoria ? [{ texto: 'Sair', acao: () => { bloquear(); } }] : [{ texto: 'Cancelar' }]), { texto: 'Salvar nova senha', classe: 'gold', acao: async (ov) => {
+      const a = $('#ns0', ov).value, n = $('#ns1', ov).value; if (n !== $('#ns2', ov).value) throw new Error('As duas senhas não são iguais.');
+      await Contas.trocarPropria(perfil.id, a, n); S.usuario.trocar = false; await LocalAPI.auditar('senha_alterada', 'contas', null, perfil.email); toast('Senha alterada.');
+    } }] });
+  if (obrigatoria) { m.el.dataset.travar = '1'; const x = $('.x', m.el); if (x) x.hidden = true; }
+  return m;
+}
+function criarContaNoSistemaAntigo(meta) {
+  const m = modal({ titulo: 'Crie a sua conta pessoal', tamanho: 'sm', corpo: `<p style="margin-top:0">O sistema agora tem <b>login por e-mail e senha</b>. Crie a sua conta de administrador(a); depois você cadastra a equipe em <i>Equipe</i>.</p>
+    <form class="f" onsubmit="return false"><div class="c6"><label for="cn">Seu nome</label><input id="cn" type="text" autocomplete="name" value="${esc(S.usuario.nome === 'Colega' ? '' : S.usuario.nome)}"></div>
+    <div class="c6"><label for="ce">E-mail</label><input id="ce" type="email" autocomplete="username"></div>
+    <div class="c6"><label for="cs">Senha</label><input id="cs" type="password" autocomplete="new-password"><div class="small muted">Mínimo de 8 caracteres, com letras e números.</div></div>
+    <div class="c6"><label for="cs2">Repita a senha</label><input id="cs2" type="password" autocomplete="new-password"></div>
+    <div class="c6"><label class="chk"><input type="checkbox" id="cu" checked> Desativar a senha única do escritório (recomendado)</label><div class="small muted">Com ela desativada, só quem tem conta própria abre os dados.</div></div></form>`,
+    botoes: [{ texto: 'Criar conta', classe: 'gold', acao: async (ov) => {
+      if ($('#cs', ov).value !== $('#cs2', ov).value) throw new Error('As duas senhas não são iguais.');
+      const r = await Contas.criarPrimeiro(B, { nome: $('#cn', ov).value, email: $('#ce', ov).value, senha: $('#cs', ov).value, master: Dados.master, meta, desativarSenhaUnica: $('#cu', ov).checked });
+      S.usuario = { ...S.usuario, ...r.perfil, legado: false }; LocalAPI.definirUsuario(S.usuario); guardaSessao.gravar(await Cofre.exportar(r.master), r.perfil.id);
+      await LocalAPI.auditar('conta_criada', 'contas', null, r.perfil.email); renderShell(); rotear(); toast('Conta criada. Da próxima vez, entre com o seu e-mail e senha.');
+    } }] });
+  m.el.dataset.travar = '1'; const x = $('.x', m.el); if (x) x.hidden = true;
+}
+
+// ---------- chave de recuperação do escritório (opcional) ----------
+function mostrarChaveRecuperacao(chave) {
+  const m = modal({ titulo: 'Guarde a chave de recuperação', tamanho: 'sm',
+    corpo: `<p style="margin-top:0">Se todos os administradores esquecerem a senha, <b>esta chave</b> permite criar uma nova senha <b>sem perder nenhum dado</b>. Ela <b>não será mostrada de novo</b>.</p>
+      <div style="background:var(--gold-soft);border-radius:8px;padding:14px;text-align:center;font:600 18px/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;user-select:all;word-break:break-all">${esc(chave)}</div>
+      <p class="note small">Anote no papel e guarde em local seguro, <b>separado das senhas</b>. Quem tiver esta chave consegue abrir os dados.</p><label class="chk"><input type="checkbox" id="anotei"> Já guardei a chave em local seguro</label>`,
+    botoes: [{ texto: 'Copiar chave', acao: async () => { try { await copiarTexto(chave); toast('Chave copiada.'); } catch { toast('Não foi possível copiar: selecione o texto e copie.', true); } return false; } },
+      { texto: 'Concluir', classe: 'gold', acao: async (ov) => { if (!$('#anotei', ov).checked) throw new Error('Marque que guardou a chave antes de concluir.'); } }] });
+  m.el.dataset.travar = '1'; const x = $('.x', m.el); if (x) x.hidden = true;
+}
+
+// ======================= EQUIPE (administração das contas) =======================
+async function pageEquipe() {
+  if (S.usuario.papel !== 'admin') { location.hash = '#/painel'; return; }
+  const us = await Contas.listar(), eu = S.usuario.id, adminAtivos = us.filter((u) => u.papel === 'admin' && u.ativo !== false).length;
+  view(`<div class="page-h"><div><h1>Equipe</h1><div class="sub">Quem tem acesso ao sistema, com e-mail e senha próprios</div></div><div class="actions"><button class="btn gold" id="eNovo">${ico('plus')} Nova conta</button></div></div>
+    ${S.usuario.legado ? '<div class="note" style="margin-bottom:14px">Você ainda não tem conta pessoal. Saia e entre de novo para criá-la.</div>' : ''}
+    <div class="card tbl fixa"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th></th></tr></thead><tbody>${us.map((u) => `<tr><td><b>${esc(u.nome)}</b>${u.id === eu ? ' <span class="badge gold">você</span>' : ''}</td><td>${esc(u.email)}</td>
+      <td><select data-papel="${u.id}" aria-label="Perfil de ${esc(u.nome)}">${Object.entries(Contas.PAPEIS).map(([k, l]) => `<option value="${k}" ${u.papel === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+      <td>${u.ativo === false ? '<span class="badge">Desativada</span>' : u.trocar ? '<span class="badge warn">Senha temporária</span>' : '<span class="badge ok">Ativa</span>'}</td>
+      <td style="text-align:right;white-space:nowrap">${u.ativo === false ? `<button class="btn sm" data-reat="${u.id}">Reativar</button>` : `<button class="btn sm" data-redef="${u.id}">Redefinir senha</button> ${u.id === eu ? '' : `<button class="btn sm ghost danger" data-desat="${u.id}">Desativar</button>`}`}</td></tr>`).join('')}</tbody></table></div>
+    <div class="card" style="margin-top:18px"><div class="card-b"><p style="margin:0 0 8px"><b>Perfis:</b> Administrador(a) gerencia a equipe, vê a auditoria e restaura cópias · Advogado(a) tem acesso completo aos dados · Estagiário(a) não pode excluir registros.</p>
+      <p class="small muted" style="margin:0">Os perfis controlam o que cada pessoa vê e faz <b>neste sistema</b>. Desativar uma conta bloqueia a entrada dela; quem já tiver copiado os dados antes continua com a cópia. Para encerrar de vez o acesso de alguém que saiu do escritório, desative a conta <b>e</b> remova o convite dessa pessoa no menu Compartilhar do Claude.</p></div></div>`);
+  const temporaria = (nome, email, senha, titulo) => modal({ titulo, tamanho: 'sm', corpo: `<p style="margin-top:0">Passe estes dados a <b>${esc(nome)}</b> (pessoalmente ou por mensagem). Na primeira entrada ele(a) será obrigado(a) a escolher uma senha própria.</p>
+    <div style="background:var(--gold-soft);border-radius:8px;padding:12px;font:600 14px/1.6 ui-monospace,Menlo,Consolas,monospace;user-select:all">E-mail: ${esc(email)}<br>Senha temporária: ${esc(senha)}</div>`, botoes: [{ texto: 'Copiar', acao: async () => { try { await copiarTexto(`Acesso ao sistema do escritório\nE-mail: ${email}\nSenha temporária: ${senha}\nVocê escolherá uma nova senha ao entrar.`); toast('Copiado.'); } catch { toast('Não foi possível copiar.', true); } return false; } }, { texto: 'Fechar', classe: 'gold' }] });
+  $('#eNovo').onclick = () => modal({ titulo: 'Nova conta', tamanho: 'sm', corpo: `<form class="f" onsubmit="return false"><div class="c6"><label for="an">Nome</label><input id="an" type="text" maxlength="120"></div><div class="c6"><label for="ae">E-mail</label><input id="ae" type="email" maxlength="160"></div>
+      <div class="c6"><label for="ap">Perfil</label><select id="ap">${Object.entries(Contas.PAPEIS).map(([k, l]) => `<option value="${k}" ${k === 'advogado' ? 'selected' : ''}>${l}</option>`).join('')}</select></div></form><p class="small muted">A conta começa com a senha temporária <b>${Cofre.SENHA_PADRAO}</b>, que precisa ser trocada na primeira entrada.</p>`,
+    botoes: [{ texto: 'Cancelar' }, { texto: 'Criar conta', classe: 'gold', acao: async (ov) => { const nome = $('#an', ov).value, email = $('#ae', ov).value; const u = await Contas.adicionar({ nome, email, papel: $('#ap', ov).value }, S.usuario.nome); await LocalAPI.auditar('conta_criada', 'contas', null, u.email); setTimeout(() => { temporaria(u.nome, u.email, Cofre.SENHA_PADRAO, 'Conta criada'); pageEquipe(); }, 250); } }] });
+  $$('[data-redef]').forEach((b) => (b.onclick = async () => { const u = us.find((x) => x.id === b.dataset.redef); if (!(await confirmar(`Redefinir a senha de ${u.nome}? Ela passa a ser a senha temporária e terá de escolher uma nova ao entrar.`, { texto: 'Redefinir' }))) return; try { const r = await Contas.redefinir(u.id); await LocalAPI.auditar('senha_redefinida', 'contas', null, r.email); temporaria(r.nome, r.email, r.senha, 'Senha redefinida'); pageEquipe(); } catch (e) { falha(e); } }));
+  $$('[data-desat]').forEach((b) => (b.onclick = async () => { const u = us.find((x) => x.id === b.dataset.desat); if (!(await confirmar(`Desativar a conta de ${u.nome}? A pessoa deixa de conseguir entrar.`, { texto: 'Desativar', perigo: true }))) return; try { await Contas.alterar(u.id, { ativo: false }, eu); await LocalAPI.auditar('conta_desativada', 'contas', null, u.email); toast('Conta desativada.'); pageEquipe(); } catch (e) { falha(e); } }));
+  $$('[data-reat]').forEach((b) => (b.onclick = async () => { const u = us.find((x) => x.id === b.dataset.reat); try { await Contas.alterar(u.id, { ativo: true }, eu); await LocalAPI.auditar('conta_reativada', 'contas', null, u.email); temporaria(u.nome, u.email, Cofre.SENHA_PADRAO, 'Conta reativada'); pageEquipe(); } catch (e) { falha(e); } }));
+  $$('[data-papel]').forEach((s) => (s.onchange = async () => { try { await Contas.alterar(s.dataset.papel, { papel: s.value }, eu); await LocalAPI.auditar('perfil_alterado', 'contas', null, `${us.find((x) => x.id === s.dataset.papel).email} → ${s.value}`); toast('Perfil atualizado.'); if (s.dataset.papel === eu) { S.usuario.papel = s.value; renderShell(); rotear(); } else pageEquipe(); } catch (e) { falha(e); pageEquipe(); } }));
+}
+
+// ======================= MINHA CONTA =======================
+function minhaConta() {
+  const u = S.usuario;
+  modal({ titulo: 'Minha conta', tamanho: 'sm', corpo: `<dl class="kv"><dt>Nome</dt><dd>${esc(u.nome)}</dd><dt>E-mail</dt><dd>${esc(u.email || '—')}</dd><dt>Perfil</dt><dd>${esc(Contas.PAPEIS[u.papel] || u.papel)}</dd></dl>
+    ${u.legado ? '<p class="note small">Você entrou com a senha única do escritório e ainda não tem conta pessoal.</p>' : ''}`,
+    botoes: [{ texto: 'Fechar' }, ...(u.legado ? [] : [{ texto: 'Trocar minha senha', classe: 'gold', acao: () => { setTimeout(() => pedirNovaSenha(u), 150); } }])] });
+}
+
+/* Início: entrada (login), estrutura do sistema e rotas */
 'use strict';
 let B = null;                                   // backend em uso (Claude ou este aparelho)
 
 const guardaSessao = {
   ler() { try { return sessionStorage.getItem('adv_k'); } catch { return null; } },
-  gravar(v) { try { v ? sessionStorage.setItem('adv_k', v) : sessionStorage.removeItem('adv_k'); } catch { /* sem armazenamento */ } },
+  lerConta() { try { return sessionStorage.getItem('adv_u'); } catch { return null; } },
+  gravar(v, uid) { try { if (v) { sessionStorage.setItem('adv_k', v); sessionStorage.setItem('adv_u', uid || ''); } else { sessionStorage.removeItem('adv_k'); sessionStorage.removeItem('adv_u'); } } catch { /* sem armazenamento */ } },
 };
 
-// ---------- tela do cofre ----------
-function telaCofre({ modo, meta, mensagem = '' }) {
-  const f = S.firma;
-  const criar = modo === 'criar', aguardar = modo === 'aguardar', semAcesso = modo === 'sem-acesso';
-  const titulo = criar ? 'Primeiro acesso' : aguardar ? 'Sistema ainda não iniciado' : semAcesso ? 'Sem acesso aos dados' : 'Acesso restrito';
-  const sub = criar ? 'Os dados do escritório serão protegidos com a senha padrão. Depois disso, todos entram com ela.'
-    : aguardar ? 'O administrador do escritório ainda não iniciou o sistema. Peça a ele para abrir este endereço primeiro.'
-      : semAcesso ? 'Abra esta página pelo Claude, logado na sua conta, e peça ao administrador para convidar você como Editor.'
-        : 'Sistema interno do escritório. Digite a senha.';
-  $('#app').innerHTML = `<div class="login"><div class="login-tema">${botaoTema()}</div><form class="login-card" id="lf" autocomplete="off">
-    ${logoImg('logo', f.nome)}
-    <h2>${titulo}</h2><p class="sub">${sub}</p><div id="le">${mensagem ? `<div class="err-msg">${esc(mensagem)}</div>` : ''}</div>
-    ${modo === 'abrir' ? '<div style="margin-bottom:12px"><label for="senha">Senha</label><input id="senha" type="password" required autocomplete="current-password"></div>' : ''}
-    ${aguardar || semAcesso ? '' : `<label class="chk small" style="margin-bottom:14px"><input type="checkbox" id="lembrar" checked> Manter aberto enquanto esta aba estiver aberta</label>
-      <button class="btn gold" style="width:100%;justify-content:center;padding:11px" id="lb">${criar ? 'Iniciar o sistema' : 'Entrar'}</button>`}
-    <div class="login-foot">Conteúdo protegido por sigilo profissional · ${esc(f.nome)}</div></form></div>`;
-  ligarTema();
-  if (!$('#lb')) return;
-  if ($('#senha')) $('#senha').focus();
-  $('#lf').onsubmit = async (e) => {
-    e.preventDefault(); const bt = $('#lb'), erro = (m) => { $('#le').innerHTML = `<div class="err-msg">${esc(m)}</div>`; bt.disabled = false; bt.textContent = criar ? 'Iniciar o sistema' : 'Entrar'; };
-    bt.disabled = true; bt.textContent = 'Verificando…'; $('#le').innerHTML = '';
-    try {
-      let master;
-      if (criar) {
-        if (await B.obter('config', 'seguranca')) return erro('Outra pessoa acabou de iniciar o sistema. Recarregue a página e entre com a senha.');
-        const c = await Cofre.criar(Cofre.SENHA_PADRAO); master = c.master;
-        await B.definir('config', 'seguranca', c.meta);
-      } else {
-        master = await Cofre.abrir(meta, $('#senha').value);
-        if (!master) return erro('Senha incorreta.');
-      }
-      if ($('#lembrar').checked) guardaSessao.gravar(await Cofre.exportar(master)); else guardaSessao.gravar(null);
-      await entrar(master);
-    } catch (err) { erro(err && err.code === 'invalid_argument' ? 'Sem permissão para iniciar o sistema: só o dono ou um Editor pode.' : (err.message || 'Falha ao entrar.')); }
-  };
-}
+const telaCofre = (o) => telaLogin(o);
 
-async function entrar(master) {
+async function entrar(master, perfil, meta) {
   ultimaAtividade = Date.now();
   await Dados.abrir(master, B, B.usuario.id);
-  S.usuario = { id: B.usuario.id, nome: B.usuario.nome, papel: B.podeAdmin ? 'admin' : 'advogado', email: '' };
+  S.usuario = { id: perfil.id, nome: perfil.nome, papel: perfil.papel || 'advogado', email: perfil.email || '', trocar: !!perfil.trocar, legado: !!perfil.legado };
   LocalAPI.definirUsuario(S.usuario);
   Dados.aoMudar(aoMudarDados); Dados.aoErro((er) => registrarFalhaSync(er && er.message));
   renderShell(); await carregarOpcoes().catch(() => {});
   if (!location.hash || location.hash === '#') location.hash = '#/painel'; else rotear();
+  LocalAPI.auditar('entrar', 'contas', null, S.usuario.email || 'senha única');
+  if (S.usuario.trocar) pedirNovaSenha(perfil, { obrigatoria: true });
+  else if (S.usuario.legado && S.usuario.papel === 'admin') criarContaNoSistemaAntigo(meta || await B.obter('config', 'seguranca'));
 }
 function bloquear(mensagem) {
   const aviso = typeof mensagem === 'string' ? mensagem : '';
   for (const o of $$('.overlay')) o.parentNode.removeChild(o);          // nenhuma janela com dados fica aberta sobre a tela de senha
   guardaSessao.gravar(null); Dados.fechar(); S.usuario = null; S.opcoes = null; cache.clientes = null; location.hash = '';
   $('#app').innerHTML = '<div class="splash"></div>';
-  B.obter('config', 'seguranca').then((meta) => telaCofre({ modo: 'abrir', meta, mensagem: aviso })).catch((e) => telaCofre({ modo: 'sem-acesso', mensagem: e.message }));
+  B.obter('config', 'seguranca').then(async (meta) => telaLogin({ modo: (await Contas.temContas(B)) ? 'login' : 'abrir', meta, mensagem: aviso })).catch((e) => telaCofre({ modo: 'sem-acesso', mensagem: e.message }));
 }
 
 // ---------- bloqueio automático: sem uso por um tempo, volta a pedir a senha ----------
@@ -4596,6 +4858,10 @@ function conferirInatividade() {
   if (S.usuario && Date.now() - ultimaAtividade > INATIVIDADE_MIN * 60000) bloquear(`Bloqueado após ${INATIVIDADE_MIN} minutos sem uso. Digite a senha para continuar.`);
 }
 setInterval(conferirInatividade, 20000);
+setInterval(async () => {                                                  // conta desativada ou removida: a sessão aberta é encerrada
+  if (!S.usuario || S.usuario.legado || !Dados.master) return;
+  try { if (!(await Contas.retomar(B, Dados.master, S.usuario.id))) bloquear('A sua conta foi desativada. Fale com um administrador.'); } catch { /* sem conexão: mantém */ }
+}, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirInatividade(); });
 
 // ---------- estrutura ----------
@@ -4605,7 +4871,7 @@ const GRUPOS_MENU = (u) => [
   { id: 'gestao', t: 'Gestão jurídica', itens: [['#/cadastro', 'Cadastro', 'plus'], ['#/clientes', 'Clientes', 'users'], ['#/processos', 'Casos e processos', 'scale'], ['#/atendimentos', 'Atendimentos', 'chat'], ['#/pendencias', 'Pendências', 'check']] },
   { id: 'docs', t: 'Documentos', itens: [['#/documentos', 'Central de documentos', 'file']] },
   ...(COM_IA ? [{ id: 'ia', t: 'Inteligência artificial', itens: [['#/assistente', (S.firma.assistenteNome || 'Assistente jurídico'), 'spark']] }] : []),
-  { id: 'sistema', t: 'Sistema', itens: [['#/aparencia', 'Aparência', 'palette'], ['#/usuarios', 'Segurança e backup', 'shield'], ...(u.papel === 'admin' ? [['#/auditoria', 'Auditoria', 'log']] : [])] },
+  { id: 'sistema', t: 'Sistema', itens: [['#/aparencia', 'Aparência', 'palette'], ['#/usuarios', 'Segurança e backup', 'shield'], ...(u.papel === 'admin' ? [['#/equipe', 'Equipe e acessos', 'users'], ['#/auditoria', 'Auditoria', 'log']] : [])] },
 ];
 const menuAbertos = () => { try { return JSON.parse(localStorage.getItem('menuGrupos') || '{}'); } catch { return {}; } };
 function htmlMenu(u) {
@@ -4625,7 +4891,7 @@ function renderShell() {
       <button class="btn sm gold" id="novidades" hidden>↻ Há novidades de colegas — atualizar</button>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="tema-btn sino" id="sino" aria-label="Notificações" title="Notificações">${ico('bell')}<span class="cont-notif" id="contSino" hidden></span></button>${botaoTema()}</div>
       <div style="position:relative"><button class="userbtn" id="ub"><span class="avatar">${esc(iniciais(u.nome))}</span><span class="small" style="font-weight:600">${esc(primeiroNome(u.nome))}</span></button>
-        <div class="menu" id="um" hidden><div class="who"><b>${esc(u.nome)}</b><div class="small muted">${B.tipo === 'claude' ? (u.papel === 'admin' ? 'Editor / dono' : 'Colaborador') : 'Neste aparelho'}</div></div><button id="msair">Bloquear (sair)</button></div></div></header>
+        <div class="menu" id="um" hidden><div class="who"><b>${esc(u.nome)}</b><div class="small muted">${esc(Contas.PAPEIS[u.papel] || u.papel)}${u.email ? ' · ' + esc(u.email) : ''}</div></div><button id="mconta">Minha conta</button><button id="msair">Bloquear (sair)</button></div></div></header>
       ${B.podeGravar === false ? '<div class="note" style="margin:12px 28px 0">Você está com acesso <b>somente leitura</b>: peça ao dono para convidar você como Editor para poder lançar dados.</div>' : ''}
       <main class="content" id="view"></main></div></div>`;
   ligarTema(); Aparencia.aplicar();
@@ -4636,7 +4902,8 @@ function renderShell() {
   $('#burger').onclick = () => $('#side').classList.toggle('open');
   $('#ub').onclick = (e) => { e.stopPropagation(); $('#um').hidden = !$('#um').hidden; };
   document.addEventListener('click', (e) => { if (!e.target.closest('#um')) $('#um') && ($('#um').hidden = true); if (!e.target.closest('.search')) $('#gr') && ($('#gr').hidden = true); });
-  $('#msair').onclick = bloquear;
+  $('#msair').onclick = () => bloquear();
+  $('#mconta').onclick = () => { $('#um').hidden = true; minhaConta(); };
   $('#novidades').onclick = () => { $('#novidades').hidden = true; rotear(); };
   const buscar = debounce(async () => {
     const q = $('#gs').value.trim(), box = $('#gr'); if (q.length < 2) { box.hidden = true; return; }
@@ -4692,6 +4959,7 @@ async function rotear() {
       case 'agenda': return await pageAgenda();
       case 'usuarios': return await pageAcesso();
       case 'aparencia': return pageAparencia();
+      case 'equipe': return await pageEquipe();
       case 'notificacoes': return await pageNotificacoes();
       case 'auditoria': return S.usuario.papel === 'admin' ? await pageAuditoria() : (location.hash = '#/painel');
       default: location.hash = '#/painel';
@@ -4718,10 +4986,15 @@ async function iniciar() {
   clearTimeout(limite);
   let meta;
   try { meta = await B.obter('config', 'seguranca'); } catch (e) { return telaCofre({ modo: 'sem-acesso', mensagem: e.message || 'Não foi possível ler os dados.' }); }
-  if (!meta) return telaCofre({ modo: B.podeAdmin ? 'criar' : 'aguardar' });
+  if (!meta) return telaLogin({ modo: B.podeAdmin ? 'criar' : 'aguardar' });
+  const comContas = await Contas.temContas(B).catch(() => false), modoTela = comContas ? 'login' : 'abrir';
   const salva = guardaSessao.ler();
-  if (salva) { const m = await Cofre.abrirComChaveSalva(meta, salva); if (m) return entrar(m).catch((e) => telaCofre({ modo: 'abrir', meta, mensagem: e.message })); }
-  telaCofre({ modo: 'abrir', meta });
+  if (salva) {
+    const m = await Cofre.abrirComChaveSalva(meta, salva), uid = guardaSessao.lerConta();
+    const perfil = m && (comContas ? (uid ? await Contas.retomar(B, m, uid) : null) : { id: 'legado', nome: B.usuario.nome || 'Administrador', email: '', papel: B.podeAdmin ? 'admin' : 'advogado', legado: true });
+    if (perfil) return entrar(m, perfil, meta).catch((e) => telaLogin({ modo: modoTela, meta, mensagem: e.message }));
+  }
+  telaLogin({ modo: modoTela, meta });
 }
 window.addEventListener('hashchange', rotear);
 iniciar().catch((e) => { $('#app').innerHTML = `<div class="login"><div class="login-card"><h2>Não foi possível carregar</h2><p class="sub">${esc(e.message)}</p></div></div>`; });

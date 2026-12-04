@@ -55,6 +55,27 @@ const Cofre = (() => {
     } catch { return null; }
   }
   const exportar = async (master) => b64(new Uint8Array(await subtle.exportKey('raw', master)));
+  // ---- contas individuais: cada pessoa tem a chave mestra embrulhada pela própria senha ("slot") ----
+  async function criarSemSenha() {
+    const master = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+    return { master, meta: { v: 2, ver: b64(await cifrarBytes(master, te.encode('advocacia-ok'))) } };
+  }
+  async function criarSlot(master, senha, iter = ITER) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), kek = await chaveDaSenha(senha, salt, iter), raw = new Uint8Array(await subtle.exportKey('raw', master));
+    return { salt: b64(salt), iter, wrapped: b64(await cifrarBytes(kek, raw)) };
+  }
+  async function abrirSlot(slot, senha) {
+    try { if (!slot || !slot.wrapped) return null; return await importar(await decifrarBytes(await chaveDaSenha(senha, unb64(slot.salt), slot.iter), unb64(slot.wrapped))); } catch { return null; }
+  }
+  // senha de conta pessoal: mínimo de 8 caracteres com letras e números (a senha padrão temporária é a única exceção)
+  function avaliarSenhaConta(s) {
+    s = String(s || ''); if (s === SENHA_PADRAO) return null;
+    if (s.length < 8) return 'Use ao menos 8 caracteres.'; if (s.length > 200) return 'Senha longa demais.';
+    if (!/[A-Za-zÀ-ÿ]/.test(s) || !/\d/.test(s)) return 'Misture letras e números.';
+    if (/^(.)\1+$/.test(s) || /^(12345|abcde|senha|password|qwert)/i.test(s)) return 'Essa senha é fácil demais de adivinhar.';
+    return null;
+  }
+
   // trocar a senha mantém a chave de recuperação (se houver) do cadastro anterior
   async function trocarSenha(master, novaSenha, iter = ITER, metaAntiga = null) {
     const m = await montarMeta(master, novaSenha, iter);
@@ -101,5 +122,5 @@ const Cofre = (() => {
     if (/^(.)\1+$/.test(s) || /^(1234|abcd|senha|password|qwer)/i.test(s)) return 'Essa senha é fácil demais de adivinhar.';
     return null;
   }
-  return { criar, abrir, abrirComChaveSalva, exportar, trocarSenha, gerarChaveRecuperacao, comRecuperacao, abrirComRecuperacao, campo, lerCampo, bytes, lerBytes, sha256, b64, unb64, avaliarSenha, SENHA_PADRAO, ITER };
+  return { criarSemSenha, criarSlot, abrirSlot, avaliarSenhaConta, criar, abrir, abrirComChaveSalva, exportar, trocarSenha, gerarChaveRecuperacao, comRecuperacao, abrirComRecuperacao, campo, lerCampo, bytes, lerBytes, sha256, b64, unb64, avaliarSenha, SENHA_PADRAO, ITER };
 })();

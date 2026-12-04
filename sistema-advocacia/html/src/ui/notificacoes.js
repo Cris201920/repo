@@ -13,18 +13,19 @@ const marcarLidas = (ids) => { const l = notifLidas(), t = Date.now(); for (cons
 const sistemaNotif = { falhas: () => lerJSON('notifFalhas', []), backup: () => lerJSON('ultimoBackup', null) };
 function registrarFalhaSync(msg) { const l = sistemaNotif.falhas(); l.unshift({ id: 'sf-' + Date.now(), quando: new Date().toISOString().slice(0, 19).replace('T', ' '), msg: String(msg || '').slice(0, 200) }); gravarJSON('notifFalhas', l.slice(0, 15)); atualizarContadorNotif(); }
 function registrarBackupFeito() { gravarJSON('ultimoBackup', Date.now()); }
-let senhaPadraoEmUso = null;                                              // verificado uma vez por sessão (leva uma fração de segundo)
+let contasTemporarias = null;                                              // contas que ainda usam a senha temporária (verificado uma vez por sessão)
 async function verificarSenhaPadrao() {
-  if (senhaPadraoEmUso !== null || !S.usuario || S.usuario.papel !== 'admin') return;
-  senhaPadraoEmUso = false;
-  try { const meta = await B.obter('config', 'seguranca'); senhaPadraoEmUso = !!(meta && await Cofre.abrir(meta, Cofre.SENHA_PADRAO)); } catch { /* sem leitura: não avisa */ }
+  if (contasTemporarias !== null || !S.usuario || S.usuario.papel !== 'admin' || S.usuario.legado) return;
+  contasTemporarias = [];
+  try { contasTemporarias = (await Contas.listar()).filter((u) => u.ativo !== false && u.trocar).map((u) => u.nome); } catch { /* sem leitura: não avisa */ }
 }
 function notifSistema() {
   const l = [], ub = sistemaNotif.backup(), dias = ub ? Math.floor((Date.now() - ub) / 864e5) : null;
   if (S.usuario && S.usuario.papel === 'admin') {
     if (ub == null) l.push({ id: 'bk-nunca', cat: 'sistema', tipo: 'Backup necessário', nivel: 'warn', titulo: 'Nenhuma cópia de segurança foi baixada neste aparelho', detalhe: 'Baixe uma cópia em Segurança e backup.', quando: '', link: '#/usuarios', icone: 'down' });
     else if (dias >= 7) l.push({ id: 'bk-' + new Date(ub).toISOString().slice(0, 10), cat: 'sistema', tipo: 'Backup necessário', nivel: 'warn', titulo: `A última cópia de segurança foi há ${dias} dias`, detalhe: 'Recomenda-se uma cópia por semana, no mínimo.', quando: '', link: '#/usuarios', icone: 'down' });
-    if (senhaPadraoEmUso) l.push({ id: 'seg-padrao', cat: 'sistema', tipo: 'Aviso de segurança', nivel: 'warn', titulo: 'O sistema usa a senha padrão', detalhe: 'A senha padrão é curta e previsível. Quem copiar os dados armazenados pode tentar adivinhá-la.', quando: '', link: '#/usuarios', icone: 'shield' });
+    if (contasTemporarias && contasTemporarias.length) l.push({ id: 'seg-temp-' + contasTemporarias.join('|').length, cat: 'sistema', tipo: 'Aviso de segurança', nivel: 'warn', titulo: `${contasTemporarias.length} conta(s) ainda com senha temporária`, detalhe: `${contasTemporarias.slice(0, 4).join(', ')}${contasTemporarias.length > 4 ? '…' : ''} ainda não escolheu(escolheram) uma senha própria. A senha temporária é curta e previsível.`, quando: '', link: '#/equipe', icone: 'shield' });
+    if (S.usuario.legado) l.push({ id: 'seg-legado', cat: 'sistema', tipo: 'Aviso de segurança', nivel: 'warn', titulo: 'O sistema ainda usa a senha única do escritório', detalhe: 'Saia e entre de novo para criar a sua conta pessoal e passar a usar e-mail e senha.', quando: '', link: '', icone: 'shield' });
   }
   for (const f of sistemaNotif.falhas()) l.push({ id: f.id, cat: 'sistema', tipo: 'Falha ao gravar/sincronizar', nivel: 'err', titulo: 'Uma gravação não foi concluída', detalhe: f.msg, quando: f.quando, link: '', icone: 'shield' });
   return l;
