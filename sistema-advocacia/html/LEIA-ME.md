@@ -29,6 +29,15 @@ Um só arquivo HTML com o sistema do escritório:
 ## Ainda não feito (próximas etapas)
 Agenda com calendário e eventos, Kanban de tarefas, linha do tempo processual e CRM de clientes (etiquetas, favoritos, histórico), central de documentos com versões e duplicados, biblioteca de modelos com variáveis, relatórios em PDF/Excel, módulo financeiro, evolução do assistente de IA (hoje desativado), tour e central de ajuda.
 
+## Login e contas
+- **Cada pessoa entra com o próprio e-mail e senha** (mínimo 8 caracteres, letras e números). O primeiro acesso cria a conta do administrador.
+- **Como funciona sem servidor:** a chave mestra que cifra os dados é guardada uma vez para cada pessoa, protegida pela senha dela. O nome, o perfil e a situação da conta ficam cifrados; o e-mail não fica gravado em claro (o registro usa um resumo dele). Código em `src/contas.js` (regras) e `src/ui/conta.js` (telas).
+- **Perfis:** Administrador(a) (equipe, auditoria, restaurar cópia, chave de recuperação), Advogado(a) e Estagiário(a) (não exclui registros). Os perfis valem dentro do sistema; não são uma barreira criptográfica.
+- **Esqueci a senha:** o sistema não envia e-mail. Um administrador abre *Equipe* e usa *Redefinir senha*: a conta passa a ter a senha temporária `ADV2027` e a pessoa é obrigada a escolher outra ao entrar. Opcionalmente, o administrador gera uma **chave de recuperação** (*Segurança e backup*); com ela, qualquer conta pode criar nova senha na tela de login.
+- **Desativar** uma conta remove o acesso dela à chave e encerra a sessão aberta em até 1 minuto. Quem já copiou os dados antes continua com a cópia; para encerrar de vez o acesso de quem saiu, também remova o convite no menu Compartilhar do Claude.
+- **Proteções:** mensagem única para e-mail ou senha errados, espera crescente depois de 4 falhas seguidas (neste aparelho), bloqueio após 30 minutos sem uso, auditoria de entradas e redefinições.
+- **Sistema antigo (senha única):** ao entrar com ela, o administrador cria a conta pessoal e escolhe desativar a senha única.
+
 ## Como funciona a senha
 A senha do escritório **criptografa os dados no próprio navegador** (PBKDF2 600 mil iterações → chave AES‑256‑GCM).
 O armazenamento só guarda texto cifrado. **Se a senha for perdida, ninguém recupera os dados**: faça cópias de segurança
