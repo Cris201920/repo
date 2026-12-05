@@ -65,6 +65,7 @@ const dim = safeObj({
     if (!REC) return;
     const vars = {}; if (map?.v) for (const k in map.v) vars[k.replace(/^variable\./, "")] = map.v[k];
     const est = estimate(id, vars);
+    if (SRC) { const st = new Error().stack.split("\n").slice(2).map((l) => (l.match(/scripts\/([a-z/]+\.js)/) ?? [])[1]).filter((f) => f && f !== "systems/fxlib.js"); const k = st[0] ?? "?"; SRCT[k] = (SRCT[k] ?? 0) + 1; }
     REC.calls++; REC.parts += est.n; REC.byId[id] = (REC.byId[id] ?? 0) + 1;
     const t = SIM.T.tick - REC.t0; REC.tl.push([t, est.n, est.life]);
     REC.tickCalls[t] = (REC.tickCalls[t] ?? 0) + 1;
@@ -113,7 +114,8 @@ function geoOf(sk) {
   }
 }
 const rows = [];
-const pick = new Map();   // 1 magia por elemento para a prévia
+const pick = new Map();
+const TOT = {}, SRCT = {}, SRC = process.argv.includes("--src");   // chamadas por emissor (todas as magias)   // 1 magia por elemento para a prévia
 for (const sk of list) {
   REC = { id: sk.id, calls: 0, parts: 0, byId: {}, tl: [], tickCalls: {}, ents: 0, t0: SIM.T.tick, pts: PTS ? [] : null };
   const geo = geoOf(sk), spec = stageSpec(sk);
@@ -131,6 +133,7 @@ for (const sk of list) {
   for (const [t, n, life] of REC.tl) { const end = Math.min(199, t + Math.ceil(life * 20)); for (let k = t; k <= end; k++) alive[k] += n; }
   let peak = 0; for (const a of alive) peak = Math.max(peak, a);
   const peakCalls = Math.max(0, ...Object.values(REC.tickCalls));
+  for (const k in REC.byId) TOT[k] = (TOT[k] ?? 0) + REC.byId[k];
   rows.push({ id: sk.id, el: sk.element, kind: sk.exec.kind, rar: sk.rarity, staged: !!spec, calls: REC.calls, parts: REC.parts, peak: Math.round(peak), peakCalls, ents: REC.ents, ids: Object.keys(REC.byId).length });
   if (PTS) { const fam = sk.element; const cur = pick.get(fam); if (!cur || (sk.exec.kind === "projectile" && cur.kind !== "projectile")) pick.set(fam, { id: sk.id, kind: sk.exec.kind, rar: sk.rarity, geo, pts: REC.pts }); }
   REC = null;
@@ -150,6 +153,8 @@ for (const r of rows) {
 const N = rows.length || 1;
 console.log(base ? `MÉDIA por magia: chamadas ${(sum.ca / N).toFixed(1)} -> ${(sum.cd / N).toFixed(1)} | partículas ${(sum.pa / N).toFixed(0)} -> ${(sum.pd / N).toFixed(0)} | vivas(pico) ${(sum.va / N).toFixed(0)} -> ${(sum.vd / N).toFixed(0)}`
   : `MÉDIA por magia: chamadas ${(sum.cd / N).toFixed(1)} | partículas ${(sum.pd / N).toFixed(0)} | vivas(pico) ${(sum.vd / N).toFixed(0)} | máx vivas ${Math.max(...rows.map((r) => r.peak))} | máx chamadas/tick ${Math.max(...rows.map((r) => r.peakCalls))}`);
+if (SRC) console.log("chamadas por módulo:", Object.entries(SRCT).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(" "));
+if (process.argv.includes("--ids")) console.log("chamadas por emissor:", Object.entries(TOT).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, v]) => `${k.replace("etheria:", "")}=${v}`).join(" "));
 for (const e of errs.slice(0, 10)) console.log("  ERRO " + e);
 if (OUT) writeFileSync(OUT, JSON.stringify({ fx: FX, ml: ML, rows }, null, 1));
 if (PTS) writeFileSync(PTS, JSON.stringify([...pick.values()]));

@@ -201,10 +201,18 @@ export const TURBO = {
 //                    por script, raras e sem mensagem no chat. false = só com !gerar.
 //   scanEvery/scanChunks/scanRadius: reconhecimento das estruturas nativas (raio de 3 chunks). 9.3: SEM bloco marcador (âncora + assinatura
 //   dos próprios blocos) e sem varredura periódica: só os chunks NOVOS em volta de quem anda entram na fila; no máximo 2 por 1,25 s.
-//   tileGap: estruturas grandes por script em ladrilhos de 32x32 colunas (tools/wg_tiles.py), um passo a cada tileGap ticks (sem pico).
-//   autoGap/autoMaxSpeed: colocação AUTOMÁTICA (exploração) uma de cada vez, no mínimo autoGap ticks entre elas, nunca em combate nem com o
-//   jogador a mais de autoMaxSpeed blocos/tick (voo/élitros); força no máximo autoForceMax chunks ainda não carregados (a borda da pegada).
-export const WORLDGEN = { script: false, large: true, scanEvery: 25, scanChunks: 2, scanRadius: 3, tileGap: 2, autoGap: 600, autoMaxSpeed: 0.45, autoForceMax: 40 };
+//   tileGap: estruturas grandes por script em ladrilhos de 32x32 colunas (tools/wg_tiles.py).
+// ESTRUTURAS "PRONTAS" (pós-8.21): a estrutura grande fica COMPLETA antes de o jogador chegar perto:
+//   farEdge: o local é escolhido LONGE, à frente do movimento (ou da visão): borda da pegada a 200/168/136 blocos (centro a ~180-260);
+//            nearEdge só se nada longe servir (jogador a pé). Carrega no máximo autoForceMax chunks ainda não carregados (1 tickingarea
+//            de até 9x9 chunks, só durante a colocação); voando/correndo rápido (> autoMaxSpeed blocos/tick) só onde JÁ está carregado.
+//   budgetMs: longe, vários ladrilhos por tick enquanto couber em budgetMs (medido com Date.now(); sempre pelo menos 1); se um tick passar
+//            de heavyMs (aparelho lento), descansa tileGap ticks (= ritmo antigo, sem pico maior). maxTickCells: teto de posições/tick.
+//   nearAll: jogador a menos disto da pegada (chegada repentina, !gerar, arena de chefe) -> o que falta sai TUDO de uma vez, num tick;
+//            fxDist: com clarão/fumaça breve para quem estiver a menos disto. autoGap 0: sem espera mínima entre colocações (uma por vez).
+//   tempestNear: ladrilhos de Tempest colocados quando a borda do ladrilho está a menos disto do jogador (16 chunks forçados por ladrilho).
+export const WORLDGEN = { script: false, large: true, scanEvery: 25, scanChunks: 2, scanRadius: 3, tileGap: 2, autoGap: 0, autoMaxSpeed: 0.45, autoForceMax: 81,
+  farEdge: [200, 168, 136], nearEdge: [104, 80], budgetMs: 3, heavyMs: 12, maxTickCells: 600000, nearAll: 64, fxDist: 96, tempestNear: 320, decideEvery: 200 };
 
 // 7.x: SPAWNS / LAG — poucos mobs do addon ativos ao mesmo tempo. Os mobs nascem pelas regras naturais (BP/spawn_rules, ajustadas por
 // tools/spawn_tune.py) e com as estruturas do mundo; o chefe "errante" por script ficou raro e sem arena instantânea.

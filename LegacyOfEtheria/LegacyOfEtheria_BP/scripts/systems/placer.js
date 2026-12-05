@@ -133,7 +133,7 @@ export function tilesOf(id) {
   return tileOk.get(id) ? t.steps : null;
 }
 /** medição (simulador / !lag): posições de estrutura colocadas por tick */
-export const placerStats = { places: 0, cells: 0, maxTickCells: 0, tick: -1, tickCells: 0 };
+export const placerStats = { places: 0, cells: 0, maxTickCells: 0, tick: -1, tickCells: 0, stTick: -1, tickSteps: 0, tickMs: 0, maxTickSteps: 0, maxTickMs: 0, fx: 0, lastMode: "" };
 function count(id, size) {
   const v = size ? size[0] * size[1] * size[2] : 0, t = system.currentTick;
   if (placerStats.tick !== t) { placerStats.tick = t; placerStats.tickCells = 0; }
@@ -159,28 +159,129 @@ export function placeFile(dim, id, o) {
 }
 const sizeOfTile = (id, ox, oz) => { const s = TILES[id].size; return [Math.min(32, s[0] - ox), s[1], Math.min(32, s[2] - oz)]; };
 
+// ------------------------------------------------------------------ estruturas "prontas" (pós-8.21)
+const nowMs = () => Date.now();
+const stepCells = (id, step) => step.reduce((n, [, ox, oz]) => { const z = sizeOfTile(id, ox, oz); return n + z[0] * z[1] * z[2]; }, 0);
+/** menor distância horizontal (blocos) de um jogador desta dimensão até a caixa x0..x0+sx, z0..z0+sz (Infinity sem jogadores) */
+export function nearestToBox(dim, x0, z0, sx, sz) {
+  let best = Infinity;
+  try {
+    for (const p of world.getAllPlayers()) {
+      if (p.dimension?.id !== dim.id) continue;
+      const l = p.location, dx = Math.max(0, x0 - l.x, l.x - (x0 + sx)), dz = Math.max(0, z0 - l.z, l.z - (z0 + sz));
+      best = Math.min(best, Math.hypot(dx, dz));
+    }
+  } catch { /* ignore */ }
+  return best;
+}
+/** clarão branco rápido (câmera) + fumaça na pegada para quem está perto: esconde a troca dos chunks quando a estrutura surge inteira */
+export function revealFx(dim, x0, y0, z0, sx, sz, dist = WORLDGEN.fxDist ?? 96) {
+  let n = 0;
+  try {
+    for (const p of world.getAllPlayers()) {
+      if (p.dimension?.id !== dim.id) continue;
+      const l = p.location, dx = Math.max(0, x0 - l.x, l.x - (x0 + sx)), dz = Math.max(0, z0 - l.z, l.z - (z0 + sz));
+      if (Math.hypot(dx, dz) > dist) continue;
+      n++;
+      let ok = false;
+      try { if (p.camera?.fade) { p.camera.fade({ fadeTime: { fadeInTime: 0.1, holdTime: 0.35, fadeOutTime: 0.6 }, fadeColor: { red: 1, green: 1, blue: 1 } }); ok = true; } } catch { /* ignore */ }
+      if (!ok) { try { p.runCommand("camera @s fade time 0.1 0.35 0.6 color 255 255 255"); } catch { /* ignore */ } }
+    }
+    if (n) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      try { dim.spawnParticle("minecraft:large_explosion", { x: x0 + sx * (i + 0.5) / 3, y: y0 + 2, z: z0 + sz * (j + 0.5) / 3 }); } catch { /* ignore */ }
+    }
+  } catch { /* ignore */ }
+  placerStats.fx += n;
+  return n;
+}
+
 /**
- * 9.3: coloca em ladrilhos, um passo a cada WORLDGEN.tileGap ticks (área já carregada por quem chama); cb(err|null) no fim.
- * Sem ladrilhos no pacote: a original numa chamada (como antes). Se um chunk descarregar no meio (jogador voou para longe), a área
- * restante é segura com tickingarea só até terminar (nunca fica estrutura pela metade); se nem assim der, o erro.
+ * Coloca em ladrilhos (área já carregada por quem chama); cb(err|null) no fim. Sem ladrilhos no pacote: a original numa chamada.
+ * pós-8.21 ("prontas"):
+ *   - LONGE: vários passos por tick enquanto couberem em WORLDGEN.budgetMs (medido com Date.now(); sempre >= 1 passo e no máximo
+ *     maxTickCells posições). Tick que passou de heavyMs (aparelho lento) -> descansa tileGap ticks (o ritmo antigo, sem pico maior).
+ *   - PERTO (jogador a menos de WORLDGEN.nearAll da pegada, ou opts.instant): o que falta sai TUDO num tick só; se houver jogador a menos
+ *     de fxDist, primeiro um clarão/fumaça (revealFx) e a colocação 2 ticks depois, com a tela já branca.
+ * Se um chunk descarregar no meio (jogador voou para longe), a área restante é segura com tickingarea só até terminar (nunca fica
+ * estrutura pela metade); se nem assim der, o erro.
  */
-export function placeFileAsync(dim, id, o, cb) {
+export function placeFileAsync(dim, id, o, cb, opts = {}) {
   const steps = tilesOf(id);
   if (!steps) { cb(placeFile(dim, id, o)); return; }
-  const gap = Math.max(1, WORLDGEN.tileGap ?? 2), size = TILES[id].size;
-  let k = 0, held = false, release = () => {};
+  const size = TILES[id].size, budget = WORLDGEN.budgetMs ?? 3, heavy = WORLDGEN.heavyMs ?? 12, cap = WORLDGEN.maxTickCells ?? 600000;
+  let k = 0, held = false, release = () => {}, all = !!opts.instant, fxDone = false;
   const end = (err) => { release(); cb(err); };
+  const one = () => { for (const [tid, ox, oz] of steps[k]) { placeOne(tid, dim, { x: o.x + ox, y: o.y, z: o.z + oz }); count(tid, sizeOfTile(id, ox, oz)); } k++; };
   const run = () => {
+    if (!all && nearestToBox(dim, o.x, o.z, size[0], size[2]) <= (WORLDGEN.nearAll ?? 64)) all = true;   // chegada repentina
+    if (all && !fxDone) {
+      fxDone = true;
+      if (revealFx(dim, o.x, o.y, o.z, size[0], size[2])) { placerStats.lastMode = "tudo+fx"; return system.runTimeout(run, 2); }
+    }
+    const t0 = nowMs(), tick = system.currentTick;
+    let cells = 0, n = 0;
     try {
-      for (const [tid, ox, oz] of steps[k]) { placeOne(tid, dim, { x: o.x + ox, y: o.y, z: o.z + oz }); count(tid, sizeOfTile(id, ox, oz)); }
+      do { cells += stepCells(id, steps[k]); one(); n++; }
+      while (k < steps.length && (all || (nowMs() - t0 < budget && cells + stepCells(id, steps[k]) <= cap)));
     } catch (e) {
       if (held) return end(String(e?.message ?? e));
       held = true;
       return holdRegion(dim, o.x, o.z, size[0], size[2], (ok, why, rel) => { release = rel; if (!ok) end(`chunks não carregados: ${why}`); else run(); });
     }
-    if (++k < steps.length) system.runTimeout(run, gap); else end(null);
+    const ms = nowMs() - t0;
+    if (placerStats.stTick !== tick) { placerStats.stTick = tick; placerStats.tickSteps = 0; placerStats.tickMs = 0; }
+    placerStats.tickSteps += n; placerStats.tickMs += ms;
+    placerStats.maxTickSteps = Math.max(placerStats.maxTickSteps, placerStats.tickSteps);
+    placerStats.maxTickMs = Math.max(placerStats.maxTickMs, placerStats.tickMs);
+    if (!all) placerStats.lastMode = "orçamento";
+    if (k < steps.length) system.runTimeout(run, ms > heavy ? Math.max(1, WORLDGEN.tileGap ?? 2) : 1); else end(null);
   };
   run();
+}
+
+// ------------------------------------------------------------------ escolha de local LONGE (exploração automática)
+/** direção do jogador: a do movimento (se andando) ou a da visão; {x, z} normalizado */
+export function headingOf(p) {
+  try { const v = p.getVelocity(); const n = Math.hypot(v.x, v.z); if (n > 0.05) return { x: v.x / n, z: v.z / n }; } catch { /* ignore */ }
+  try { const v = p.getViewDirection(); const n = Math.hypot(v.x, v.z); if (n > 0.01) return { x: v.x / n, z: v.z / n }; } catch { /* ignore */ }
+  const a = Math.random() * 6.283; return { x: Math.cos(a), z: Math.sin(a) };
+}
+/** jogador rápido demais (voo/élitros/montaria) para forçar carregamento de terreno */
+export function fastMover(p) {
+  try { if (p.isGliding) return true; } catch { /* ignore */ }
+  try { const v = p.getVelocity(); return Math.hypot(v.x, v.z) > (WORLDGEN.autoMaxSpeed ?? 0.45) || Math.abs(v.y) > 0.6; } catch { return false; }
+}
+const ANGLES = [0, 0.42, -0.42, 0.85, -0.85];   // rad: à frente, ±24°, ±49°
+/**
+ * Procura um local LONGE do jogador p para uma pegada sx x sz: bordas a WORLDGEN.farEdge blocos (mais longe primeiro), à frente do
+ * movimento; se nada servir e o jogador não for rápido, WORLDGEN.nearEdge. sizeOf(): [sx, sz] (sorteado de novo a cada local avaliado),
+ * conflict(x, z, key) -> motivo|null (sem ler blocos), site(x, z, key) -> {ok, y} (só com a pegada carregada).
+ * Avalia no máximo `tries` locais (como antes: 4) e lê poucos blocos (5 por local e a contagem completa só dos que passam).
+ * Devolve {x, z, key, miss, y?, edge} (miss > 0: faltam chunks; o local é conferido depois de carregar) ou null.
+ */
+export function pickFarSite(p, pickKey, sizeOf, conflict, site, tries = 4) {
+  const dim = p.dimension, l = p.location, h = headingOf(p), fast = fastMover(p);
+  const max = fast ? 0 : (WORLDGEN.autoForceMax ?? 81), bands = [...(WORLDGEN.farEdge ?? [200, 168, 136]), ...(fast ? [] : (WORLDGEN.nearEdge ?? []))];
+  const y = probeY(dim);
+  let evals = 0;
+  for (const edge of bands) for (const a of ANGLES) {
+    if (evals >= tries) return null;
+    const key = pickKey(); if (key === undefined) return null;
+    const [sx, sz] = sizeOf(key), R = Math.max(sx, sz) / 2, d = edge + R;
+    const dx = h.x * Math.cos(a) - h.z * Math.sin(a), dz = h.x * Math.sin(a) + h.z * Math.cos(a);
+    const x = Math.floor(l.x + dx * d), z = Math.floor(l.z + dz * d), x0 = x - (sx >> 1), z0 = z - (sz >> 1);
+    if (conflict(x, z, key)) continue;
+    // 5 leituras (centro + cantos): rápido demais e algo descarregado -> nem conta
+    const probe = [[x, z], [x0, z0], [x0 + sx - 1, z0], [x0, z0 + sz - 1], [x0 + sx - 1, z0 + sz - 1]].filter(([a2, b2]) => !chunkLoaded(dim, a2, b2, y)).length;
+    if (probe && !max) continue;
+    const miss = probe ? unloadedCount(dim, x0, z0, sx, sz, max) : 0;
+    if (miss > max) continue;
+    evals++;
+    if (miss) return { x, z, key, miss, edge };
+    const s = site(x, z, key); if (!s?.ok) continue;
+    return { x, z, key, miss: 0, y: s.y, edge };
+  }
+  return null;
 }
 
 /**

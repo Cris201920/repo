@@ -8,7 +8,7 @@ import { WGEN } from "../data/wgen.gen.js";
 import { DUNGEONS, DG_LOOT } from "../data/dungeons.gen.js";
 import { SETTLEMENT_LIST } from "../data/factions.js";
 import { isProtectedPos } from "./arenas.js";
-import { holdRegion, placeFileAsync, enqueue, clampOrigin, unloadedCount, placerBusy, structureSize } from "./placer.js";
+import { holdRegion, placeFileAsync, enqueue, clampOrigin, placerBusy, structureSize, pickFarSite } from "./placer.js";
 import { inCombat } from "./combat.js";
 import { settlementInfo } from "./settlements.js";
 import { tempestInfo } from "./tempest.js";
@@ -67,18 +67,26 @@ function spawnMobs(dim, key, o) {
   return n;
 }
 
-/** Coloca a estrutura: anchor = {x, z, y (altura do solo no centro)}; o piso da estrutura (índice F) substitui o bloco de solo. cb({ok, at, err}) é SEMPRE chamado. */
+/** Coloca a estrutura: anchor = {x, z, y (altura do solo no centro)}; o piso da estrutura (índice F) substitui o bloco de solo. cb({ok, at, err}) é SEMPRE chamado.
+ *  opts: auto (exploração: força no máximo WORLDGEN.autoForceMax chunks), verify() -> {ok, y, why} (local escolhido LONGE ainda sem
+ *  chunks: conferido só depois de carregar; falhou = {ok:false, site:true}), instant (tudo num tick), noMobs. */
 export function placeWgen(dim, key, anchor, cb, opts = {}) {
   const def = WGEN[key];
   const done = (res) => { results.set(key, { ...res, tick: system.currentTick }); try { cb?.(res); } catch (e) { console.warn(`[Etheria] wgen ${key} cb: ${e}`); } };
   if (!def) return done({ ok: false, err: `estrutura "${key}" não registrada` });
   const [sx, , sz] = def.size;
   enqueue((next) => {
-    const o = clampOrigin(dim, { x: Math.floor(anchor.x) - (sx >> 1), y: Math.floor(anchor.y) - def.floor, z: Math.floor(anchor.z) - (sz >> 1) }, def.size);
-    // 9.3: auto (exploração) = sem tickingarea; colocação em ladrilhos espalhada por alguns ticks (placer.placeFileAsync)
+    const at = (y) => clampOrigin(dim, { x: Math.floor(anchor.x) - (sx >> 1), y: Math.floor(y) - def.floor, z: Math.floor(anchor.z) - (sz >> 1) }, def.size);
+    let o = at(anchor.y);
+    // pós-8.21: auto = força no máximo a pegada (1 tickingarea, só durante a colocação); ladrilhos com orçamento de tempo por tick (placer.placeFileAsync)
     holdRegion(dim, o.x, o.z, sx, sz, (loaded, why, release) => {
       const fin = (res) => { try { done(res); } finally { release(); next(); } };
       if (!loaded) return fin({ ok: false, err: `chunks não carregados: ${why}` });
+      if (opts.verify) {   // local escolhido longe, antes de carregar: só agora dá para conferir o terreno
+        let v; try { v = opts.verify(); } catch (e) { v = { ok: false, why: String(e) }; }
+        if (!v?.ok) return fin({ ok: false, site: true, err: `local: ${v?.why ?? "?"}` });
+        o = at(v.y);
+      }
       placeFileAsync(dim, def.id, o, (err) => {
         if (err) { console.warn(`[Etheria] FALHA estrutura ${key} (${def.id}): ${err}`); return fin({ ok: false, err }); }
         const f = blockAt(dim, o.x + (sx >> 1), o.y + def.floor, o.z + (sz >> 1));
@@ -86,7 +94,7 @@ export function placeWgen(dim, key, anchor, cb, opts = {}) {
         const rec = records(); rec.push({ k: key, d: dim.id, x: o.x + (sx >> 1), z: o.z + (sz >> 1), y: o.y, sep: def.sep, sx, sz }); wr(REC, trimRec(rec));
         const loot = fillChests(dim, key, o), mobs = (opts.noMobs || def.manual) ? 0 : spawnMobs(dim, key, o);
         fin({ ok: true, at: o, center: { x: o.x + (sx >> 1), y: o.y + def.floor, z: o.z + (sz >> 1) }, entry: { x: o.x + def.entry[0] + 0.5, y: o.y + def.entry[1], z: o.z + def.entry[2] + 0.5 }, chests: loot.ok, chestsFailed: loot.bad, mobs });
-      });
+      }, { instant: !!opts.instant });
     }, 600, !!opts.auto);
   });
 }
@@ -133,13 +141,14 @@ export function checkSite(dim, x, z, key) {
   return { ok: true, y: yc };
 }
 /** conflitos: cidades, Tempest, spawn, arenas e outras estruturas já geradas */
-export function conflict(dim, x, z, key) {
-  const def = WGEN[key], R = Math.max(def.size[0], def.size[2]) / 2 + 24;
+export function conflict(dim, x, z, key) { const def = WGEN[key]; return conflictAt(dim, x, z, def.size[0], def.size[2], def.sep); }
+/** pós-8.21: o mesmo teste para qualquer pegada sx x sz (também as estruturas clássicas de systems/structures.js) */
+export function conflictAt(dim, x, z, sx, sz, sep = 100) {
+  const R = Math.max(sx, sz) / 2 + 24;
   if (dim.id === "minecraft:overworld" && Math.hypot(x, z) < 200 + R) return "perto do spawn/Tempest";
   try { const t = tempestInfo(); if (t && Math.hypot(x - t.x, z - t.z) < 260 + R) return "perto de Tempest"; } catch { /* ignore */ }
   try { for (const s of SETTLEMENT_LIST) { const i = settlementInfo(s.id); if (i && Math.hypot(x - i.x, z - i.z) < 120 + R) return `perto de ${s.name}`; } } catch { /* ignore */ }
-  for (const r of records()) { if (r.d !== dim.id) continue; if (Math.hypot(x - r.x, z - r.z) < Math.max(def.sep, r.sep ?? 100)) return `perto de outra estrutura (${r.k})`; }
-  const [sx, , sz] = def.size;
+  for (const r of records()) { if (r.d !== dim.id) continue; if (Math.hypot(x - r.x, z - r.z) < Math.max(sep, r.sep ?? 100)) return `perto de outra estrutura (${r.k})`; }
   for (const [a, b] of [[0, 0], [sx / 2, 0], [-sx / 2, 0], [0, sz / 2], [0, -sz / 2], [sx / 2, sz / 2], [-sx / 2, -sz / 2]]) if (isProtectedPos(dim, Math.round(x + a), 70, Math.round(z + b))) return "sobreporia arena de boss";
   return null;
 }
@@ -150,50 +159,54 @@ function pickKey(bag) { const t = bag.reduce((s, k) => s + WGEN[k].w, 0); let r 
 // fixa pela coordenada, sem salvar nada) só as raras podem surgir. Reinos, lendárias, portais e as CIDADES (systems/settlements.js) não mudam.
 export const BASIC_SKIP = 0.35;
 export const quietCell = (cx, cz) => { let h = (cx * 73856093) ^ (cz * 19349663); h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) % 1000 < BASIC_SKIP * 1000; };
-// 9.3: geração automática só com o jogador "calmo" (fora de combate, sem voo/corrida rápida), uma de cada vez e com intervalo mínimo
+// 9.3: geração automática uma de cada vez. Pós-8.21: sem espera mínima (WORLDGEN.autoGap 0) e também em voo/élitros, mas o jogador
+// rápido (placer.fastMover) só ganha estrutura onde a pegada JÁ está carregada (nada de forçar terreno novo); em combate, nunca.
 let lastAuto = -1e9;
 export function calmFor(p) {
   try { if (inCombat(p)) return false; } catch { /* ignore */ }
-  try { const v = p.getVelocity(); if (Math.hypot(v.x, v.z) > (WORLDGEN.autoMaxSpeed ?? 0.45) || Math.abs(v.y) > 0.6) return false; } catch { /* ignore */ }
-  try { if (p.isGliding) return false; } catch { /* ignore */ }
   return true;
 }
-export const autoReady = () => !placerBusy() && system.currentTick - lastAuto >= (WORLDGEN.autoGap ?? 1200);
+export const autoReady = () => !placerBusy() && system.currentTick - lastAuto >= (WORLDGEN.autoGap ?? 0);
 export const markAuto = () => { lastAuto = system.currentTick; };
-function tryGenerate(p) {
-  const dim = p.dimension, l = p.location, tries = [];
-  const quiet = quietCell(Math.floor(l.x / CELL), Math.floor(l.z / CELL));
-  for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283, d = 80 + Math.random() * 70; tries.push([Math.floor(l.x + Math.cos(a) * d), Math.floor(l.z + Math.sin(a) * d)]); }
+/** pós-8.21: local LONGE e à frente (placer.pickFarSite: borda da pegada a 136-200 blocos), para a estrutura ficar pronta antes de ser vista.
+ *  key: força o tipo (testes). cb(res) no fim da colocação. Devolve true se começou. */
+export function tryGenerate(p, key0, cb) {
+  const dim = p.dimension;
+  const quiet = quietCell(Math.floor(p.location.x / CELL), Math.floor(p.location.z / CELL));
   const keys = wgKeys();
-  for (const [x, z] of tries) {
+  const roll = () => {
+    if (key0) return key0;
     const bag = keys.filter((k) => !WGEN[k].manual && !WGEN[k].dg && k !== "veldanava_dominio" && (!WGEN[k].rare || Math.random() < 0.18) && (WGEN[k].rare || !quiet) && (WORLDGEN.script || !NATIVE[k]));   // 9.0: as nativas nascem pelo gerador do mundo   // 6.46: Veldanava só na dimensão própria
-    if (!bag.length) continue;
-    const key = pickKey(bag), why = conflict(dim, x, z, key); if (why) continue;
-    const s = checkSite(dim, x, z, key); if (!s.ok) continue;
-    const [sx, , sz] = WGEN[key].size;
-    if (unloadedCount(dim, x - (sx >> 1), z - (sz >> 1), sx, sz, WORLDGEN.autoForceMax ?? 40) > (WORLDGEN.autoForceMax ?? 40)) continue;   // 9.3: no máximo a borda da pegada a carregar
-    markAuto();
-    placeWgen(dim, key, { x, y: s.y, z }, (res) => {
-      if (res.ok) { if (WORLDGEN.script) say(p, `§6[Etheria] §fVocê sente algo à distância: §e${WGEN[key].name}§7 (${Math.round(res.center.x)}, ${Math.round(res.center.z)})`); try { toast(p, "§6Local descoberto", `§7${WGEN[key].name}`); } catch { /* ignore */ } }
-    }, { auto: true });
-    return true;
-  }
-  return false;
+    return bag.length ? pickKey(bag) : null;
+  };
+  const site = pickFarSite(p, roll, (k) => [WGEN[k].size[0], WGEN[k].size[2]], (x, z, k) => (k ? conflict(dim, x, z, k) : "sem tipo"), (x, z, k) => checkSite(dim, x, z, k));
+  if (!site?.key) return false;
+  const key = site.key;
+  markAuto();
+  placeWgen(dim, key, { x: site.x, y: site.y ?? p.location.y, z: site.z }, (res) => {
+    if (res.ok) { if (WORLDGEN.script) say(p, `§6[Etheria] §fVocê sente algo à distância: §e${WGEN[key].name}§7 (${Math.round(res.center.x)}, ${Math.round(res.center.z)})`); try { toast(p, "§6Local descoberto", `§7${WGEN[key].name}`); } catch { /* ignore */ } }
+    try { cb?.(res, site); } catch { /* ignore */ }
+  }, { auto: true, verify: site.miss ? () => checkSite(dim, site.x, site.z, key) : null });
+  return true;
 }
 export function startWorldgen() {
   if (!WORLDGEN.script && !WORLDGEN.large) return;   // 9.0: tudo nativo / só !gerar
+  // pós-8.21: decide a cada decideEvery ticks (antes 600) com a chance proporcional (mesma frequência média de tentativas = mesma raridade)
+  const every = WORLDGEN.decideEvery ?? TICK, chance = 0.35 * every / TICK;
   system.runInterval(() => {
     try {
       const seen = rd(SEEN, {}), left = records().filter((q) => !q.nat).length < MAX_REC;
       for (const p of world.getAllPlayers()) {
-        if (!left || p.dimension.id !== "minecraft:overworld" || Math.random() > 0.35) continue;
+        if (!left || p.dimension.id !== "minecraft:overworld" || Math.random() > chance) continue;
         if (!autoReady() || !calmFor(p)) continue;   // 9.3: sem contar tentativa (a célula não perde a vez)
         const k = `${Math.floor(p.location.x / CELL)},${Math.floor(p.location.z / CELL)}`, n = seen[k] ?? 0;
         if (n >= 100) continue;
-        if (tryGenerate(p)) { seen[k] = 100; wr(SEEN, seen); } else { seen[k] = n + 1; if (n % 4 === 0) wr(SEEN, seen); }
+        // local escolhido longe e ainda não carregado: se o terreno não servir depois de carregar, a célula volta a ter a vez
+        if (tryGenerate(p, null, (res) => { if (!res.ok && res.site) { const s2 = rd(SEEN, {}); s2[k] = n + 1; wr(SEEN, s2); } })) { seen[k] = 100; wr(SEEN, seen); }
+        else { seen[k] = n + 1; if (n % 4 === 0) wr(SEEN, seen); }
       }
     } catch (e) { console.warn(`[Etheria] worldgen: ${e}`); }
-  }, TICK);
+  }, every);
 }
 
 /** relatório de integridade: a estrutura existe, o tamanho confere, baús e mobs dentro da caixa */

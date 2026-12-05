@@ -4,8 +4,8 @@ import { world, system, BlockPermutation, ItemStack } from "@minecraft/server";
 import { STRUCTURES } from "../data/structures.gen.js";
 import { say, pick, chance, toast } from "../core/utils.js";
 import { WORLD } from "../data/arenas.gen.js";
-import { placeFileAsync, holdRegion, enqueue, clampOrigin, unloadedCount } from "./placer.js";
-import { calmFor, autoReady, markAuto } from "./worldgen.js";
+import { placeFileAsync, holdRegion, enqueue, clampOrigin, pickFarSite } from "./placer.js";
+import { calmFor, autoReady, markAuto, conflictAt } from "./worldgen.js";
 import { WORLDGEN } from "../config.js";
 import { NATIVE } from "../data/natgen.gen.js";
 
@@ -27,17 +27,20 @@ function perm(entry) {
 const busy = new Set();
 
 /** 6.24: colocação INSTANTÂNEA (structureManager.place do .mcstructure world_<id>); se o arquivo falhar, cai no método antigo bloco a bloco e registra o erro */
-export function placeStructure(dim, origin, id, done, auto = false) {
+// pós-8.21: resolveY() -> y do solo (local escolhido longe e ainda não carregado: conferido depois de carregar; undefined = desiste)
+export function placeStructure(dim, origin, id, done, auto = false, resolveY = null) {
   const s = STRUCTURES[id], w = WORLD[id];
   if (!s) return false;
   if (!w) return placeProgressive(dim, origin, id, done);
-  const size = w.size ?? s.size, o = clampOrigin(dim, origin, size), tag = id + o.x + o.z;
+  const size = w.size ?? s.size, tag = id + Math.floor(origin.x) + Math.floor(origin.z);
+  let o = clampOrigin(dim, origin, size);
   if (busy.has(tag)) return false;
   busy.add(tag);
   // 9.3: em ladrilhos (placer.placeFileAsync); automático = nunca força chunks (sem tickingarea) e não cai no bloco a bloco
   enqueue((next) => holdRegion(dim, o.x, o.z, size[0], size[2], (loaded, why, release) => {
     const fin = (f) => { busy.delete(tag); try { f(); } finally { release(); next(); } };
     if (!loaded) return fin(() => { if (!auto) { console.warn(`[Etheria] estrutura ${w.id} (${s.name}): ${why}; usando a colocação bloco a bloco.`); placeProgressive(dim, o, id, done); } });
+    if (resolveY) { const y = resolveY(); if (y === undefined) return fin(() => {}); o = clampOrigin(dim, { ...o, y }, size); }
     placeFileAsync(dim, w.id, o, (err) => fin(() => {
       if (!err) { finish(dim, o, s); done?.(); return; }
       console.warn(`[Etheria] estrutura ${w.id} (${s.name}): ${err}; usando a colocação bloco a bloco.`);
@@ -108,17 +111,21 @@ function weighted() {
 }
 
 export function spawnNear(player, id, auto = false) {
-  const dim = player.dimension, l = player.location;
-  const ang = Math.random() * Math.PI * 2, d = 40 + Math.random() * 25;
+  const dim = player.dimension, s = STRUCTURES[id], sz = WORLD[id]?.size ?? s.size;
+  const msg = (x, y, z) => () => { if (WORLDGEN.script) say(player, `§6[Etheria] §fEstrutura revelada: §e${s.name}§7 (${x}, ${y}, ${z})`); };   // 9.0: sem mensagem no modo nativo
+  if (auto) {
+    // pós-8.21: longe e à frente (borda a 136-200 blocos; placer.pickFarSite), fora de cidades/Tempest/outras estruturas; pronta antes de ser vista
+    const site = pickFarSite(player, () => id, () => [sz[0], sz[2]], (x, z) => conflictAt(dim, x, z, sz[0], sz[2]), (x, z) => { const y = surfaceY(dim, x, z); return y === undefined ? { ok: false } : { ok: true, y }; });
+    if (!site) return false;
+    markAuto();
+    const x = site.x - (sz[0] >> 1), z = site.z - (sz[2] >> 1), y0 = site.y ?? Math.floor(player.location.y);
+    return placeStructure(dim, { x, y: y0 - 1, z }, id, msg(x, y0, z), true, site.miss ? () => { const y = surfaceY(dim, site.x, site.z); return y === undefined ? undefined : y - 1; } : null);
+  }
+  const l = player.location, ang = Math.random() * Math.PI * 2, d = 40 + Math.random() * 25;
   const x = Math.floor(l.x + Math.cos(ang) * d), z = Math.floor(l.z + Math.sin(ang) * d);
   const y = surfaceY(dim, x, z);
   if (y === undefined) return false;
-  const s = STRUCTURES[id], sz = WORLD[id]?.size ?? s.size;
-  if (auto && unloadedCount(dim, x, z, sz[0], sz[2], WORLDGEN.autoForceMax ?? 40) > (WORLDGEN.autoForceMax ?? 40)) return false;   // 9.3: automático: no máximo a borda a carregar
-  if (auto) markAuto();
-  return placeStructure(dim, { x, y: y - 1, z }, id, () => {
-    if (WORLDGEN.script) say(player, `§6[Etheria] §fEstrutura revelada: §e${s.name}§7 (${x}, ${y}, ${z})`);   // 9.0: sem mensagem no modo nativo
-  }, auto);
+  return placeStructure(dim, { x, y: y - 1, z }, id, msg(x, y, z), false);
 }
 
 export function startStructures() {

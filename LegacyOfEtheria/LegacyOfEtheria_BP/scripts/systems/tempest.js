@@ -6,11 +6,12 @@ import { world, system } from "@minecraft/server";
 import { TEMPEST } from "../data/tempest.gen.js";
 import { say } from "../core/utils.js";
 import { canBuild, canSpawnStructures, CREATIVE_ONLY } from "../core/perm.js";
-import { enqueue, enqueueFirst, holdRegion, placeFile, clampOrigin, regionLoaded } from "./placer.js";
+import { enqueue, enqueueFirst, holdRegion, placeFile, clampOrigin, regionLoaded, unloadedCount, revealFx, fastMover, nearestToBox } from "./placer.js";
+import { WORLDGEN } from "../config.js";
 
 const KEY = "etheria:tempest";
 const AREA = "etheria_tc";
-const NEAR = 110;            // distância (blocos) do jogador até o ladrilho para começar a colocá-lo
+const NEAR = 110;            // (antigo) distância do jogador até o ladrilho para começar a colocá-lo; pós-8.21: WORLDGEN.tempestNear (320)
 const SEARCH_R = [700, 1000, 1300];
 const NPC_ROLE = ["guild", "merchant", "smith", "trainer", "quest", "master", "merchant", "smith", "guild", "quest"];
 // 6.38: cidade REDUZIDA a pedido do jogador: só o centro de 4x4 ladrilhos (256x256 blocos, 1/4 da área original),
@@ -90,18 +91,21 @@ function findSite(done) {
 
 // ------------------------------------------------------------ colocação
 function tileCenter(t) { return { x: S.x + t.ox + 32, z: S.z + t.oz + 32 }; }
-function nearestPending() {
-  let best = null, bd = NEAR * NEAR;
-  for (const p of world.getAllPlayers()) {
-    if (p.dimension.id !== "minecraft:overworld") continue;
-    const l = p.location;
-    for (const t of TILES) {
-      if (S.done[t.id]) continue;
-      const c = tileCenter(t), dx = Math.max(0, Math.abs(l.x - c.x) - 32), dz = Math.max(0, Math.abs(l.z - c.z) - 32), d = dx * dx + dz * dz;
-      if (d < bd) { bd = d; best = t; }
+/** pós-8.21: ladrilhos que faltam com a borda a menos de WORLDGEN.tempestNear de algum jogador, do mais perto ao mais longe: [{t, d, fast}] */
+function pendingNear() {
+  const R = WORLDGEN.tempestNear ?? 320, out = [];
+  const ps = world.getAllPlayers().filter((p) => p.dimension.id === "minecraft:overworld");
+  if (!ps.length) return out;
+  for (const t of TILES) {
+    if (S.done[t.id]) continue;
+    const c = tileCenter(t); let bd = Infinity, fast = false;
+    for (const p of ps) {
+      const l = p.location, d = Math.hypot(Math.max(0, Math.abs(l.x - c.x) - 32), Math.max(0, Math.abs(l.z - c.z) - 32));
+      if (d < bd) { bd = d; fast = fastMover(p); }
     }
+    if (bd < R) out.push({ t, d: bd, fast });
   }
-  return best;
+  return out.sort((a, b) => a.d - b.d);
 }
 function spawnNpcs(t) {
   const dim = ow();
@@ -117,15 +121,38 @@ function placeOne(dim, t) {
   if (!err) return true;
   S.err = (S.err ?? 0) + 1; S.lastErr = `${t.id}: ${err}`; console.warn(`[Etheria] Tempest ${t.id}: ${err}`); return false;
 }
-function placeTile(t, after) {
-  const dim = ow();
-  // 9.3: por proximidade, só coloca quando o ladrilho inteiro JÁ está carregado pelo jogo (antes: tickingarea de 9x9 chunks a cada
-  // ladrilho, que força gerar/carregar terreno). Senão tenta no próximo ciclo, quando o jogador chegar mais perto. Mesmo ladrilho, mesmo lugar.
-  if (!regionLoaded(dim, S.x + t.ox, S.z + t.oz, t.sx, t.sz)) { after(false); return; }
-  let res = false;
-  if (placeOne(dim, t)) { S.done[t.id] = 1; res = true; system.runTimeout(() => { spawnNpcs(t); save(); }, 20); }
-  else { S.fail = (S.fail ?? 0) + 1; }
-  save(); after(res);
+const tileLoaded = (dim, t) => regionLoaded(dim, S.x + t.ox, S.z + t.oz, t.sx, t.sz);
+function placed(t) { S.done[t.id] = 1; system.runTimeout(() => { spawnNpcs(t); save(); }, 20); }
+let restUntil = 0, fxAt = -1e9;
+/**
+ * pós-8.21 (cidade "pronta"): a cada 10 ticks, os ladrilhos que faltam a menos de tempestNear (320) blocos: os JÁ carregados saem vários
+ * por tick dentro de WORLDGEN.budgetMs (sempre >= 1); se nenhum está carregado, o mais perto é carregado sozinho (tickingarea de 4x4 chunks,
+ * nunca com o jogador voando rápido) e colocado. Jogador a menos de nearAll de um ladrilho que falta (chegada repentina): todos os
+ * carregados de uma vez, com clarão/fumaça. Antes (9.3): 1 ladrilho a cada 2 s e só a 110 blocos -> a cidade era vista sendo montada.
+ */
+function tempestStep() {
+  if (system.currentTick < restUntil) return;
+  const pend = pendingNear(); if (!pend.length) return;
+  const dim = ow(), t0 = Date.now(), close = pend[0].d <= (WORLDGEN.nearAll ?? 64);
+  if (close && system.currentTick - fxAt > 100) {
+    const x0 = Math.min(...pend.map((e) => e.t.ox)), z0 = Math.min(...pend.map((e) => e.t.oz));
+    const x1 = Math.max(...pend.map((e) => e.t.ox + e.t.sx)), z1 = Math.max(...pend.map((e) => e.t.oz + e.t.sz));
+    fxAt = system.currentTick;
+    if (revealFx(dim, S.x + x0, S.y, S.z + z0, x1 - x0, z1 - z0)) { restUntil = system.currentTick + 2; return; }   // tela branca primeiro
+  }
+  let n = 0;
+  for (const e of pend) {
+    if (n && !close && Date.now() - t0 >= (WORLDGEN.budgetMs ?? 3)) break;
+    if (!tileLoaded(dim, e.t)) continue;
+    if (placeOne(dim, e.t)) { placed(e.t); n++; } else S.fail = (S.fail ?? 0) + 1;
+  }
+  if (n) { save(); if (Date.now() - t0 > (WORLDGEN.heavyMs ?? 12)) restUntil = system.currentTick + (WORLDGEN.tileGap ?? 2); return; }
+  const e = pend[0];
+  if (e.fast || unloadedCount(dim, S.x + e.t.ox, S.z + e.t.oz, e.t.sx, e.t.sz, 16) > 16) return;
+  busy = true;
+  enqueue((next) => holdRegion(dim, S.x + e.t.ox, S.z + e.t.oz, e.t.sx, e.t.sz, (ok, _why, release) => {
+    try { if (ok && !S.done[e.t.id] && placeOne(dim, e.t)) { placed(e.t); save(); } } finally { release(); next(); busy = false; }
+  }, 600, true));
 }
 function announce(p) {
   if (S.ann) return; S.ann = 1; save();
@@ -189,11 +216,11 @@ export function startTempest() {
   system.runInterval(() => {
     if (busy || searching || world.getAllPlayers().length === 0) return;
     tick++;
-    if (!load()) return;
-    const t = nearestPending(); if (!t) return;
-    busy = true; placeTile(t, () => { busy = false; });
-    const p = world.getAllPlayers()[0]; if (p) announce(p);
-  }, 40);
+    if (!load() || complete()) return;
+    const before = Object.keys(S.done).length;
+    try { tempestStep(); } catch (e) { busy = false; console.warn(`[Etheria] Tempest: ${e}`); }
+    const p = world.getAllPlayers()[0]; if (p && Object.keys(S.done).length > before) announce(p);
+  }, 10);
 }
 
 // ------------------------------------------------------------ comando: !tempest [tp | aqui | refazer]
@@ -252,15 +279,18 @@ export function ensureTempest(cb, tries = 0, progress = null) {
         enqueue((next) => holdRegion(dim, S.x + x0, S.z + z0, x1 - x0, z1 - z0, (ok, why, release) => {
           if (!ok) { S.lastErr = `quadrante ${gi + 1}: ${why}`; release(); next(); save(); return wave(gi + 1); }
           let i = 0;
+          // pós-8.21: com jogador perto (!gerar tempest / !tempest ir), o quadrante inteiro num tick só, depois de um clarão
+          const near = nearestToBox(dim, S.x + x0, S.z + z0, x1 - x0, z1 - z0) <= (WORLDGEN.nearAll ?? 64);
+          const per = near ? Infinity : PER_TICK;
           const step = () => {
             try {
-              for (let n = 0; n < PER_TICK && i < g.length; n++, i++) { const t = g[i]; if (placeOne(dim, t)) { S.done[t.id] = 1; spawnNpcs(t); } }
+              for (let n = 0; n < per && i < g.length; n++, i++) { const t = g[i]; if (placeOne(dim, t)) { S.done[t.id] = 1; spawnNpcs(t); } }
             } catch (e) { console.warn(`[Etheria] Tempest: ${e}`); }
             if (progress) { try { progress(doneCount(), total); } catch { /* ignore */ } }
             if (i < g.length) return system.runTimeout(step, 1);
             save(); release(); next(); wave(gi + 1);
           };
-          step();
+          if (near && revealFx(dim, S.x + x0, S.y, S.z + z0, x1 - x0, z1 - z0)) system.runTimeout(step, 2); else step();
         }, 900));
       };
       wave(0);

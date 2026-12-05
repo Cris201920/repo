@@ -6,7 +6,7 @@
 // Leve: 1 verificação a cada 30 s, só para ~30% dos jogadores, no máximo 1 masmorra por célula de 512x512 por dimensão, poucas leituras de bloco.
 import { world, system } from "@minecraft/server";
 import { WGEN, placeWgen, checkSite, conflict, wgRecords, calmFor, autoReady, markAuto } from "./worldgen.js";
-import { unloadedCount } from "./placer.js";
+import { unloadedCount, fastMover } from "./placer.js";
 import { WORLDGEN } from "../config.js";
 import { say, toast } from "../core/utils.js";
 
@@ -79,7 +79,8 @@ export function tryDungeon(p) {
     }
     if (!key || !site?.ok || conflict(dim, x, z, key)) continue;
     const [sx, , sz] = WGEN[key].size;
-    if (unloadedCount(dim, x - (sx >> 1), z - (sz >> 1), sx, sz, WORLDGEN.autoForceMax ?? 40) > (WORLDGEN.autoForceMax ?? 40)) continue;   // 9.3: no máximo a borda a carregar
+    const fmax = fastMover(p) ? 0 : Math.min(40, WORLDGEN.autoForceMax ?? 40);   // pós-8.21: em voo só onde já está carregado
+    if (unloadedCount(dim, x - (sx >> 1), z - (sz >> 1), sx, sz, fmax) > fmax) continue;   // 9.3: no máximo a borda a carregar
     const name = WGEN[key].name;
     markAuto();
     placeWgen(dim, key, { x, y: site.y, z }, (res) => {
