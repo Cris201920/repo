@@ -133,13 +133,13 @@ export function stepFlight(p) {
     else { c.lp = 2; c.lr = 5; setLean(p, s, LEAN_NEUTRAL); }
     return;
   }
-  if (sup === "handover") { resetCmd(c, s.vx, s.vz); c.vy = s.vy; c.holdY = null; c.lp = noLean(p) ? 2 : 20; c.lr = 5; c.head = null; c.hsPrev = Math.hypot(s.vx, s.vz); }   // saiu do super voo: continua da velocidade atual
+  if (sup === "handover") { c.vy = s.vy; c.holdY = null; c.lp = noLean(p) ? 2 : 20; c.lr = 5; c.head = null; c.hsPrev = Math.hypot(s.vx, s.vz); }   // saiu do super voo: continua da velocidade atual
   // 6.58b: agachar no CELULAR é alternado (fica ligado). Só conta como "descer" se foi apertado DEPOIS de decolar e por até
   // FLIGHT.sneakMax ticks seguidos; para descer mais, solte e aperte de novo. Agachado ao decolar = ignorado até soltar.
   if (!sneak) { s.sneakArm = true; s.sneakT = 0; } else if (s.sneakArm) s.sneakT++;
   const sneakDown = sneak && s.sneakArm && s.sneakT <= FLIGHT.sneakMax;
   // horizontal
-  const h = stepHoriz(c, inp, cap, FLIGHT); s.vx = h.ux; s.vz = h.uz;
+  const h = sup === "handover" ? stepHoriz(c, inp, cap, FLIGHT, s.vx, s.vz) : stepHoriz(c, inp, cap, FLIGHT); s.vx = h.ux; s.vz = h.uz;
   const hs = Math.hypot(h.ux, h.uz);
   // vertical: pular sobe, agachar desce; andando e OLHANDO para cima/baixo (além de lookDead°) sobe/desce proporcional
   const rise = FLIGHT.rise * (0.6 + 0.4 * s.mul);

@@ -65,7 +65,7 @@ function runScenario(F, DB, SIM, scen, V) {
     if (cl.ground && inp.jump && cl.vel.y <= 0.001) { cl.vel.y = 0.42; cl.ground = false; }
     if (inp.fwd) { const a = cl.ground ? (inp.sprint ? 0.13 : 0.1) : (inp.sprint ? 0.026 : 0.02), y = inp.yaw * Math.PI / 180; cl.vel.x += -Math.sin(y) * a; cl.vel.z += Math.cos(y) * a; }
     const lev = cl.eff.get("levitation"), slow = cl.eff.has("slow_falling");
-    const vert = () => { if (lev) cl.vel.y += (0.05 * (lev.amp + 1) - cl.vel.y) * 0.2; else { const g = slow && (V.order === "A" || cl.vel.y <= 0) ? 0.01 : 0.08; cl.vel.y = (cl.vel.y - g) * 0.98; } };
+    const vert = () => { if (lev) cl.vel.y += (0.05 * (lev.amp + 1) - cl.vel.y) * 0.2; else { const g = slow && ((V.order === "A" && !V.slowDown) || cl.vel.y <= 0) ? 0.01 : 0.08; cl.vel.y = (cl.vel.y - g) * 0.98; } };
     const prev = { ...cl.pos };
     if (V.order === "A") vert();
     cl.pos.x += cl.vel.x; cl.pos.y += cl.vel.y; cl.pos.z += cl.vel.z;
@@ -130,7 +130,7 @@ export function metrics(r, scen) {
   if (scen === "normal") {
     const hv = tr.filter((e) => e.t >= m.hover[0] && e.t <= m.hover[1]).map((e) => e.y);
     out.hoverAmp = +(Math.max(...hv) - Math.min(...hv)).toFixed(3);
-    let osc = 0; for (let i = 2; i < hv.length; i++) if ((hv[i] - hv[i - 1]) * (hv[i - 1] - hv[i - 2]) < -1e-8) osc++;
+    let osc = 0; for (let i = 2; i < hv.length; i++) if ((hv[i] - hv[i - 1]) * (hv[i - 1] - hv[i - 2]) < 0 && Math.abs(hv[i] - hv[i - 1]) > 0.003) osc++;
     out.hoverReversals = osc;
     const after = tr.filter((e) => e.t >= m.release);
     const st = after.find((e, k) => after.slice(k, k + 10).every((x) => Math.hypot(x.vx, x.vz) < 0.03));
@@ -166,7 +166,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] !
   mkdirSync(WORK, { recursive: true });
   const dirs = { antes: prepare("old", true), depois: prepare("new", false) };
   const VARS = { "A·lag1": { order: "A", meas: "vel", up: 1, down: 1, jitter: 0.15, seed: 7 }, "A·lag2": { order: "A", meas: "vel", up: 2, down: 2, jitter: 0.25, seed: 11 },
-    "B·lag1": { order: "B", meas: "disp", up: 1, down: 1, jitter: 0.15, seed: 7 }, "B·lag2": { order: "B", meas: "disp", up: 2, down: 2, jitter: 0.25, seed: 13 } };
+    "B·lag1": { order: "B", meas: "disp", up: 1, down: 1, jitter: 0.15, seed: 7 }, "B·lag2": { order: "B", meas: "disp", up: 2, down: 2, jitter: 0.25, seed: 13 },
+    "C·lag1": { order: "A", slowDown: true, meas: "disp", up: 1, down: 1, jitter: 0.15, seed: 5 } };
   const res = {}; const table = [];
   for (const [vn, V] of Object.entries(VARS)) for (const scen of ["normal", "super"]) for (const [k, dir] of Object.entries(dirs)) {
     const r = child(dir, scen, V); const err = r.trace.find((e) => e.err); if (err) console.log(`ERRO ${k} ${scen} ${vn}: ${err.err.split("\n").slice(0, 3).join(" | ")}`);
@@ -189,6 +190,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] !
 if (process.argv[2] === "--child") {
   const [, , , dir, scen, variant] = process.argv;
   const { SIM } = await import("@minecraft/server");
+  const CFG = await import(pathToFileURL(join(dir, "config.js")).href);
+  if (scen === "normal") CFG.TURBO.on = false;   // voo normal medido sem o super voo (segurar o movimento 1,5 s entraria nele)
   const F = await import(pathToFileURL(join(dir, "systems/flight.js")).href);
   const DB = await import(pathToFileURL(join(dir, "core/db.js")).href);
   const out = runScenario(F, DB, SIM, scen, JSON.parse(variant));

@@ -165,7 +165,7 @@ export const FLIGHT = {
   vAccUp: 0.035,        // rampa vertical (blocos/tick por tick): troca subir/pairar/descer sem tranco
   vAccDown: 0.04,
   hoverLift: 0.0098,    // compensação inicial do peso (depois é aprendida pelo controle de altitude)
-  kp: 0.12, ki: 0.004, dead: 0.04,   // pairar: manter altitude (ganho, integral do peso, zona morta em blocos)
+  kp: 0.12, ki: 0.006, dead: 0.015,   // pairar: manter altitude (ganho, integral do peso, zona morta em blocos)
   cushion: 3.5,         // pouso: a partir desta altura a descida desacelera...
   touch: 0.07,          // ...até esta velocidade ao tocar o chão
   lookDead: 18, lookFull: 40,        // andando e olhando para cima/baixo: zona morta e ângulo de efeito pleno (graus)
@@ -211,7 +211,7 @@ export const TURBO = {
   rampIn: 14,
   turn: 0.16,           // curva: rad/tick que a direção pode girar rumo à câmera (turnSlow = fração a menos na velocidade máxima)
   turnSlow: 0.45,
-  idleTicks: 6,         // ticks sem movimento para começar a frear
+  idleTicks: 3,         // ticks sem movimento (além da histerese da entrada) para começar a frear
   brake: 0.1, brakeSneak: 0.2, brakeMin: 0.04,   // frenagem por tick (fração da velocidade; agachado freia mais)
   leanIn: 7,            // ticks inclinando o corpo antes da pose de herói
   max: 2.2,             // ~44 blocos/s

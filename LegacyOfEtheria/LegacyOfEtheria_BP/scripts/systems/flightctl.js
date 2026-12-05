@@ -50,8 +50,8 @@ export function readInput(c, v, cfg, mvHint = null) {
 }
 
 /** passo horizontal: escreve c.ux/c.uz (velocidade comandada) a partir de c.hx[0]/c.hz[0] (a do tick anterior). */
-export function stepHoriz(c, inp, cap, cfg) {
-  let ux = c.hx[0], uz = c.hz[0];
+export function stepHoriz(c, inp, cap, cfg, sx = c.hx[0], sz = c.hz[0]) {
+  let ux = sx, uz = sz;
   if (inp.bump) { ux += (inp.mx - ux) * 0.6; uz += (inp.mz - uz) * 0.6; }   // bateu em algo: absorve (não atravessa, não quica)
   const s = Math.hypot(ux, uz);
   if (inp.moving) {
@@ -87,7 +87,7 @@ export function stepVert(c, o, cfg) {
     else {
       const err = c.holdY - o.y, e2 = Math.abs(err) < cfg.dead ? 0 : err - Math.sign(err) * cfg.dead;
       vt = clamp(cfg.kp * e2, -0.12, 0.12);
-      if (Math.abs(err) < 0.6) c.ff = clamp(c.ff + cfg.ki * err, -0.03, 0.05);   // aprende o peso real (atraso/ordem da física)
+      if (Math.abs(err) < 0.6) c.ff = clamp(c.ff + cfg.ki * err, -0.03, 0.1);   // aprende o peso real (atraso/ordem da física)
     }
   }
   // amortecimento perto do chão: a velocidade de descida permitida cai com a altura (com antecipação do atraso)
