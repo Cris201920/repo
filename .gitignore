@@ -13,3 +13,6 @@ LegacyOfEtheria/tools/race_geo_src/
 # 8.7: ícones de pena derivados do jar do Tensura (uso pessoal; regerar com tools/region_bosses.py — sem o jar ele desenha uma pena simples)
 LegacyOfEtheria/LegacyOfEtheria_RP/textures/items/etheria_pena_celestial.png
 LegacyOfEtheria/LegacyOfEtheria_RP/textures/items/etheria_pena_sombria.png
+
+# simulador de fumaça: cópia temporária dos scripts
+LegacyOfEtheria/tools/sim/scripts/
