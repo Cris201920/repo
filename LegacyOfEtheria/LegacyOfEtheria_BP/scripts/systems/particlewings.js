@@ -15,6 +15,10 @@
 // (humano/slime/goblin, densidade menor). Cresce com o estágio (riscos, envergadura, brilho). Lorde Demônio dessas raças mantém a paleta da raça.
 // Desempenho: 1 laço a cada 3 ticks; sem getEntities (o mob mais perto vem do laço de mobflight.js); no máximo 2 corpos por jogador
 // (ele + 1 mob <= 48 blocos, com 60%/40% da densidade); densidade pelo nível de FX (alto 100%, médio 55%, baixo 25%).
+// 10.0: DESLIGADO. O usuário pediu as ASAS NORMAIS de volta (cubos: tools/restore_cube_wings.py) e sem as asas de partículas. O código
+// fica para referência; com PARTICLE_WINGS_ON = false nenhuma asa é emitida. liveBudget (teto de partículas vivas) continua servindo à
+// AURA da raça (power.js), e um laço leve (a cada 30 s) só limpa os mapas de jogadores que saíram.
+export const PARTICLE_WINGS_ON = false;
 import { world, system } from "@minecraft/server";
 import { ctx, emitMany } from "./fxlib.js";
 import { getData } from "../core/db.js";
@@ -287,5 +291,15 @@ export function particleWingsStep() {
 }
 
 export function startParticleWings() {
+  if (!PARTICLE_WINGS_ON) {   // 10.0: asas de partículas desligadas; só a limpeza do orçamento da aura
+    system.runInterval(() => {
+      try {
+        const live = new Set(world.getAllPlayers().map((p) => p.id));
+        for (const id of liveN.keys()) if (!live.has(id)) liveN.delete(id);
+        for (const id of pwNear.keys()) if (!live.has(id)) pwNear.delete(id);
+      } catch { /* ignore */ }
+    }, 600);
+    return;
+  }
   system.runInterval(() => { try { particleWingsStep(); } catch { /* ignore */ } }, EVERY);
 }

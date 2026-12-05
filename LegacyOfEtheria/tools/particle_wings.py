@@ -5,7 +5,7 @@ Este gerador (idempotente) faz a parte do Resource Pack:
      válidas, sem avisos de osso ausente), só os cubos saem. Chifres, cauda, coroa, ombreiras e corpo ficam intactos.
   2) gera a textura do traço de pena (textures/particle/etheria_wingfx.png, 64x64 = 4 colunas de 16x64) e a partícula
      etheria:wingline (billboard alongado na direção base->ponta, sem movimento, sem laço, vida curta) em particles/wingline.json.
-Ordem do pipeline: demon_wings.py -> mob_flight.py -> particle_wings.py (este por último; ele sempre remove os cubos de asa).
+Ordem do pipeline (até 9.9): demon_wings.py -> mob_flight.py -> particle_wings.py. A partir da 10.0 veja o fim deste texto.
 tools/demon_feather_wings.py (asas de penas em cubos da 8.17) foi aposentado: só roda com --force.
 9.6: etheria:wingfan (UMA chamada solta o leque inteiro das duas asas: 20-160 riscos) e etheria:wingsmoke (baforadas + fagulhas).
 9.8: + ASAS DE ANJO POR PARTÍCULAS (todas as raças anjo do jogador e os mobs anjo Feldway / Zalario / Dino / Guardião): os cubos de asa das
@@ -17,8 +17,13 @@ luz dourado e anel de luz (anjo), em UMA chamada (variable.count), crescendo por
 dragonewt_w}(_lord) (ossos wing* e dwU_/dwD_ do dragonato alado; ossos/animações ficam) e o leque etheria:wingfan_race (mesmo Molang do
 wingfan + "dedos": v.fing > 0 junta as penas em v.fing feixes, espalhados por v.fj; borrões/membrana ficam contínuos), com a textura
 etheria_wingfx_race.png (pena branca lisa com borda levemente cinza, tingida pela paleta da raça no script). Demônio/caído/anjo intactos.
-Uso: python3 tools/particle_wings.py"""
-import json, os, re, math, random
+10.0 (o usuário pediu as ASAS NORMAIS de volta): as asas de partículas estão DESLIGADAS no BP (particlewings.js, PARTICLE_WINGS_ON = false)
+e os cubos voltaram (tools/restore_cube_wings.py). Este gerador NÃO esvazia mais os ossos de asa por padrão: só gera partículas/texturas
+(aurasmoke continua em uso pela aura da raça, power.js; wingfan*/wingline/wingsmoke ficam sem uso). O passo 1) só roda com --strip-cubes.
+Ordem do pipeline (asas): demon_wings.py -> mob_flight.py -> race_human_97.py -> split_race_anims.py -> particle_wings.py (opcional)
+-> restore_cube_wings.py (por último: garante os cubos das asas).
+Uso: python3 tools/particle_wings.py [--strip-cubes]"""
+import json, os, re, math, random, sys
 from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); RP = os.path.join(ROOT, "LegacyOfEtheria_RP")
@@ -213,8 +218,9 @@ AURA = {"format_version": "1.10.0", "particle_effect": {
 
 def main():
     tot = 0
-    for m in MODELS: tot += strip(os.path.join(RP, f"models/entity/etheria_race_{m}.geo.json"))
-    for m in MOBWING: tot += strip(os.path.join(RP, f"models/entity/etheria_mobwing_{m}.geo.json"))
+    if "--strip-cubes" in sys.argv:   # 10.0: desligado por padrão (as asas normais em cubos voltaram; ver tools/restore_cube_wings.py)
+        for m in MODELS: tot += strip(os.path.join(RP, f"models/entity/etheria_race_{m}.geo.json"))
+        for m in MOBWING: tot += strip(os.path.join(RP, f"models/entity/etheria_mobwing_{m}.geo.json"))
     texture(os.path.join(RP, "textures/particle/etheria_wingfx.png"))
     texture_light(os.path.join(RP, "textures/particle/etheria_wingfx_light.png"))
     texture_light(os.path.join(RP, "textures/particle/etheria_wingfx_race.png"), gold=(196, 196, 204))   # 9.9: branca, borda cinza (tingida pela raça)
