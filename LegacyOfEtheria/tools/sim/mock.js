@@ -41,4 +41,13 @@ export const world = new Proxy({
   getDimension: () => wild("dimension"), sendMessage: fn,
 }, { get(t, k) { return k in t ? t[k] : wild("world." + String(k)); } });
 const handler = { get(t, k) { if (k === "__esModule") return false; if (k === "default") return undefined; return k in t ? t[k] : wild(String(k)); } };
-export default new Proxy({ system, world, SIM }, handler);
+// MolangVariableMap real (guarda os valores): o banco de magias (spellbench.mjs) lê as variáveis de cada spawnParticle para estimar partículas
+export class MolangVariableMap {
+  constructor() { this.v = {}; }
+  setFloat(k, x) { this.v[k] = x; }
+  setColorRGB(k, c) { this.v[k + ".r"] = c.red; this.v[k + ".g"] = c.green; this.v[k + ".b"] = c.blue; }
+  setColorRGBA(k, c) { this.setColorRGB(k, c); this.v[k + ".a"] = c.alpha; }
+  setVector3(k, p) { this.v[k + ".x"] = p.x; this.v[k + ".y"] = p.y; this.v[k + ".z"] = p.z; }
+  setSpeedAndDirection(k, s, d) { this.v[k + ".speed"] = s; this.setVector3(k + ".direction", d); }
+}
+export default new Proxy({ system, world, SIM, MolangVariableMap }, handler);
