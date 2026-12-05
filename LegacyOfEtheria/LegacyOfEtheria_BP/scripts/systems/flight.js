@@ -1,17 +1,16 @@
 // systems/flight.js - VOO LIVRE (habilidade passiva "free_flight").
 // HONESTIDADE TÉCNICA: @minecraft/server 1.17.0 NÃO expõe o voo nativo do modo Criativo (não há como ligar "mayfly"/isFlying em um jogador
 // de sobrevivência). Este voo é, portanto, um CONTROLADOR POR SCRIPT usando só APIs estáveis (isJumping, isSneaking, isOnGround, getVelocity,
-// addEffect/removeEffect). Não é o voo criativo nativo:
-//   - decolar: SEGURAR "pular" ~0,4 s, ou tocar pular 2x no ar; subir: segurar pular, ou olhar para cima andando (6.58);
-//   - descer: AGACHAR (shift / botão de agachar no celular) -> solta a levitação, mantém queda lenta controlada;
-//   - pairar: sem tocar em subir/descer, um controlador mantém a velocidade vertical perto de 0 (oscila alguns centímetros);
-//   - horizontal: movimentos normais do jogo (WASD / joystick), com bônus de velocidade opcional;
-//   - pousar: encostar no chão sem pular desliga o voo; a queda lenta (slow_falling) evita dano de queda.
+// applyKnockback, addEffect). Não é o voo criativo nativo. 10.x: VOO REFINADO (matemática em systems/flightctl.js):
+//   - decolar: tocar pular 2x rápido (no ar), ou SEGURAR pular ~0,45 s no ar -> impulso suave para cima (sem tranco);
+//   - subir: segurar pular (ou olhar para cima andando); descer: agachar (celular: 1 toque desce até ~4 s / até pousar);
+//   - pairar: MANTÉM A ALTITUDE (controle com zona morta e rampa): não sobe/desce tremendo;
+//   - horizontal: ganho de velocidade progressivo, curvas em arco, inércia ao soltar (para em ~0,6-1 s); limite por estágio da raça;
+//   - pousar: perto do chão a descida desacelera sozinha e toca o chão devagar; a queda lenta evita dano de queda.
 // Estado: d.flight = { on } é salvo com o jogador (sobrevive a morte, relog, troca de dimensão). O estado "no ar" é só de sessão e é limpo ao morrer/sair.
 import { world, system } from "@minecraft/server";
 import { getData, markDirty } from "../core/db.js";
 import { FLIGHT } from "../config.js";
-import { SKILLS } from "../data/skills.js";
 import { hasSkill, grantSkill } from "./skills.js";
 import { say } from "../core/utils.js";
 import { RACES } from "../data/races.js";
@@ -19,8 +18,9 @@ import { formOfPlayer } from "../data/lineages.js";
 import { wingedStage } from "./raceparts.js";
 import { takeoffFx, iceWingFx, iceWings } from "./flightfx.js";
 import { superStep, endSuper } from "./superflight.js";
+import { newCtl, pushCmd, resetCmd, readInput, stepHoriz, stepVert, modeStep, leanTarget, leanStep, LEAN_NEUTRAL } from "./flightctl.js";
 
-const st = new Map();   // playerId -> { air, held, ground, vx, vz, taps, lastJump, mode }
+const st = new Map();   // playerId -> estado de sessão do voo (ver newState)
 export const flightOn = (d) => d.flight?.on !== false;                  // padrão: ligada ao desbloquear
 export const flightUnlocked = (d) => hasSkill(d, FLIGHT.skill);
 export const isFlying = (p) => !!st.get(p.id)?.air;
@@ -30,7 +30,13 @@ const eff = (p, id, ticks, amp = 0) => { try { p.addEffect(id, ticks, { amplifie
 const unEff = (p, id) => { try { p.removeEffect(id); } catch { /* ignore */ } };
 // 6.58: estado visual do voo para as asas/caudas (RP): 0 chão · 1 pairando · 2 subindo/decolando · 3 planando/voo rápido · 4 descendo
 const FLY_PROP = "etheria:fly";
-function setMode(p, s, m) { if (s.mode === m) return; s.mode = m; try { p.setProperty(FLY_PROP, m); } catch { /* ignore */ } }
+// 10.x: inclinação do corpo (RP animation.etheria.flight_lean): código = arfagem(0..20, (i-2)*4°) * 11 + rolagem(0..10, (i-5)*2°); 27 = neutro
+const LEAN_PROP = "etheria:flean";
+function setMode(p, s, m) { if (s.mode === m) return; s.mode = m; s.c.mode = m; try { p.setProperty(FLY_PROP, m); } catch { /* ignore */ } }
+function setLean(p, s, code) { if (s.lean === code) return; s.lean = code; try { p.setProperty(LEAN_PROP, code); } catch { /* BP antigo */ } }
+/** volta a inclinação ao neutro aos poucos (pouso / chão) */
+function easeLean(p, s) { setLean(p, s, s.c.lp === 2 && s.c.lr === 5 ? LEAN_NEUTRAL : leanStep(s.c, 0, 0, 2)); }
+function newState() { return { air: false, held: 0, ground: 0, taps: 0, lastJump: false, tapAt: -99, t: 0, mode: -1, lean: -1, vx: 0, vz: 0, vy: 0, c: newCtl(), capT: -999, mul: 1, sneakArm: true, sneakT: 0 }; }
 
 /** liga/desliga a habilidade (menu e !voo). Desligar em pleno ar é seguro: queda lenta por safeTicks. */
 export function setFlightOn(player, on) {
@@ -38,82 +44,127 @@ export function setFlightOn(player, on) {
   if (!flightUnlocked(d)) return { ok: false, msg: "Voo Livre ainda está bloqueado." };
   d.flight = { ...(d.flight ?? {}), on: !!on }; markDirty(player);
   if (!on) land(player, true);
-  return { ok: true, msg: on ? "§bVoo Livre ativado. §7Segure pular (ou toque 2x) para decolar." : "§7Voo Livre desativado. Você desce em segurança." };
+  return { ok: true, msg: on ? "§bVoo Livre ativado. §7Toque pular 2x (ou segure no ar) para decolar." : "§7Voo Livre desativado. Você desce em segurança." };
 }
 export const toggleFlight = (player) => setFlightOn(player, !flightOn(getData(player)));
 
 function land(p, safe) {
-  const s = st.get(p.id); if (s) { s.air = false; s.held = 0; s.ground = 0; setMode(p, s, 0); }
+  const s = st.get(p.id); if (s) { s.air = false; s.held = 0; s.ground = 0; s.taps = 0; s.c.lift = 0; s.c.holdY = null; setMode(p, s, 0); }
   try { endSuper(p); } catch { /* ignore */ }
   unEff(p, "levitation");
   if (safe) eff(p, "slow_falling", FLIGHT.safeTicks, 0);
 }
 
 function inactiveGameMode(p) { try { const g = p.getGameMode?.(); return g === "creative" || g === "spectator" || g === "Creative" || g === "Spectator"; } catch { return false; } }
+// formas que não inclinam o corpo (dragão/slime/mímico/forma de fera têm animações próprias)
+function noLean(p) {
+  try { const lf = p.getProperty("etheria:lform"); if (lf === "true" || lf === "draconic") return true; if (p.getProperty("etheria:slime") || (p.getProperty("etheria:mimic") ?? 0) > 0 || (p.getProperty("etheria:bform") ?? 0) > 0) return true; } catch { /* ignore */ }
+  return false;
+}
+/** 10.x: velocidade máxima pelo estágio da raça (profundidade na árvore de evolução), Lord e forma dracônica */
+function speedMul(d) {
+  try {
+    if (FLIGHT.trueDragonForm && ["true", "draconic"].includes(formOfPlayer(d))) return FLIGHT.dragonFormMul;
+    for (const r of Object.values(RACES)) {
+      let s = r.stages?.[d.raceStage]; if (!s) continue;
+      let depth = 0; for (let c = s; c?.from && depth < 9; c = r.stages[c.from]) depth++;
+      const tab = FLIGHT.stageMul; let m = tab[Math.min(depth, tab.length - 1)];
+      if (/_ld$|^demon_4$/.test(d.raceStage)) m += FLIGHT.lordBonus;
+      return m;
+    }
+  } catch { /* ignore */ }
+  return 1;
+}
+/** altura até o chão sólido logo abaixo (até FLIGHT.cushion + 2 blocos), ou null */
+function groundBelow(p) {
+  const l = p.location, max = FLIGHT.cushion + 2;
+  try {
+    const hit = p.dimension.getBlockFromRay(l, { x: 0, y: -1, z: 0 }, { maxDistance: max, includeLiquidBlocks: true, includePassableBlocks: false });
+    if (!hit?.block) return null;
+    return Math.max(0, l.y - (hit.block.location.y + (hit.faceLocation?.y ?? 1)));
+  } catch { /* API indisponível: procura bloco a bloco */ }
+  try {
+    for (let i = 0; i <= max; i++) { const b = p.dimension.getBlock({ x: Math.floor(l.x), y: Math.floor(l.y) - i, z: Math.floor(l.z) }); if (b && !b.isAir && !b.isLiquid) return Math.max(0, l.y - (Math.floor(l.y) - i + 1)); }
+  } catch { /* fora do mundo */ }
+  return null;
+}
 
-/** 6.58: VOO REFEITO. Causas do voo "bugado" encontradas no controlador antigo:
- *   (1) velocidade horizontal: o efeito "speed" não age no ar -> voava quase parado;  (2) pairar com pulsos de levitação de 3 ticks -> sobe/desce
- *   tremendo;  (3) pouso: 4 ticks encostando no chão já encerrava o voo;  (4) celular: agachar é alternado -> ficava descendo sem querer.
- * Agora: a velocidade é ESCRITA a cada tick (applyKnockback = definir movimento). A direção vem da ENTRADA REAL do jogador, medida pela diferença
- * entre a velocidade de agora e a que o controlador deixou no tick anterior (o que sobra é o teclado/joystick); sem entrada, desacelera suave.
- * Vertical: pular sobe, agachar desce, e OLHAR para cima/baixo enquanto se move sobe/desce (controle confortável no celular). Pairar = vy 0. */
+/** 10.x: VOO REFINADO. Um passo por jogador por tick (sem varrer entidades). O movimento é ESCRITO a cada tick com applyKnockback
+ *  (definir velocidade): o alvo muda sempre em rampa (aceleração limitada), então não há trancos nem oscilação ao pairar. */
 export function stepFlight(p) {
   const d = getData(p);
-  let s = st.get(p.id); if (!s) { s = { air: false, held: 0, ground: 0, vx: 0, vz: 0, taps: 0, lastJump: false, tapAt: -99, t: 0, mode: -1 }; st.set(p.id, s); }
+  let s = st.get(p.id); if (!s) { s = newState(); st.set(p.id, s); }
   s.t++;
-  if (!flightUnlocked(d) || !flightOn(d) || inactiveGameMode(p)) { if (s.air) land(p, true); else setMode(p, s, 0); return; }
-  if (p.isGliding || p.isInWater || p.isClimbing) { if (s.air) land(p, true); s.held = 0; return; }
+  if (!flightUnlocked(d) || !flightOn(d) || inactiveGameMode(p)) { if (s.air) land(p, true); else setMode(p, s, 0); easeLean(p, s); return; }
+  if (p.isGliding || p.isInWater || p.isClimbing) { if (s.air) land(p, true); s.held = 0; easeLean(p, s); return; }
   let jump = false, sneak = false, ground = false, sprint = false;
   try { jump = !!p.isJumping; sneak = !!p.isSneaking; ground = !!p.isOnGround; sprint = !!p.isSprinting; } catch { /* ignore */ }
-  const step = FLIGHT.tick;
-  // decolar: segurar pular ~0,4 s, ou tocar pular 2x no ar (como no criativo)
+  // decolar: tocar pular 2x rápido (o 2º toque já no ar, como no criativo) ou SEGURAR pular no ar (contínuo; pulos normais não decolam)
   const edge = jump && !s.lastJump; s.lastJump = jump;
-  if (edge) { if (!ground && s.t - s.tapAt <= 7 / step) s.taps = 2; else s.taps = 1; s.tapAt = s.t; }
-  s.held = jump ? s.held + step : Math.max(0, s.held - step * 2);
+  if (edge) { s.taps = !ground && s.t - s.tapAt <= FLIGHT.tapWindow ? 2 : 1; s.tapAt = s.t; }
+  s.held = jump && !ground ? s.held + 1 : jump ? s.held : 0;
+  let v = { x: 0, y: 0, z: 0 }; try { v = p.getVelocity(); } catch { /* ignore */ }
+  const c = s.c;
   if (!s.air) {
-    if (s.held >= FLIGHT.holdJump || s.taps >= 2) { s.air = true; s.ground = 0; s.taps = 0; s.lift = 6; s.sneakArm = !sneak; s.sneakT = 0; s.vx = 0; s.vz = 0; eff(p, "slow_falling", FLIGHT.safeTicks, 0); unEff(p, "levitation"); takeoffFx(p); }
-    else { setMode(p, s, 0); return; }
+    if (s.held >= FLIGHT.holdJump || s.taps >= 2) {
+      s.air = true; s.ground = 0; s.taps = 0; s.sneakArm = !sneak; s.sneakT = 0; s.held = 0;
+      // continuidade: parte da velocidade que o jogador já tinha (sem parar seco nem dar solavanco para cima)
+      s.vx = v.x; s.vz = v.z; resetCmd(c, v.x, v.z); c.vy = Math.max(0, Math.min(FLIGHT.takeoffRise, v.y)); c.lift = FLIGHT.liftTicks; c.holdY = null; c.acc = 0.5;
+      eff(p, "slow_falling", FLIGHT.safeTicks, 0); unEff(p, "levitation"); takeoffFx(p); modeStep(c, 0, 1, 2); setMode(p, s, 2);
+    } else { setMode(p, s, 0); easeLean(p, s); return; }
   }
   if (FLIGHT.staminaPerSec > 0) {
-    const cost = FLIGHT.staminaPerSec * step / 20;
+    const cost = FLIGHT.staminaPerSec / 20;
     if ((d.stamina ?? 0) < cost) { land(p, true); say(p, "§7[Voo] sem energia: pouso controlado."); return; }
     d.stamina -= cost;
   }
-  let v = { x: 0, y: 0, z: 0 }; try { v = p.getVelocity(); } catch { /* ignore */ }
+  if (s.t - s.capT >= 200) { s.capT = s.t; s.mul = speedMul(d); }
+  const cap = (sprint ? FLIGHT.sprintSpeed : FLIGHT.speed) * s.mul, capRef = FLIGHT.sprintSpeed * s.mul;
   let pitch = 0; try { pitch = p.getRotation().x; } catch { /* ignore */ }   // + olhando para baixo
-  // entrada horizontal = velocidade atual - o que restaria do tick anterior pelo arrasto do ar
-  const DRAG = Math.pow(0.91, step);
-  let ix = v.x - s.vx * DRAG, iz = v.z - s.vz * DRAG; const il = Math.hypot(ix, iz);
-  const moving = il > FLIGHT.inputMin;
-  const cap = sprint ? FLIGHT.sprintSpeed : FLIGHT.speed;
-  let hx = s.vx * FLIGHT.brake, hz = s.vz * FLIGHT.brake;                  // sem entrada: freia suave (não para de golpe)
-  if (moving) { const k = FLIGHT.accel; hx = s.vx + (ix / il) * cap * k; hz = s.vz + (iz / il) * cap * k; }
-  const hl = Math.hypot(hx, hz); if (hl > cap) { hx *= cap / hl; hz *= cap / hl; }
-  if (hl < 0.004) { hx = 0; hz = 0; }
+  let hint = null; try { const mv = p.inputInfo?.getMovementVector?.(); if (mv && typeof mv.x === "number") hint = Math.hypot(mv.x, mv.y) > 0.2; } catch { /* API sem inputInfo */ }
+  const inp = readInput(c, v, FLIGHT, hint);
   // 8.1: SUPER VOO (systems/superflight.js) — segurar o movimento no ar (ou correr) -> voa para onde a câmera aponta
-  const sup = superStep(p, { moving, sprint, sneak, ground, s });
-  if (sup === "land") { land(p, true); return; }
-  if (sup === "fly") { setMode(p, s, 3); return; }
+  s.vy = c.vy; s.superLean = null;
+  const sup = superStep(p, { moving: inp.moving, sprint, sneak, ground, s, cap });
+  if (sup === "land") { land(p, true); setLean(p, s, LEAN_NEUTRAL); c.lp = 2; c.lr = 5; return; }
+  if (sup === "fly") {
+    pushCmd(c, s.vx, s.vz); c.vy = s.vy; c.holdY = null; modeStep(c, 0, 1, 3); setMode(p, s, 3);
+    if (s.superLean !== null && !noLean(p)) { setLean(p, s, leanStep(c, s.superLean, 0, 3)); }
+    else { c.lp = 2; c.lr = 5; setLean(p, s, LEAN_NEUTRAL); }
+    return;
+  }
+  if (sup === "handover") { resetCmd(c, s.vx, s.vz); c.vy = s.vy; c.holdY = null; c.lp = noLean(p) ? 2 : 20; c.lr = 5; c.head = null; c.hsPrev = Math.hypot(s.vx, s.vz); }   // saiu do super voo: continua da velocidade atual
   // 6.58b: agachar no CELULAR é alternado (fica ligado). Só conta como "descer" se foi apertado DEPOIS de decolar e por até
   // FLIGHT.sneakMax ticks seguidos; para descer mais, solte e aperte de novo. Agachado ao decolar = ignorado até soltar.
-  if (!sneak) { s.sneakArm = true; s.sneakT = 0; } else if (s.sneakArm) s.sneakT += step;
+  if (!sneak) { s.sneakArm = true; s.sneakT = 0; } else if (s.sneakArm) s.sneakT++;
   const sneakDown = sneak && s.sneakArm && s.sneakT <= FLIGHT.sneakMax;
-  // vertical
-  let vy = FLIGHT.hoverLift;                                               // pairar: compensa a gravidade da queda lenta
-  if (s.lift > 0) { s.lift--; vy = FLIGHT.rise * 1.3; }                    // impulso de decolagem
-  else if (jump) vy = FLIGHT.rise;
-  else if (sneakDown) vy = -FLIGHT.rise;
-  else if (moving && Math.abs(pitch) > 30) vy = Math.max(-FLIGHT.rise, Math.min(FLIGHT.rise, -Math.sin(pitch * Math.PI / 180) * Math.hypot(hx, hz) * 1.2));
-  // pouso: só ao encostar no chão DESCENDO (ou parado sem subir) por ~0,4 s; voar rente ao chão em movimento não pousa
-  if (ground && vy <= FLIGHT.hoverLift && !jump && (sneakDown || Math.hypot(hx, hz) < 0.08)) { s.ground += step; if (s.ground >= FLIGHT.landTicks || sneakDown) { land(p, true); return; } } else s.ground = 0;
-  eff(p, "slow_falling", 30, 0);                                          // nunca há dano de queda enquanto voa
-  const hs = Math.hypot(hx, hz);
-  try { p.applyKnockback(hs > 0 ? hx / hs : 0, hs > 0 ? hz / hs : 0, hs, vy); s.vx = hx; s.vz = hz; }
-  catch {   // reserva (API indisponível): controle antigo por levitação
-    s.vx = v.x; s.vz = v.z;
-    if (vy > 0.05) eff(p, "levitation", 6, FLIGHT.riseAmp); else if (vy < -0.05) unEff(p, "levitation"); else if (v.y < -FLIGHT.hoverBand) eff(p, "levitation", 3, 0); else unEff(p, "levitation");
+  // horizontal
+  const h = stepHoriz(c, inp, cap, FLIGHT); s.vx = h.ux; s.vz = h.uz;
+  const hs = Math.hypot(h.ux, h.uz);
+  // vertical: pular sobe, agachar desce; andando e OLHANDO para cima/baixo (além de lookDead°) sobe/desce proporcional
+  const rise = FLIGHT.rise * (0.6 + 0.4 * s.mul);
+  let look = null;
+  if (inp.moving && Math.abs(pitch) > FLIGHT.lookDead) {
+    const k = Math.min(1, (Math.abs(pitch) - FLIGHT.lookDead) / (FLIGHT.lookFull - FLIGHT.lookDead));
+    look = Math.max(-rise, Math.min(rise, -Math.sign(pitch) * k * Math.sin(Math.abs(pitch) * Math.PI / 180) * hs * 1.2));
   }
-  setMode(p, s, s.lift > 0 || vy > 0.12 ? 2 : vy < -0.12 ? 4 : hs > cap * 0.55 ? 3 : 1);
+  const want = jump ? 1 : sneakDown ? -1 : 0;
+  const gh = (c.vy < -0.01 || want < 0 || (look ?? 0) < 0) ? groundBelow(p) : null;
+  const vyOut = stepVert(c, { y: p.location.y, want, rise, look, ground: gh }, FLIGHT);
+  s.vy = c.vy;
+  // pouso: encostou no chão descendo (ou parado sem subir) por alguns ticks; voo rasante em movimento não pousa
+  if (ground && !jump && c.vy <= 0.01 && (sneakDown || hs < 0.1)) { s.ground++; if (s.ground >= (sneakDown ? 2 : FLIGHT.landTicks)) { land(p, true); return; } } else s.ground = 0;
+  if (s.t % 10 === 0) eff(p, "slow_falling", 30, 0);                    // nunca há dano de queda enquanto voa (renovado a cada 0,5 s)
+  try { p.applyKnockback(hs > 0 ? h.ux / hs : 0, hs > 0 ? h.uz / hs : 0, hs, vyOut); }
+  catch {   // reserva (API indisponível): levitação com nível proporcional à velocidade-alvo (sem liga/desliga brusco)
+    if (c.vy > 0.03) { const amp = Math.max(0, Math.min(6, Math.round(c.vy / 0.05) - 1)); if (s.t % 4 === 0 || s.levAmp !== amp) eff(p, "levitation", 8, amp); s.levAmp = amp; }
+    else if (c.vy < -0.03 || v.y > 0.02) { unEff(p, "levitation"); s.levAmp = -1; }
+    else if (v.y < -0.03 && s.t % 3 === 0) eff(p, "levitation", 3, 0);
+  }
+  pushCmd(c, h.ux, h.uz);
+  if (modeStep(c, hs, cap, null, FLIGHT.modeHold) || s.mode !== c.mode) setMode(p, s, c.mode);
+  if (noLean(p)) { c.lp = 2; c.lr = 5; setLean(p, s, LEAN_NEUTRAL); }
+  else { const lt = leanTarget(c, h.ux, h.uz, capRef, FLIGHT); setLean(p, s, leanStep(c, lt.pitch, lt.roll, sup === "handover" ? 2 : c.lp > 10 ? 2 : 1)); }
   if (s.t % 2 === 0 && iceWings(d)) iceWingFx(p, s.mode, s.t);   // 6.58b: asas de cristal de gelo (Velzard)
 }
 

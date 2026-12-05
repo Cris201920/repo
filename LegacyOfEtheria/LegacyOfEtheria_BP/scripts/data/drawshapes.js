@@ -4,30 +4,30 @@
 // tools/sim/draw_test.mjs importa este arquivo direto.
 // Diferenças em relação ao $1 original (para desenho com a câmera, que já vem alinhado à tela):
 //  - sem rotação até o "ângulo indicativo": a busca fica em ±ROT_MAX° em volta de 0 (uma seta para cima não vira seta para a direita);
-//  - escala que preserva a proporção quando o traço é quase 1D (onda achatada) e quadrada no resto (desenhos tortos da câmera);
+//  - DUAS escalas (preservando a proporção e esticada ao quadrado); cada modelo vale pela melhor (onda/seta e círculo/losango);
 //  - formas FECHADAS ganham modelos com vários pontos de partida e os dois sentidos (começar o coração por baixo também vale).
 
 export const N_PTS = 64;
 const ROT_MAX = 26 * Math.PI / 180, ROT_EPS = 2 * Math.PI / 180, PHI = 0.5 * (-1 + Math.sqrt(5));
 const HALF_DIAG = 0.5 * Math.SQRT2;   // tamanho normalizado = 1 -> metade da diagonal do quadrado unitário
-export const SCORE_MIN = 0.80;        // abaixo disto o desenho não é reconhecido
-export const MARGIN_MIN = 0.012;      // e a 2ª classe não pode estar colada na 1ª
+export const SCORE_MIN = 0.76;        // piso geral; cada forma tem o seu "min" (≈ p3 dos traços sintéticos - 0.04, tools/sim/draw_test.mjs)
+export const MARGIN_MIN = 0.006;      // e a 2ª classe não pode estar colada na 1ª
 
 // ------------------------------------------------------------------ formas (ordem = índice do marcador "§h§X" do visual; não reordenar)
-// skill = Habilidade Única concedida (data/skills.js, tier unique)
+// skill = Habilidade Única concedida (data/skills.js, tier unique); min = pontuação mínima para aceitar esta forma
 export const SHAPES = [
-  { id: "star", name: "A Estrela", skill: "chosen_one", why: "luz que guia: O Escolhido" },
-  { id: "heart", name: "O Coração", skill: "healer", why: "afeto que cura: Curandeiro" },
-  { id: "circle", name: "O Círculo", skill: "absolute_barrier", why: "proteção sem brechas: Barreira Absoluta" },
-  { id: "triangle", name: "O Triângulo", skill: "spearhead", why: "a ponta que avança: Ponta de Lança" },
-  { id: "bolt", name: "O Raio", skill: "swift_thunder", why: "velocidade do relâmpago: Trovão Veloz" },
-  { id: "spiral", name: "A Espiral", skill: "vortex", why: "gravidade que puxa: Vórtice" },
-  { id: "infinity", name: "O Infinito", skill: "survivor", why: "vida que não acaba: Sobrevivente" },
-  { id: "crown", name: "A Coroa", skill: "ruler", why: "domínio de rei: Governante" },
-  { id: "eye", name: "O Olho", skill: "analyst", why: "análise: o caminho do Grande Sábio (Analista)" },
-  { id: "cross", name: "A Cruz", skill: "severer", why: "o corte em X: Severer" },
-  { id: "wave", name: "A Onda", skill: "musician", why: "ritmo e som: Músico" },
-  { id: "arrow", name: "A Seta", skill: "traveler", why: "direção e viagem: Viajante" },
+  { id: "star", min: 0.76, name: "A Estrela", skill: "chosen_one", why: "luz que guia: O Escolhido" },
+  { id: "heart", min: 0.83, name: "O Coração", skill: "healer", why: "afeto que cura: Curandeiro" },
+  { id: "circle", min: 0.88, name: "O Círculo", skill: "absolute_barrier", why: "proteção sem brechas: Barreira Absoluta" },
+  { id: "triangle", min: 0.85, name: "O Triângulo", skill: "spearhead", why: "a ponta que avança: Ponta de Lança" },
+  { id: "bolt", min: 0.86, name: "O Raio", skill: "swift_thunder", why: "velocidade do relâmpago: Trovão Veloz" },
+  { id: "spiral", min: 0.82, name: "A Espiral", skill: "vortex", why: "gravidade que puxa: Vórtice" },
+  { id: "infinity", min: 0.82, name: "O Infinito", skill: "survivor", why: "vida que não acaba: Sobrevivente" },
+  { id: "crown", min: 0.83, name: "A Coroa", skill: "ruler", why: "domínio de rei: Governante" },
+  { id: "eye", min: 0.88, name: "O Olho", skill: "analyst", why: "análise: o caminho do Grande Sábio (Analista)" },
+  { id: "cross", min: 0.83, name: "A Cruz", skill: "severer", why: "o corte em X: Severer" },
+  { id: "wave", min: 0.81, name: "A Onda", skill: "musician", why: "ritmo e som: Músico" },
+  { id: "arrow", min: 0.81, name: "A Seta", skill: "traveler", why: "direção e viagem: Viajante" },
 ];
 export const SHAPE_BY_ID = Object.fromEntries(SHAPES.map((s, i) => [s.id, { ...s, idx: i }]));
 /** únicas sorteadas em "Sorte do Destino" (desenho não reconhecido / pular desenho) */
@@ -58,11 +58,11 @@ const rotP = (pts, a) => pts.map((p) => P(0.5 + (p.x - 0.5) * Math.cos(a) - (p.y
 const mirX = (pts) => pts.map((p) => P(1 - p.x, p.y));
 function variants(id) {
   const b = BASE[id]();
-  if (id === "arrow") { const s = poly([[0, 0.5], [1, 0.5], [0.84, 0.36], [1, 0.5], [0.84, 0.64]]); return [0, 1, 2, 3].flatMap((k) => [rotP(b, k * Math.PI / 2), rotP(s, k * Math.PI / 2)]); }
+  if (id === "arrow") { const s = poly([[0, 0.5], [1, 0.5], [0.78, 0.3], [1, 0.5], [0.78, 0.7]]); return [0, 1, 2, 3].flatMap((k) => [rotP(b, k * Math.PI / 2), rotP(s, k * Math.PI / 2)]); }
   if (id === "bolt") return [b, mirX(b)];
   if (id === "crown") return [[0.15, 0.6], [0.28, 0.48], [0.35, 0.62]].map(([s, v]) => poly([[0, 1], [0, s], [0.25, v], [0.5, 0], [0.75, v], [1, s], [1, 1], [0, 1]]));
   if (id === "cross") return [b, mirX(b)];
-  if (id === "wave") { const o = []; for (const per of [1.5, 2, 2.5, 3]) for (const sg of [1, -1]) o.push(curve(60, (u) => P(u, 0.5 - sg * 0.22 * Math.sin(u * per * 2 * Math.PI)))); return o; }
+  if (id === "wave") { const o = []; for (const per of [1.5, 2, 2.5, 3]) for (const sg of [1, -1]) for (const am of [0.22, 0.12]) o.push(curve(60, (u) => P(u, 0.5 - sg * am * Math.sin(u * per * 2 * Math.PI)))); return o; }
   if (id === "infinity") return [b, curve(80, (u) => { const t = 2 * Math.PI * u; return P(0.5 + 0.5 * Math.sin(t), 0.5 + 0.25 * Math.sin(2 * t)); })];
   if (id === "spiral") {   // começo em qualquer ângulo, 2 a 3 voltas, horário/anti-horário
     const o = [];
@@ -90,10 +90,9 @@ export function resample(pts, n = N_PTS) {
 }
 function centroid(pts) { let x = 0, y = 0; for (const p of pts) { x += p.x; y += p.y; } return P(x / pts.length, y / pts.length); }
 function bbox(pts) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const p of pts) { a = Math.min(a, p.x); b = Math.min(b, p.y); c = Math.max(c, p.x); d = Math.max(d, p.y); } return { x: a, y: b, w: c - a, h: d - b }; }
-const ONE_D = 0.3;   // proporção abaixo da qual o traço é "quase uma linha" e a escala preserva a forma
-function normalize(pts) {
+/** escala: uni = preserva a proporção (onda, seta, raio, infinito) | quadrada = estica até o quadrado (círculo x losango, desenhos achatados) */
+function normalize(pts, uni) {
   const r = resample(pts), b = bbox(r), w = Math.max(b.w, 1e-6), h = Math.max(b.h, 1e-6);
-  const uni = Math.min(w, h) / Math.max(w, h) < ONE_D;
   const sx = uni ? 1 / Math.max(w, h) : 1 / w, sy = uni ? 1 / Math.max(w, h) : 1 / h;
   const s = r.map((p) => P(p.x * sx, p.y * sy)), c = centroid(s);
   return s.map((p) => P(p.x - c.x, p.y - c.y));
@@ -122,7 +121,7 @@ export function templates() {
       const starts = CLOSED.has(s.id) ? Array.from({ length: 16 }, (_, i) => i * 4) : [0];
       for (const k of starts) {
         const base = CLOSED.has(s.id) ? shiftClosed(r, k) : r;
-        for (const rev of [false, true]) TEMPLATES.push({ id: s.id, pts: normalize(rev ? base.slice().reverse() : base) });
+        for (const rev of [false, true]) { const q = rev ? base.slice().reverse() : base; TEMPLATES.push({ id: s.id, u: normalize(q, true), s: normalize(q, false) }); }
       }
     }
   }
@@ -134,14 +133,14 @@ export function recognize(raw) {
   const pts = (raw ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
   if (pts.length < 2 || pathLen(pts) <= 0) return { id: null, score: 0, second: null, margin: 0, ok: false, ranking: [] };
   const b = bbox(pts); if (Math.max(b.w, b.h) <= 0) return { id: null, score: 0, second: null, margin: 0, ok: false, ranking: [] };
-  const c = normalize(pts), best = {};
+  const cu = normalize(pts, true), cs = normalize(pts, false), best = {};
   for (const T of templates()) {
-    const d = bestAngle(c, T.pts);
+    const d = Math.min(bestAngle(cu, T.u), bestAngle(cs, T.s));   // as duas escalas; vale a melhor de cada modelo
     if (!(T.id in best) || d < best[T.id]) best[T.id] = d;
   }
   const ranking = Object.entries(best).map(([id, d]) => ({ id, score: 1 - d / HALF_DIAG })).sort((x, y) => y.score - x.score);
   const top = ranking[0], sec = ranking[1], margin = top.score - (sec?.score ?? 0);
-  return { id: top.id, score: top.score, second: sec?.id ?? null, margin, ok: top.score >= SCORE_MIN && margin >= MARGIN_MIN, ranking };
+  return { id: top.id, score: top.score, second: sec?.id ?? null, margin, ok: top.score >= Math.max(SCORE_MIN, SHAPE_BY_ID[top.id]?.min ?? 0) && margin >= MARGIN_MIN, ranking };
 }
 
 // ------------------------------------------------------------------ grade 3x3 (formulário reserva): pontos 1..9, linha a linha

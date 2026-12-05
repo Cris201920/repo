@@ -11,6 +11,9 @@
 // a cada WORLDGEN.tileGap ticks, na mesma posição -> o mesmo resultado bloco a bloco, sem o pico de 1,6 milhão de posições num tick só.
 // Trabalhos automáticos (exploração) usam auto=true: só forçam (tickingarea) até WORLDGEN.autoForceMax chunks ainda não carregados da
 // pegada (a borda); se faltar mais, desistem sem custo e a célula tenta de novo depois. Comandos, arenas de chefe e Tempest podem carregar tudo.
+// Pós-8.21 (estruturas "prontas"): o local automático é escolhido LONGE e à frente do jogador (pickFarSite, borda a 136-200 blocos), a pegada
+// é carregada com 1 tickingarea de até 9x9 chunks só durante a colocação, e os ladrilhos saem com orçamento de tempo por tick (budgetMs);
+// jogador perto (!gerar, arena, chegada repentina) = tudo num tick, atrás de um clarão (revealFx). Medição: tools/sim/structsim.mjs.
 import { world, system } from "@minecraft/server";
 import { TILES } from "../data/tiles.gen.js";
 import { WORLDGEN } from "../config.js";
@@ -199,7 +202,8 @@ export function revealFx(dim, x0, y0, z0, sx, sz, dist = WORLDGEN.fxDist ?? 96) 
  * Coloca em ladrilhos (área já carregada por quem chama); cb(err|null) no fim. Sem ladrilhos no pacote: a original numa chamada.
  * pós-8.21 ("prontas"):
  *   - LONGE: vários passos por tick enquanto couberem em WORLDGEN.budgetMs (medido com Date.now(); sempre >= 1 passo e no máximo
- *     maxTickCells posições). Tick que passou de heavyMs (aparelho lento) -> descansa tileGap ticks (o ritmo antigo, sem pico maior).
+ *     maxTickCells posições). Tick que passou de heavyMs (aparelho lento) -> descansa tileGap ticks (o ritmo antigo, sem pico maior)
+ *     enquanto o jogador está a mais de 160 blocos.
  *   - PERTO (jogador a menos de WORLDGEN.nearAll da pegada, ou opts.instant): o que falta sai TUDO num tick só; se houver jogador a menos
  *     de fxDist, primeiro um clarão/fumaça (revealFx) e a colocação 2 ticks depois, com a tela já branca.
  * Se um chunk descarregar no meio (jogador voou para longe), a área restante é segura com tickingarea só até terminar (nunca fica
@@ -213,7 +217,8 @@ export function placeFileAsync(dim, id, o, cb, opts = {}) {
   const end = (err) => { release(); cb(err); };
   const one = () => { for (const [tid, ox, oz] of steps[k]) { placeOne(tid, dim, { x: o.x + ox, y: o.y, z: o.z + oz }); count(tid, sizeOfTile(id, ox, oz)); } k++; };
   const run = () => {
-    if (!all && nearestToBox(dim, o.x, o.z, size[0], size[2]) <= (WORLDGEN.nearAll ?? 64)) all = true;   // chegada repentina
+    const near = nearestToBox(dim, o.x, o.z, size[0], size[2]);
+    if (!all && near <= (WORLDGEN.nearAll ?? 64)) all = true;   // chegada repentina
     if (all && !fxDone) {
       fxDone = true;
       if (revealFx(dim, o.x, o.y, o.z, size[0], size[2])) { placerStats.lastMode = "tudo+fx"; return system.runTimeout(run, 2); }
@@ -234,7 +239,8 @@ export function placeFileAsync(dim, id, o, cb, opts = {}) {
     placerStats.maxTickSteps = Math.max(placerStats.maxTickSteps, placerStats.tickSteps);
     placerStats.maxTickMs = Math.max(placerStats.maxTickMs, placerStats.tickMs);
     if (!all) placerStats.lastMode = "orçamento";
-    if (k < steps.length) system.runTimeout(run, ms > heavy ? Math.max(1, WORLDGEN.tileGap ?? 2) : 1); else end(null);
+    // descanso do aparelho lento só com o jogador ainda longe (> 160 blocos); mais perto, 1 passo por tick para terminar antes de ele chegar
+    if (k < steps.length) system.runTimeout(run, ms > heavy && near > 160 ? Math.max(1, WORLDGEN.tileGap ?? 2) : 1); else end(null);
   };
   run();
 }
@@ -266,7 +272,7 @@ export function pickFarSite(p, pickKey, sizeOf, conflict, site, tries = 4) {
   let evals = 0;
   for (const edge of bands) for (const a of ANGLES) {
     if (evals >= tries) return null;
-    const key = pickKey(); if (key === undefined) return null;
+    const key = pickKey(); if (key === undefined || key === null) return null;
     const [sx, sz] = sizeOf(key), R = Math.max(sx, sz) / 2, d = edge + R;
     const dx = h.x * Math.cos(a) - h.z * Math.sin(a), dz = h.x * Math.sin(a) + h.z * Math.cos(a);
     const x = Math.floor(l.x + dx * d), z = Math.floor(l.z + dz * d), x0 = x - (sx >> 1), z0 = z - (sz >> 1);

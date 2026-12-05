@@ -1,0 +1,72 @@
+{
+ "format_version": "1.10.0",
+ "particle_effect": {
+  "description": {
+   "identifier": "etheria:hq_bolt",
+   "basic_render_parameters": {
+    "material": "particles_add",
+    "texture": "textures/particle/etheria_spellhq"
+   }
+  },
+  "components": {
+   "minecraft:emitter_rate_instant": {
+    "num_particles": "math.clamp(v.count, 1, 160)"
+   },
+   "minecraft:emitter_lifetime_once": {
+    "active_time": 0.05
+   },
+   "minecraft:emitter_shape_point": {
+    "offset": [
+     0,
+     0,
+     0
+    ]
+   },
+   "minecraft:particle_lifetime_expression": {
+    "max_lifetime": "math.max(0.05, v.life)"
+   },
+   "minecraft:particle_motion_parametric": {
+    "relative_position": [
+     "v.lx*v.particle_random_1+v.px*(math.max(math.mod(v.particle_random_1*v.k+v.ph,2)-1,1-math.mod(v.particle_random_1*v.k+v.ph,2))*2-1)*v.amp+v.qx*(math.max(math.mod(v.particle_random_1*v.k*2.7+v.ph2,2)-1,1-math.mod(v.particle_random_1*v.k*2.7+v.ph2,2))*2-1)*v.amp*0.4",
+     "v.ly*v.particle_random_1+v.py*(math.max(math.mod(v.particle_random_1*v.k+v.ph,2)-1,1-math.mod(v.particle_random_1*v.k+v.ph,2))*2-1)*v.amp+v.qy*(math.max(math.mod(v.particle_random_1*v.k*2.7+v.ph2,2)-1,1-math.mod(v.particle_random_1*v.k*2.7+v.ph2,2))*2-1)*v.amp*0.4",
+     "v.lz*v.particle_random_1+v.pz*(math.max(math.mod(v.particle_random_1*v.k+v.ph,2)-1,1-math.mod(v.particle_random_1*v.k+v.ph,2))*2-1)*v.amp+v.qz*(math.max(math.mod(v.particle_random_1*v.k*2.7+v.ph2,2)-1,1-math.mod(v.particle_random_1*v.k*2.7+v.ph2,2))*2-1)*v.amp*0.4"
+    ]
+   },
+   "minecraft:particle_appearance_billboard": {
+    "size": [
+     "v.w*(0.7+0.6*v.particle_random_2)*(1-0.5*(v.particle_age/v.particle_lifetime))",
+     "v.seg"
+    ],
+    "facing_camera_mode": "lookat_direction",
+    "uv": {
+     "texture_width": 512,
+     "texture_height": 512,
+     "uv": [
+      "math.mod(v.t1,8)*64",
+      "math.floor((v.t1)/8)*64"
+     ],
+     "uv_size": [
+      64,
+      64
+     ]
+    },
+    "direction": {
+     "mode": "custom",
+     "custom_direction": [
+      "v.lx+v.px*(math.mod(v.particle_random_1*v.k+v.ph,2)<1?-2:2)*v.amp*v.k+v.qx*(math.mod(v.particle_random_1*v.k*2.7+v.ph2,2)<1?-2:2)*v.amp*0.4*v.k*2.7",
+      "v.ly+v.py*(math.mod(v.particle_random_1*v.k+v.ph,2)<1?-2:2)*v.amp*v.k+v.qy*(math.mod(v.particle_random_1*v.k*2.7+v.ph2,2)<1?-2:2)*v.amp*0.4*v.k*2.7",
+      "v.lz+v.pz*(math.mod(v.particle_random_1*v.k+v.ph,2)<1?-2:2)*v.amp*v.k+v.qz*(math.mod(v.particle_random_1*v.k*2.7+v.ph2,2)<1?-2:2)*v.amp*0.4*v.k*2.7"
+     ]
+    }
+   },
+   "minecraft:particle_appearance_tinting": {
+    "color": [
+     "v.r+(v.r2-v.r)*v.particle_random_3",
+     "v.g+(v.g2-v.g)*v.particle_random_3",
+     "v.b+(v.b2-v.b)*v.particle_random_3",
+     "v.a*(0.6+0.4*math.sin(v.particle_age*2600+v.particle_random_2*360))*(1-math.pow((v.particle_age/v.particle_lifetime),2))"
+    ]
+   }
+  }
+ }
+}

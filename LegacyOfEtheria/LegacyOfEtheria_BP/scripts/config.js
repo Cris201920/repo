@@ -138,22 +138,45 @@ export const SAGE_BASE = { analyzeTicks: 48, range: 16, mana: 8 };
 // ---- Voo Livre (systems/flight.js). Tudo configurável aqui.
 export const FLIGHT = {
   skill: "free_flight",
-  tick: 1,              // período do controlador (ticks) — 6.58: 1 tick = voo suave
-  holdJump: 8,          // ticks segurando "pular" para decolar (ou subir)
-  riseAmp: 2,           // levitação ao subir (Bedrock: ~0,9 bloco/s por nível => nível 3 ~ 2,7 b/s)
+  tick: 1,              // período do controlador (ticks) — 1 tick = voo suave
+  // decolagem (10.x): tocar pular 2x rápido (2º toque no ar) ou SEGURAR pular no ar holdJump ticks seguidos (pulos normais não decolam)
+  holdJump: 9,
+  tapWindow: 8,         // ticks entre os 2 toques
+  takeoffRise: 0.3,     // impulso de decolagem (blocos/tick), alcançado em rampa durante liftTicks
+  liftTicks: 12,
+  riseAmp: 2,           // (reserva sem applyKnockback) levitação ao subir
   speedAmp: 0,          // efeito de velocidade enquanto voa (-1 = desligado); nunca rebaixa um efeito mais forte já ativo
   staminaPerSec: 0,     // custo opcional contínuo (0 = voo gratuito, padrão)
   safeTicks: 100,       // queda lenta após desligar/pousar (sem dano de queda)
-  hoverBand: 0.03,      // tolerância vertical (blocos/tick) do controle de pairar (só no modo reserva por levitação)
-  speed: 0.55,          // 6.58: velocidade de cruzeiro (blocos/tick, ~11 b/s); correndo: sprintSpeed (~18 b/s)
+  hoverBand: 0.03,      // (reserva por levitação) tolerância vertical
+  // horizontal (blocos/tick). Velocidade de cruzeiro ~11 b/s; correndo ~18 b/s; multiplicada pelo estágio da raça (stageMul)
+  speed: 0.55,
   sprintSpeed: 0.9,
-  accel: 0.22,          // fração da velocidade máxima ganha por tick com entrada
-  brake: 0.86,          // sem entrada: velocidade mantida por tick (freio suave)
-  rise: 0.42,           // subir/descer (blocos/tick)
-  hoverLift: 0.0098,    // pairar: anula a gravidade da queda lenta (0,01 × arrasto 0,98)
-  inputMin: 0.012,      // menor "sobra" de velocidade reconhecida como entrada do jogador
+  easeIn: 10,           // ticks até o impulso inicial chegar à aceleração plena (arrancada progressiva)
+  accMin: 0.03,         // aceleração máxima por tick (fração da velocidade-alvo): accMax parado -> accMin perto do limite
+  accMax: 0.085,
+  decLin: 0.012,        // inércia ao soltar: perde decLin + decExp*v por tick (para em ~0,6-1 s)
+  decExp: 0.07,
+  stageMul: [1, 1, 1, 1.1, 1.2, 1.3, 1.4],   // por profundidade do estágio na árvore da raça (0 = raiz)
+  lordBonus: 0.1,
+  dragonFormMul: 1.35,
+  // vertical
+  rise: 0.42,           // subir/descer (blocos/tick) — escala um pouco com o estágio
+  vAccUp: 0.035,        // rampa vertical (blocos/tick por tick): troca subir/pairar/descer sem tranco
+  vAccDown: 0.04,
+  hoverLift: 0.0098,    // compensação inicial do peso (depois é aprendida pelo controle de altitude)
+  kp: 0.12, ki: 0.004, dead: 0.04,   // pairar: manter altitude (ganho, integral do peso, zona morta em blocos)
+  cushion: 3.5,         // pouso: a partir desta altura a descida desacelera...
+  touch: 0.07,          // ...até esta velocidade ao tocar o chão
+  lookDead: 18, lookFull: 40,        // andando e olhando para cima/baixo: zona morta e ângulo de efeito pleno (graus)
+  // entrada (estimador): menor/maior "sobra" de velocidade reconhecida como entrada; ticks sem entrada para considerar que soltou
+  inputMin: 0.012,
+  inputMax: 0.07,
+  inputOff: 4,
   sneakMax: 80,         // ticks máximos de "descer" por toque em agachar (celular: agachar alternado não prende o voo)
-  landTicks: 8,         // ticks no chão (descendo/parado) para pousar
+  landTicks: 6,         // ticks no chão (descendo/parado) para pousar
+  modeHold: 4,          // estado visual (etheria:fly) só troca depois de estável por estes ticks (histerese)
+  leanMax: 30,          // inclinação para frente na velocidade máxima (graus)
   // Progressão: estágios de raça que concedem a habilidade (sem duplicar efeitos; só concede, nunca dá a todos)
   stages: ["demon_3a", "demon_3b", "demon_4", "dragonoid_3a", "dragonoid_3b", "angel_3", "angel_4", "angel_5", "angel_f3", "angel_f4", "angel_f5", "fall_3", "fall_4", "fall_5", "vampire_3", "slime_3a", "slime_3b"],
   trueDragonForm: true, // linhagem dracônica na Forma Verdadeira (ou Dracônica) também concede
@@ -182,8 +205,15 @@ export const ANTISKILL = {
 export const TURBO = {
   on: true,
   holdTicks: 30,        // ticks (~1,5 s) segurando o movimento no ar para entrar no super voo (correndo: na hora)
-  start: 0.8,           // velocidade inicial (blocos/tick)
-  accel: 0.045,         // ganho por tick
+  start: 0.8,           // referência do FOV (a velocidade parte da atual, mín. minStart)
+  minStart: 0.3,
+  accel: 0.045,         // ganho por tick (em rampa: rampIn ticks até o ganho pleno)
+  rampIn: 14,
+  turn: 0.16,           // curva: rad/tick que a direção pode girar rumo à câmera (turnSlow = fração a menos na velocidade máxima)
+  turnSlow: 0.45,
+  idleTicks: 6,         // ticks sem movimento para começar a frear
+  brake: 0.1, brakeSneak: 0.2, brakeMin: 0.04,   // frenagem por tick (fração da velocidade; agachado freia mais)
+  leanIn: 7,            // ticks inclinando o corpo antes da pose de herói
   max: 2.2,             // ~44 blocos/s
   boom: 1.5,            // estrondo sônico ao passar desta velocidade
   impactMin: 1.0,       // velocidade mínima de mergulho para o impacto
@@ -204,15 +234,16 @@ export const TURBO = {
 //   tileGap: estruturas grandes por script em ladrilhos de 32x32 colunas (tools/wg_tiles.py).
 // ESTRUTURAS "PRONTAS" (pós-8.21): a estrutura grande fica COMPLETA antes de o jogador chegar perto:
 //   farEdge: o local é escolhido LONGE, à frente do movimento (ou da visão): borda da pegada a 200/168/136 blocos (centro a ~180-260);
-//            nearEdge só se nada longe servir (jogador a pé). Carrega no máximo autoForceMax chunks ainda não carregados (1 tickingarea
-//            de até 9x9 chunks, só durante a colocação); voando/correndo rápido (> autoMaxSpeed blocos/tick) só onde JÁ está carregado.
+//            nearEdge só se nada longe servir. Carrega no máximo autoForceMax chunks ainda não carregados (1 tickingarea
+//            de até 9x9 chunks, só durante a colocação); acima de autoMaxSpeed blocos/tick (12 b/s: élitros/super voo) só onde JÁ está carregado.
 //   budgetMs: longe, vários ladrilhos por tick enquanto couber em budgetMs (medido com Date.now(); sempre pelo menos 1); se um tick passar
 //            de heavyMs (aparelho lento), descansa tileGap ticks (= ritmo antigo, sem pico maior). maxTickCells: teto de posições/tick.
 //   nearAll: jogador a menos disto da pegada (chegada repentina, !gerar, arena de chefe) -> o que falta sai TUDO de uma vez, num tick;
 //            fxDist: com clarão/fumaça breve para quem estiver a menos disto. autoGap 0: sem espera mínima entre colocações (uma por vez).
-//   tempestNear: ladrilhos de Tempest colocados quando a borda do ladrilho está a menos disto do jogador (16 chunks forçados por ladrilho).
-export const WORLDGEN = { script: false, large: true, scanEvery: 25, scanChunks: 2, scanRadius: 3, tileGap: 2, autoGap: 0, autoMaxSpeed: 0.45, autoForceMax: 81,
-  farEdge: [200, 168, 136], nearEdge: [104, 80], budgetMs: 3, heavyMs: 12, maxTickCells: 600000, nearAll: 64, fxDist: 96, tempestNear: 320, decideEvery: 200 };
+//   tempestNear: ladrilhos de Tempest colocados (um a um, o mais perto primeiro; até 5x5 chunks forçados por vez) quando a borda do ladrilho
+//            está a menos disto do jogador: a cidade fica pronta antes de ~128 blocos.
+export const WORLDGEN = { script: false, large: true, scanEvery: 25, scanChunks: 2, scanRadius: 3, tileGap: 2, autoGap: 0, autoMaxSpeed: 0.6, autoForceMax: 81,
+  farEdge: [200, 168, 136], nearEdge: [104, 80], budgetMs: 3, heavyMs: 12, maxTickCells: 600000, nearAll: 64, fxDist: 96, tempestNear: 480, decideEvery: 200 };
 
 // 7.x: SPAWNS / LAG — poucos mobs do addon ativos ao mesmo tempo. Os mobs nascem pelas regras naturais (BP/spawn_rules, ajustadas por
 // tools/spawn_tune.py) e com as estruturas do mundo; o chefe "errante" por script ficou raro e sem arena instantânea.

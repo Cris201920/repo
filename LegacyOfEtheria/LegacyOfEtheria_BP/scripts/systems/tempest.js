@@ -11,7 +11,7 @@ import { WORLDGEN } from "../config.js";
 
 const KEY = "etheria:tempest";
 const AREA = "etheria_tc";
-const NEAR = 110;            // (antigo) distância do jogador até o ladrilho para começar a colocá-lo; pós-8.21: WORLDGEN.tempestNear (320)
+const NEAR = 110;            // (antigo) distância do jogador até o ladrilho para começar a colocá-lo; pós-8.21: WORLDGEN.tempestNear (480)
 const SEARCH_R = [700, 1000, 1300];
 const NPC_ROLE = ["guild", "merchant", "smith", "trainer", "quest", "master", "merchant", "smith", "guild", "quest"];
 // 6.38: cidade REDUZIDA a pedido do jogador: só o centro de 4x4 ladrilhos (256x256 blocos, 1/4 da área original),
@@ -91,9 +91,9 @@ function findSite(done) {
 
 // ------------------------------------------------------------ colocação
 function tileCenter(t) { return { x: S.x + t.ox + 32, z: S.z + t.oz + 32 }; }
-/** pós-8.21: ladrilhos que faltam com a borda a menos de WORLDGEN.tempestNear de algum jogador, do mais perto ao mais longe: [{t, d, fast}] */
+/** pós-8.21: ladrilhos que faltam com a borda a menos de WORLDGEN.tempestNear (480) de algum jogador, do mais perto ao mais longe: [{t, d, fast}] */
 function pendingNear() {
-  const R = WORLDGEN.tempestNear ?? 320, out = [];
+  const R = WORLDGEN.tempestNear ?? 480, out = [];
   const ps = world.getAllPlayers().filter((p) => p.dimension.id === "minecraft:overworld");
   if (!ps.length) return out;
   for (const t of TILES) {
@@ -125,10 +125,11 @@ const tileLoaded = (dim, t) => regionLoaded(dim, S.x + t.ox, S.z + t.oz, t.sx, t
 function placed(t) { S.done[t.id] = 1; system.runTimeout(() => { spawnNpcs(t); save(); }, 20); }
 let restUntil = 0, fxAt = -1e9;
 /**
- * pós-8.21 (cidade "pronta"): a cada 10 ticks, os ladrilhos que faltam a menos de tempestNear (320) blocos: os JÁ carregados saem vários
- * por tick dentro de WORLDGEN.budgetMs (sempre >= 1); se nenhum está carregado, o mais perto é carregado sozinho (tickingarea de 4x4 chunks,
+ * pós-8.21 (cidade "pronta"): a cada 10 ticks, os ladrilhos que faltam a menos de tempestNear (480) blocos: os JÁ carregados saem vários
+ * por tick dentro de WORLDGEN.budgetMs (sempre >= 1); se nenhum está carregado, o mais perto é carregado sozinho (tickingarea de até 5x5 chunks,
  * nunca com o jogador voando rápido) e colocado. Jogador a menos de nearAll de um ladrilho que falta (chegada repentina): todos os
  * carregados de uma vez, com clarão/fumaça. Antes (9.3): 1 ladrilho a cada 2 s e só a 110 blocos -> a cidade era vista sendo montada.
+ * O raio WORLDGEN.tempestNear (480) dá tempo de carregar e colocar os 9 ladrilhos um a um antes de o jogador chegar a ~128 blocos.
  */
 function tempestStep() {
   if (system.currentTick < restUntil) return;
@@ -148,7 +149,7 @@ function tempestStep() {
   }
   if (n) { save(); if (Date.now() - t0 > (WORLDGEN.heavyMs ?? 12)) restUntil = system.currentTick + (WORLDGEN.tileGap ?? 2); return; }
   const e = pend[0];
-  if (e.fast || unloadedCount(dim, S.x + e.t.ox, S.z + e.t.oz, e.t.sx, e.t.sz, 16) > 16) return;
+  if (e.fast || unloadedCount(dim, S.x + e.t.ox, S.z + e.t.oz, e.t.sx, e.t.sz, 25) > 25) return;   // um ladrilho: até 5x5 chunks
   busy = true;
   enqueue((next) => holdRegion(dim, S.x + e.t.ox, S.z + e.t.oz, e.t.sx, e.t.sz, (ok, _why, release) => {
     try { if (ok && !S.done[e.t.id] && placeOne(dim, e.t)) { placed(e.t); save(); } } finally { release(); next(); busy = false; }

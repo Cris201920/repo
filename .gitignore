@@ -16,3 +16,5 @@ LegacyOfEtheria/LegacyOfEtheria_RP/textures/items/etheria_pena_sombria.png
 
 # simulador de fumaça: cópia temporária dos scripts
 LegacyOfEtheria/tools/sim/scripts/
+# simulador de voo (tools/sim/flightsim.mjs): cópias antes/depois dos scripts
+LegacyOfEtheria/tools/sim/.flightsim/

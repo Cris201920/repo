@@ -60,7 +60,7 @@ function release(p, q, throwIt) {
 /** encerra o super voo (volta ao voo normal ou ao chão) */
 export function endSuper(p, keepPose = false) {
   const q = Q.get(p.id); if (!q) return;
-  release(p, q, false); if (q.on) cmd(p, "camera @s fov_clear"); q.on = false; q.sp = 0; q.fwd = 0; q.idle = 0; q.boom = false;
+  release(p, q, false); if (q.on) cmd(p, "camera @s fov_clear"); q.on = false; q.sp = 0; q.fwd = 0; q.idle = 0; q.boom = false; q.dir = null; q.inT = 0;
   if (!keepPose && q.pose !== 3) setPose(p, q, 0);
 }
 export const dropSuper = (id) => Q.delete(id);
@@ -102,36 +102,71 @@ export function impact(p, sp) {
   }
 }
 
+/** devolve o controle ao voo normal com a velocidade atual (vertical limitada ao subir/descer normal) */
+function handTo(s, q, inp) {
+  const D = q.dir ?? { x: 0, y: 0, z: 0 }, sp = q.sp ?? 0;
+  s.vx = D.x * sp; s.vz = D.z * sp; s.vy = Math.max(-0.42, Math.min(0.42, D.y * sp));
+}
 /**
- * Passo do super voo, chamado pelo controlador de voo a cada tick. inp = { moving, sprint, sneak, ground, s } (s = estado do voo normal).
- * Devolve false (voo normal segue), "fly" (super voo escreveu o movimento) ou "land" (impacto: o voo deve pousar).
+ * Passo do super voo, chamado pelo controlador de voo a cada tick. inp = { moving, sprint, sneak, ground, s, cap, bump, mx, mz } (s = estado do voo).
+ * Devolve false (voo normal segue), "fly" (super voo escreveu o movimento), "handover" (acabou de frear e devolveu o controle ao voo normal,
+ * com s.vx/s.vy/s.vz = velocidade atual) ou "land" (impacto: o voo deve pousar).
+ * 10.x: ENTRADA/SAÍDA EM RAMPA — a velocidade parte da atual e acelera em curva (sem salto 0,55 -> 0,8); a direção segue a câmera com
+ * suavização (interpolação esférica limitada por tick, mais lenta em alta velocidade); ao soltar/agachar, freia em curva até a velocidade
+ * do voo normal e só então devolve o controle (sem cortar a velocidade pela metade). O corpo inclina aos poucos antes da pose de herói.
  */
 export function superStep(p, inp) {
   if (!TURBO.on) return false;
   const q = state(p), s = inp.s, d = getData(p);
-  if (blockedForm(p)) { if (q.on) endSuper(p); return false; }
+  if (blockedForm(p)) { if (q.on) { handTo(s, q, inp); endSuper(p); return "handover"; } return false; }
   q.fwd = inp.moving ? q.fwd + 1 : 0;
   if (!q.on) {
     if (inp.moving && !inp.sneak && !inp.ground && (inp.sprint || q.fwd >= TURBO.holdTicks)) {
-      q.on = true; q.sp = Math.max(TURBO.start, Math.hypot(s.vx, s.vz)); q.boom = false; q.idle = 0;
-      setPose(p, q, 1); snd(p, "mob.enderdragon.flap", 1, 1.4); fx(p.dimension, "etheria:wind_swirl", p.location);
+      q.on = true; q.boom = false; q.idle = 0; q.inT = 0;
+      const vs = Math.hypot(s.vx, s.vy ?? 0, s.vz);
+      q.sp = Math.max(TURBO.minStart, vs); q.dir = vs > 0.05 ? { x: s.vx / vs, y: (s.vy ?? 0) / vs, z: s.vz / vs } : null;
+      snd(p, "mob.enderdragon.flap", 1, 1.4); fx(p.dimension, "etheria:wind_swirl", p.location);
       fx(p.dimension, "etheria:transform_ring", p.location); fx(p.dimension, "etheria:fx_is_blastwave", p.location); q.aura = auraOf(p, d); q.fov = 0;
       const g = below(p); if (g && g.h <= 4) for (let i = 0; i < 8; i++) { const a = i * 0.785; fx(p.dimension, g.water ? "etheria:water_splash" : "etheria:earth_chunk", { x: p.location.x + Math.cos(a) * 1.8, y: g.y + 0.2, z: p.location.z + Math.sin(a) * 1.8 }); }
     } else return false;
   }
-  // saída: agachar freia; soltar o movimento por ~0,4 s desliga
+  // saída: agachar freia forte; soltar o movimento por ~0,3 s freia suave; sem energia também freia
   q.idle = inp.moving ? 0 : q.idle + 1;
-  if (inp.sneak || q.idle > 8) { s.vx *= 0.5; s.vz *= 0.5; endSuper(p); return false; }
-  if (TURBO.staminaPerSec > 0) { const c = TURBO.staminaPerSec / 20; if ((d.stamina ?? 0) < c) { endSuper(p); return false; } d.stamina -= c; }
+  let tired = false;
+  if (TURBO.staminaPerSec > 0) { const c = TURBO.staminaPerSec / 20; if ((d.stamina ?? 0) < c) tired = true; else d.stamina -= c; }
+  const exiting = inp.sneak || q.idle > TURBO.idleTicks || tired;
   let v = { x: 0, y: 0, z: 1 }; try { v = p.getViewDirection(); } catch { /* ignore */ }
-  q.sp = Math.min(TURBO.max, q.sp + TURBO.accel);
+  // direção: interpolação esférica limitada (curva acompanhando a câmera, sem virar seco)
+  if (!q.dir) q.dir = { x: v.x, y: v.y, z: v.z };
+  const rate = TURBO.turn * (1 - TURBO.turnSlow * Math.min(1, q.sp / TURBO.max)), dt = q.dir;
+  const dot = Math.max(-1, Math.min(1, dt.x * v.x + dt.y * v.y + dt.z * v.z)), ang = Math.acos(dot);
+  if (ang > 1e-4) {
+    const f = Math.min(1, rate / ang), sa = Math.sin(ang), w0 = Math.sin((1 - f) * ang) / sa, w1 = Math.sin(f * ang) / sa;
+    let nx = dt.x * w0 + v.x * w1, ny = dt.y * w0 + v.y * w1, nz = dt.z * w0 + v.z * w1;
+    if (!Number.isFinite(nx) || ang > 3.1) { nx = dt.x + (v.x - dt.x) * 0.2; ny = dt.y + (v.y - dt.y) * 0.2; nz = dt.z + (v.z - dt.z) * 0.2; }
+    const nl = Math.hypot(nx, ny, nz) || 1; q.dir = { x: nx / nl, y: ny / nl, z: nz / nl };
+  }
+  const D = q.dir;
+  if (inp.bump && Math.hypot(inp.mx ?? 0, inp.mz ?? 0) < q.sp * 0.5 && Math.abs(D.y) < 0.7) q.sp = Math.max(TURBO.minStart, q.sp * 0.85);   // bateu: perde velocidade
+  if (!exiting) {
+    q.inT++;
+    const r = Math.min(1, q.inT / TURBO.rampIn), ease = r * r * (3 - 2 * r);                       // acelera em curva (suave no início)
+    q.sp = Math.min(TURBO.max, q.sp + TURBO.accel * (0.25 + 0.75 * ease) * (1 - 0.35 * q.sp / TURBO.max));
+    if (q.inT <= TURBO.leanIn) { s.superLean = 72 * q.inT / TURBO.leanIn; if (q.pose !== 0) setPose(p, q, 0); }   // inclina antes da pose
+    else s.superLean = null;
+  } else {
+    q.inT = Math.min(q.inT, TURBO.leanIn + 1);
+    q.sp -= Math.max(TURBO.brakeMin, q.sp * (inp.sneak ? TURBO.brakeSneak : TURBO.brake));
+    const cap = inp.cap ?? 0.55;
+    if (q.sp <= cap * 1.05) { q.sp = Math.max(0, q.sp); handTo(s, q, inp); endSuper(p); return "handover"; }
+  }
   // impacto: encostou no chão mergulhando rápido
-  if (inp.ground && v.y < -0.25 && q.sp >= TURBO.impactMin) { const sp = q.sp; endSuper(p, true); setPose(p, q, 3, 18); impact(p, sp); return "land"; }
-  let vy = v.y * q.sp; if (inp.ground && vy < 0.05) vy = 0.12;          // rente ao chão: desliza, não raspa
-  const hx = v.x * q.sp, hz = v.z * q.sp, hs = Math.hypot(hx, hz);
+  if (inp.ground && D.y < -0.25 && q.sp >= TURBO.impactMin) { const sp = q.sp; endSuper(p, true); setPose(p, q, 3, 18); impact(p, sp); return "land"; }
+  let vy = D.y * q.sp; if (inp.ground && vy < 0.05) vy = 0.12;          // rente ao chão: desliza, não raspa
+  const hx = D.x * q.sp, hz = D.z * q.sp, hs = Math.hypot(hx, hz);
   try { p.applyKnockback(hs > 0 ? hx / hs : 0, hs > 0 ? hz / hs : 0, hs, vy); } catch { /* ignore */ }
-  s.vx = hx; s.vz = hz;
-  try { p.addEffect("slow_falling", 30, { amplifier: 0, showParticles: false }); } catch { /* ignore */ }
+  s.vx = hx; s.vz = hz; s.vy = vy;
+  if (s.t % 10 === 0) { try { p.addEffect("slow_falling", 30, { amplifier: 0, showParticles: false }); } catch { /* ignore */ } }
   // estrondo sônico (uma vez por arrancada)
   if (!q.boom && q.sp >= TURBO.boom) {
     q.boom = true; const l = p.location;
@@ -139,13 +174,13 @@ export function superStep(p, inp) {
     cmd(p, "camera @s fade time 0 0.03 0.12 color 255 255 255"); fx(p.dimension, "etheria:fx_is_blastwave", l);
   }
   // rastro: vento + aura da raça; voo rasante levanta terra/água; velocidade máxima: cone de vento e faíscas; nuvens; FOV e vento
-  const l = p.location, dim = p.dimension, back = (k) => ({ x: l.x - v.x * k, y: l.y + 0.9 - v.y * k, z: l.z - v.z * k });
+  const l = p.location, dim = p.dimension; v = D; const back = (k) => ({ x: l.x - v.x * k, y: l.y + 0.9 - v.y * k, z: l.z - v.z * k });
   if (s.t % 2 === 0) { fx(dim, q.sp >= TURBO.boom ? "etheria:fx_is_trailed_shockwave" : "etheria:wind_swirl", back(1.6)); const au = q.aura ?? AURA.none; fx(dim, au[0], back(1.2)); if (s.t % 4 === 0) fx(dim, au[1], back(2.6)); }
   if (s.t % 3 === 0) { const g = below(p); if (g && g.h <= 6) { const wk = { x: l.x - v.x * 1.5, y: g.y + 0.15, z: l.z - v.z * 1.5 }; fx(dim, g.water ? "etheria:water_splash" : "etheria:earth_chunk", wk); fx(dim, g.water ? "etheria:fx_water_bubble" : "etheria:vfx_smoke", wk); } }
   if (q.sp >= TURBO.max * 0.9 && s.t % 8 === 0) { fx(dim, "etheria:fx_is_ring_smoke", { x: l.x + v.x * 2.5, y: l.y + 0.9 + v.y * 2.5, z: l.z + v.z * 2.5 }); fx(dim, "etheria:fx_is_electricity", back(0.6)); }
   if ((q.lastY ?? l.y) < 192 && l.y >= 192) { for (let i = 0; i < 6; i++) fx(dim, "etheria:fx_is_fog", { x: l.x + (i - 3) * 0.8, y: l.y, z: l.z }); snd(p, "mob.phantom.swoop", 1, 0.8); }
   q.lastY = l.y;
-  const fov = Math.round(70 + 25 * Math.min(1, (q.sp - TURBO.start) / (TURBO.max - TURBO.start)));
+  const fov = Math.round(70 + 25 * Math.max(0, Math.min(1, (q.sp - TURBO.start) / (TURBO.max - TURBO.start))));
   if (Math.abs(fov - (q.fov ?? 0)) >= 4) { q.fov = fov; cmd(p, `camera @s fov_set ${fov} 0.3 linear`); }
   if (s.t % 24 === 0) snd(p, "mob.phantom.swoop", 0.5, 0.6 + q.sp * 0.25);
   // carregando: o alvo vai à frente
@@ -154,7 +189,7 @@ export function superStep(p, inp) {
     if (!e.isValid) q.carry = null;
     else { const l = p.location; try { e.teleport({ x: l.x + v.x * 1.4, y: l.y + 0.2 + v.y * 1.4, z: l.z + v.z * 1.4 }, { keepVelocity: false }); } catch { q.carry = null; } }
   }
-  setPose(p, q, q.carry ? 2 : 1);
+  if (q.inT > TURBO.leanIn) setPose(p, q, q.carry ? 2 : 1);
   return "fly";
 }
 
