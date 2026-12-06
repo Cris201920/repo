@@ -26,7 +26,8 @@ def emitter(pid):
     e = {"add": pe["description"]["basic_render_parameters"]["material"] == "particles_add",
          "n": C(c["minecraft:emitter_rate_instant"]["num_particles"]), "life": C(c["minecraft:particle_lifetime_expression"]["max_lifetime"]),
          "pos": [C(x) for x in c["minecraft:particle_motion_parametric"]["relative_position"]], "size": [C(x) for x in bb["size"]],
-         "dir": [C(x) for x in bb["direction"]["custom_direction"]], "uv": [C(x) for x in bb["uv"]["uv"]], "uvs": bb["uv"]["uv_size"],
+         "dir": [C(x) for x in bb["direction"]["custom_direction"]] if "direction" in bb else None, "flat": bb["facing_camera_mode"].startswith("emitter_transform"),
+         "rot": C(c["minecraft:particle_motion_parametric"].get("rotation", 0)), "uv": [C(x) for x in bb["uv"]["uv"]], "uvs": bb["uv"]["uv_size"], "ts": bb["uv"]["uv_size"][0],
          "col": [C(x) for x in c["minecraft:particle_appearance_tinting"]["color"]]}
     EMI[pid] = e; return e
 
@@ -39,17 +40,33 @@ class Cam:
         if z < 0.05: return None
         return (s.W / 2 + (d @ s.r) * s.k / z, s.H / 2 - (d @ s.u) * s.k / z, z)
 
-def sky(W, H):
+def sky(W, H):   # céu de dia do Minecraft (azul, mais claro no horizonte)
     y = np.linspace(0, 1, H)[:, None, None]
-    top, bot = np.array([0.05, 0.06, 0.12]), np.array([0.16, 0.17, 0.24])
+    top, bot = np.array([0.42, 0.62, 0.98]), np.array([0.74, 0.85, 1.0])
     return np.broadcast_to(top * (1 - y) + bot * y, (H, W, 3)).copy()
-def draw_ground(img, cam):
-    d = ImageDraw.Draw(img, "RGBA")
-    for g in range(-8, 14):
-        for a, b in (((g, 64, -6), (g, 64, 12)), ((-8, 64, g), (12, 64, g))):
-            pts = [cam.p((a[0] + (b[0] - a[0]) * t / 20, 64, a[2] + (b[2] - a[2]) * t / 20)) for t in range(21)]
-            pts = [(x, y) for q in pts if q for x, y, _ in [q]]
-            if len(pts) > 1: d.line(pts, fill=(90, 110, 90, 90), width=1)
+def draw_ground(img, cam):   # blocos de grama (topo com 4x4 "pixels" de textura), em ordem de profundidade
+    d = ImageDraw.Draw(img); rng = random.Random(3); quads = []
+    for bx in range(-9, 12):
+        for bz in range(-6, 16):
+            for i in range(4):
+                for j in range(4):
+                    x0, z0 = bx + i / 4, bz + j / 4; pts = [cam.p((x0, 64, z0)), cam.p((x0 + 0.25, 64, z0)), cam.p((x0 + 0.25, 64, z0 + 0.25)), cam.p((x0, 64, z0 + 0.25))]
+                    if None in pts: continue
+                    g = rng.choice([(95, 159, 53), (108, 172, 60), (85, 145, 48), (120, 180, 70), (100, 165, 55)])
+                    quads.append((np.mean([q[2] for q in pts]), [(q[0], q[1]) for q in pts], g))
+    for z, pts, g in sorted(quads, key=lambda x: -x[0]): d.polygon(pts, fill=g)
+    for bx in range(-9, 13):   # junta entre blocos
+        a, b = cam.p((bx, 64.001, -6)), cam.p((bx, 64.001, 16))
+        if a and b: d.line([(a[0], a[1]), (b[0], b[1])], fill=(70, 120, 40), width=1)
+    for bz in range(-6, 17):
+        a, b = cam.p((-9, 64.001, bz)), cam.p((12, 64.001, bz))
+        if a and b: d.line([(a[0], a[1]), (b[0], b[1])], fill=(70, 120, 40), width=1)
+def props(cam):   # árvore de carvalho e blocos de pedra ao fundo
+    P = []
+    for y in range(4): P += box(cam, (5.5, 64.5 + y, 9.5), (1, 1, 1), (105, 80, 50))
+    for (cx, cy, cz, sx, sy, sz) in ((5.5, 68, 9.5, 5, 2, 5), (5.5, 69.5, 9.5, 3, 1, 3)): P += box(cam, (cx, cy, cz), (sx, sy, sz), (60, 125, 40))
+    for (x, y, z) in ((-3.5, 64.5, 10.5), (-2.5, 64.5, 10.5), (-1.5, 64.5, 10.5), (-2.5, 65.5, 10.5), (-4.5, 64.5, 9.5)): P += box(cam, (x, y, z), (1, 1, 1), (128, 128, 128))
+    return P
 def box(cam, c, sz, col):
     x0, y0, z0 = c[0] - sz[0] / 2, c[1] - sz[1] / 2, c[2] - sz[2] / 2; x1, y1, z1 = x0 + sz[0], y0 + sz[1], z0 + sz[2]
     faces = [((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (0, 0, -1)), ((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1), (0, 0, 1)),
@@ -69,23 +86,51 @@ def figure(cam, base, facing, skin, shirt, pants, sword=None):
     def at(r, y, f): return B + R * r + np.array([0, y, 0]) + F * f
     polys = []
     for r in (-0.125, 0.125): polys += box(cam, at(r, 0.375, 0), (0.25, 0.75, 0.25), pants)
-    polys += box(cam, at(0, 1.125, 0), (0.5, 0.75, 0.25), shirt); polys += box(cam, at(0, 1.75, 0), (0.5, 0.5, 0.5), skin)
+    polys += box(cam, at(0, 1.125, 0), (0.5, 0.75, 0.25), shirt); polys += box(cam, at(0, 1.72, 0), (0.5, 0.44, 0.5), skin)
+    polys += box(cam, at(0, 1.97, 0), (0.52, 0.08, 0.52), (70, 45, 25) if sword else (60, 100, 60))
     polys += box(cam, at(-0.375, 1.125, 0), (0.25, 0.75, 0.25), skin)
     polys += box(cam, at(0.375, 1.2, 0.18), (0.25, 0.25, 0.6) if facing[2] else (0.6, 0.25, 0.25), skin) if sword else box(cam, at(0.375, 1.125, 0), (0.25, 0.75, 0.25), skin)
     return polys
 def blade_poly(cam, hand, tip):
     a, b = cam.p(hand), cam.p(tip)
     if not a or not b: return []
-    dx, dy = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dy) or 1; nx, ny = -dy / L, dx / L; w0 = 0.05 * cam.k / a[2]; w1 = 0.02 * cam.k / b[2]
+    dx, dy = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dy) or 1; nx, ny = -dy / L, dx / L; w0 = 0.075 * cam.k / a[2]; w1 = 0.03 * cam.k / b[2]
     g = 0.16 * cam.k / a[2]; gx, gy = a[0] + dx * 0.1, a[1] + dy * 0.1
     return [((a[2] + b[2]) / 2 - 0.01, [(a[0] + nx * w0, a[1] + ny * w0), (b[0] + nx * w1, b[1] + ny * w1), (b[0] - nx * w1, b[1] - ny * w1), (a[0] - nx * w0, a[1] - ny * w0)], (200, 205, 220)),
             ((a[2]) - 0.02, [(gx + nx * g, gy + ny * g), (gx + nx * g + dx * 0.04, gy + ny * g + dy * 0.04), (gx - nx * g + dx * 0.04, gy - ny * g + dy * 0.04), (gx - nx * g, gy - ny * g)], (120, 90, 50))]
 
 TILES = {}
-def tile(u, v):
-    k = (int(u), int(v))
-    if k not in TILES: TILES[k] = ATLAS.crop((k[0], k[1], k[0] + 32, k[1] + 32))
+SCENE = {}
+def tile(u, v, ts=64):
+    k = (int(round(u)), int(round(v)), ts)
+    if k not in TILES: TILES[k] = ATLAS.crop((k[0], k[1], k[0] + ts, k[1] + ts))
     return TILES[k]
+def homog(src, dst):
+    A = []; b = []
+    for (x, y), (u, v) in zip(src, dst):
+        A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.append(u); A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); b.append(v)
+    h = np.linalg.solve(np.array(A, float), np.array(b, float)); return np.append(h, 1).reshape(3, 3)
+def flat_quad(acc, cam, q, half, rot, uv, col, add):
+    W, H = cam.W, cam.H; c, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; scr = []
+    for a, b in corners:
+        x, z = a * half, b * half; p = cam.p((q[0] + x * c - z * s_, q[1], q[2] + x * s_ + z * c))
+        if not p: return
+        scr.append((p[0], p[1]))
+    ts = uv[2]; tex = [(0, 0), (ts, 0), (ts, ts), (0, ts)]
+    try: Hm = homog(scr, tex)
+    except Exception: return
+    xs, ys = [p[0] for p in scr], [p[1] for p in scr]
+    x0, x1, y0, y1 = max(0, int(min(xs))), min(W, int(max(xs)) + 1), max(0, int(min(ys))), min(H, int(max(ys)) + 1)
+    if x0 >= x1 or y0 >= y1 or (x1 - x0) * (y1 - y0) > W * H: return
+    gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+    den = Hm[2, 0] * gx + Hm[2, 1] * gy + 1; u = (Hm[0, 0] * gx + Hm[0, 1] * gy + Hm[0, 2]) / den; v = (Hm[1, 0] * gx + Hm[1, 1] * gy + Hm[1, 2]) / den
+    ok = (u >= 0) & (u < ts) & (v >= 0) & (v < ts)
+    T = np.asarray(tile(uv[0], uv[1], ts)).astype(np.float32) / 255
+    s = T[np.clip(v.astype(int), 0, ts - 1), np.clip(u.astype(int), 0, ts - 1)]; s[~ok] = 0
+    rgb = s[..., :3] * np.array(col[:3], np.float32); al = s[..., 3:4] * min(1.0, col[3]); dst = acc[y0:y1, x0:x1]
+    if add: dst += rgb * al
+    else: dst[:] = dst * (1 - al) + rgb * al
 def particles(recs, T):
     out = []
     for ri, r in enumerate(recs):
@@ -101,7 +146,8 @@ def particles(recs, T):
             try:
                 q = [r["pos"]["x"] + num(e["pos"][0](ctx)), r["pos"]["y"] + num(e["pos"][1](ctx)), r["pos"]["z"] + num(e["pos"][2](ctx))]
                 sx, sy = num(e["size"][0](ctx)), num(e["size"][1](ctx)); col = [num(f(ctx)) for f in e["col"]]
-                d = [num(f(ctx)) for f in e["dir"]]; uv = (num(e["uv"][0](ctx)), num(e["uv"][1](ctx)))
+                d = [num(f(ctx)) for f in e["dir"]] if e["dir"] else None; uv = (num(e["uv"][0](ctx)), num(e["uv"][1](ctx)), e["ts"])
+                if e["flat"]: d = ("flat", num(e["rot"](ctx)))
             except Exception as ex:
                 print("molang", ex); continue
             if col[3] <= 0.01 or sx <= 0.001: continue
@@ -111,13 +157,17 @@ def render(recs, T, cam, scene=True, label=None):
     W, H = cam.W, cam.H
     base = Image.fromarray((sky(W, H) * 255).astype(np.uint8)).convert("RGBA")
     if scene:
-        draw_ground(base, cam)
-        polys = figure(cam, (0.5, 64, 0.5), (0, 0, 1), (200, 150, 120), (40, 90, 160), (50, 50, 110), sword=True)
-        polys += figure(cam, (0.5, 64, 2.9), (0, 0, -1), (90, 140, 90), (40, 120, 120), (60, 50, 120))
-        hand = (0.5 - 0.36, 64.72, 0.72); tip = (hand[0], hand[1] + 0.57 * 1.05, hand[2] + 0.82 * 1.05)
-        polys += blade_poly(cam, hand, tip)
-        d = ImageDraw.Draw(base)
-        for z, pts, col in sorted(polys, key=lambda x: -x[0]): d.polygon(pts, fill=col + (255,), outline=(20, 20, 25, 255))
+        key = id(cam)
+        if key not in SCENE:
+            bg = base.copy(); draw_ground(bg, cam)
+            polys = props(cam) + figure(cam, (0.5, 64, 0.5), (0, 0, 1), (196, 140, 110), (0, 160, 165), (60, 60, 150), sword=True)
+            polys += figure(cam, (0.5, 64, 2.9), (0, 0, -1), (80, 150, 80), (0, 150, 150), (70, 60, 140))
+            hand = (0.5 - 0.36, 64.72, 0.72); tip = (hand[0], hand[1] + 0.57 * 1.05, hand[2] + 0.82 * 1.05)
+            polys += blade_poly(cam, hand, tip)
+            d = ImageDraw.Draw(bg)
+            for z, pts, col in sorted(polys, key=lambda x: -x[0]): d.polygon(pts, fill=col + (255,), outline=(30, 30, 30, 255))
+            SCENE[key] = bg
+        base = SCENE[key].copy()
     acc = np.asarray(base).astype(np.float32)[..., :3] / 255
     ps = []
     for q, sx, sy, col, d, uv, add in particles(recs, T):
@@ -126,6 +176,7 @@ def render(recs, T, cam, scene=True, label=None):
         ps.append((pp, q, sx, sy, col, d, uv, add))
     ps.sort(key=lambda x: -x[0][2])
     for pp, q, sx, sy, col, d, uv, add in ps:
+        if isinstance(d, tuple): flat_quad(acc, cam, q, sx, d[1], uv, col, add); continue
         X, Y, z = pp; w, h = max(1, int(round(2 * sx * cam.k / z))), max(1, int(round(2 * sy * cam.k / z)))
         if w > 3 * W or h > 3 * H: continue
         dn = math.sqrt(sum(x * x for x in d)) or 1; q2 = cam.p([q[i] + d[i] / dn * 0.05 for i in range(3)])
@@ -148,11 +199,11 @@ def render(recs, T, cam, scene=True, label=None):
     return img
 
 # câmeras: lâmina (perto), golpe (de lado, vê jogador e alvo), impacto (perto do alvo)
-def cams(W=360, H=300):
-    return {"blade": Cam((-1.75, 65.35, -0.15), (0.12, 65.05, 1.0), W, H, 46),
-            "swing": Cam((-4.6, 66.4, -0.6), (0.4, 65.0, 1.5), W, H, 52),
-            "impact": Cam((-3.3, 65.9, 0.4), (0.45, 65.1, 2.2), W, H, 52)}
-PANELS = [("blade", 19, "a) aura na lâmina"), ("swing", 24.5, "b) rastro do golpe"), ("impact", 27, "c) impacto")]
+def cams(W=400, H=320):
+    return {"blade": Cam((-2.1, 65.5, -0.3), (0.12, 65.1, 1.0), W, H, 50),
+            "swing": Cam((-2.2, 67.6, -3.2), (0.4, 65.0, 1.9), W, H, 56),
+            "impact": Cam((-3.8, 66.2, 0.2), (0.45, 65.3, 2.2), W, H, 56)}
+PANELS = [("blade", 19, "a) aura na lâmina"), ("swing", 24.5, "b) rastro do golpe"), ("impact", 32, "c) impacto")]
 
 def main():
     bench, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
@@ -165,20 +216,20 @@ def main():
         d.text((10, 8), f"{S['name']}  ({iid} · estilo {S['vis']})", font=font(20), fill=(240, 220, 255))
         x = 8
         for im in ims: card.paste(im, (x, 38)); x += im.width + 8
-        p = os.path.join(out, f"inf_{iid}.png"); card.save(p); sheet_rows.append(card); print(p)
+        p = os.path.join(out, f"inf_{iid}_v2.png"); card.save(p); sheet_rows.append(card); print(p)
     # folha com todas (2 colunas)
     cw, ch = sheet_rows[0].size; cols = 2; rows = (len(sheet_rows) + 1) // 2
     sheet = Image.new("RGB", (cw * cols, ch * rows), (8, 8, 12))
     for i, c in enumerate(sheet_rows): sheet.paste(c, ((i % cols) * cw, (i // cols) * ch))
-    p = os.path.join(out, "infusoes_todas.png"); sheet.save(p); print(p)
-    small = sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS); small.save(os.path.join(out, "infusoes_todas_reduzida.png"))
+    p = os.path.join(out, "infusoes_todas_v2.png"); sheet.save(p); print(p)
+    small = sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS); small.save(os.path.join(out, "infusoes_todas_v2_reduzida.png"))
     for iid in gif:
         if iid not in data: continue
         recs = data[iid]["recs"]; cam = Cam((-4.2, 66.3, -0.4), (0.4, 65.0, 1.6), 480, 360, 52); fr = []
         for k in range(0, 96):
             T = 4 + k * 0.5   # meio tick por quadro (20 ticks = 2 s de idle, golpe no tick 20, golpe pesado no 60 sem mana)
             fr.append(render(recs, T, cam, label=f"{data[iid]['name']}  t={T / 20:.2f}s").convert("P", palette=Image.ADAPTIVE, colors=255))
-        p = os.path.join(out, f"inf_{iid}.gif"); fr[0].save(p, save_all=True, append_images=fr[1:], duration=50, loop=0); print(p)
+        p = os.path.join(out, f"inf_{iid}_v2.gif"); fr[0].save(p, save_all=True, append_images=fr[1:], duration=50, loop=0); print(p)
 
 if __name__ == "__main__":
     main()

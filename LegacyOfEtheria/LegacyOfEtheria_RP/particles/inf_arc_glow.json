@@ -10,7 +10,7 @@
   },
   "components": {
    "minecraft:emitter_rate_instant": {
-    "num_particles": "math.clamp(variable.count, 1, 64)"
+    "num_particles": "math.clamp(variable.count, 1, 80)"
    },
    "minecraft:emitter_lifetime_once": {
     "active_time": 0.05
@@ -47,24 +47,24 @@
      ]
     },
     "uv": {
-     "texture_width": 256,
-     "texture_height": 256,
+     "texture_width": 1024,
+     "texture_height": 1024,
      "uv": [
-      "math.mod(((v.particle_random_4<v.mix)?(v.tb+math.floor(v.particle_random_3*v.nvb*0.999)):(v.ta+math.floor(v.particle_random_3*v.nva*0.999))),8)*32",
-      "math.floor((((v.particle_random_4<v.mix)?(v.tb+math.floor(v.particle_random_3*v.nvb*0.999)):(v.ta+math.floor(v.particle_random_3*v.nva*0.999))))/8)*32"
+      "(math.mod(((v.particle_random_4<v.mix)?(v.tb+math.floor(v.particle_random_3*v.nvb*0.999)):(v.ta+math.floor(v.particle_random_3*v.nva*0.999))),16)+(((((v.particle_random_4<v.mix)?(v.nfb):(v.nfa)))<1.5)?0:((v.fps>0)?math.mod(math.floor(math.max(0,v.particle_age-v.particle_random_1*v.sweep)*v.fps+v.particle_random_3*8),(((v.particle_random_4<v.mix)?(v.nfb):(v.nfa)))):math.floor(math.min(0.999,math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)/v.life))*(((v.particle_random_4<v.mix)?(v.nfb):(v.nfa)))))))*64",
+      "math.floor((((v.particle_random_4<v.mix)?(v.tb+math.floor(v.particle_random_3*v.nvb*0.999)):(v.ta+math.floor(v.particle_random_3*v.nva*0.999))))/16)*64"
      ],
      "uv_size": [
-      32,
-      32
+      64,
+      64
      ]
     }
    },
    "minecraft:particle_appearance_tinting": {
     "color": [
-     "((v.particle_random_4<v.mix)?(v.r2):(v.r1))",
-     "((v.particle_random_4<v.mix)?(v.g2):(v.g1))",
-     "((v.particle_random_4<v.mix)?(v.b2):(v.b1))",
-     "(v.particle_age<v.particle_random_1*v.sweep?0:(((v.particle_random_4<v.mix)?(v.ab):(v.a))*math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)*v.fin)*(1-math.pow(math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)/v.life),2))*(v.flk>0?(0.5+0.5*math.sin(math.max(0,v.particle_age-v.particle_random_1*v.sweep)*v.flk*360+v.particle_random_2*360)):1)))"
+     "((v.particle_random_4<v.mix)?(v.r2):((v.r1+(v.r3-v.r1)*math.clamp(v.grad*v.particle_random_2+v.cl*math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)/v.life),0,1))))",
+     "((v.particle_random_4<v.mix)?(v.g2):((v.g1+(v.g3-v.g1)*math.clamp(v.grad*v.particle_random_2+v.cl*math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)/v.life),0,1))))",
+     "((v.particle_random_4<v.mix)?(v.b2):((v.b1+(v.b3-v.b1)*math.clamp(v.grad*v.particle_random_2+v.cl*math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)/v.life),0,1))))",
+     "(v.particle_age<v.particle_random_1*v.sweep?0:(((v.particle_random_4<v.mix)?(v.ab):(v.a))*math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)*v.fin)*(1-math.pow(math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)/v.life),v.fo))*(v.flk>0?(0.45+0.55*math.sin(math.max(0,v.particle_age-v.particle_random_1*v.sweep)*v.flk*360+v.particle_random_2*360)):1)))"
     ]
    }
   }
