@@ -734,57 +734,51 @@ def reinc_defs():
     return D
 
 # ------------------------------------------------------------------ 8.9b: JANELA TENSURA (habilidades, Registro, ficha, evolução...)
-# Cópia do menu "Magic" do vídeo (316 s): abas quadradas em cima à esquerda, título centrado acima, painel azul-marinho de borda
-# preta + filete, seção esquerda com os ícones redondos (aro octogonal) e seção direita com moldura cinza chanfrada, faixa 1..9,
-# campo cinza ("Preset 1" -> nome do Sábio) e caixa azul com a ficha. Proporções do vídeo: janela 1.65:1 com 64% da altura da tela;
-# esquerda 0.8%..48.3%, direita 49.6%..99.2% da largura; dentro da direita: faixa 1..9 a 14.5%, campo a 26.7%, ficha de 37% a 93%.
+# 8.24: REFORMULADA para celular paisagem (tela ~364x168 de UI). Antes: janela de 64% da altura, abas decorativas soltas em cima,
+# faixa 1..9 e campo "Preset" sem função, título e X fora da moldura e botões estreitos que cortavam o texto com "...".
+# Agora: janela quase da tela toda (limitada em PC por max_size), CABEÇALHO dentro da moldura (título à esquerda, nome do Sábio do
+# estágio + botão fechar à direita), lista de botões larga à esquerda (ícone no aro + 2 linhas inteiras) e FICHA à direita (#form_text
+# rolável, ocupando o painel todo). Só controles padrão (panel/image/label, light_text_button, scrolling_panel, close_button).
 TZ_TXT = [0.12, 0.12, 0.14]
+TZ_SPLIT = 55   # % da largura para a lista
 def tz_defs():
     D = {}
     icon_bind = [{"binding_name": "#form_button_texture", "binding_name_override": "#texture", "binding_type": "collection", "binding_collection_name": "form_buttons"},
                  {"binding_name": "#form_button_texture_file_system", "binding_name_override": "#texture_file_system", "binding_type": "collection", "binding_collection_name": "form_buttons"},
                  {"binding_type": "view", "source_property_name": "(not ((#texture = '') or (#texture = 'loading')))", "target_property_name": "#visible"}]
-    # linha da lista: botão cinza-claro (lista "Creator"/"Ability Archive") + ícone do botão dentro do aro octogonal (menu "Magic").
-    # O ícone segue o dynamic_button do próprio jogo: painel com binding no filho "image" (sem ícone, o aro some).
-    D["eth_sg_tz_row"] = {"type": "panel", "size": ["100%", 30], "controls": [
-        text_btn(["100% - 2px", 26], "center", "center", [0, 0], "tz_row", txt=TZ_TXT, scale=0.8, max_size=("100% - 35px", 20),
-                 **{"$anchor": "left_middle", "$text_alignment": "left", "$new_ui_label_offset": [31, 0], "$hover_text_color": [0.05, 0.05, 0.07], "$pressed_text_color": [0.05, 0.05, 0.07]}),
-        {"orb": {"type": "panel", "size": [27, 27], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [1, 0], "layer": 6,
+    # linha da lista: botão cinza-claro + ícone do botão dentro do aro octogonal; texto em até 2 linhas inteiras (sem "...")
+    D["eth_sg_tz_row"] = {"type": "panel", "size": ["100%", 25], "controls": [
+        text_btn(["100% - 2px", 23], "center", "center", [0, 0], "tz_row", txt=TZ_TXT, scale=0.72, max_size=("100% - 30px", 20),
+                 **{"$anchor": "left_middle", "$text_alignment": "left", "$new_ui_label_offset": [28, 0], "$hover_text_color": [0.05, 0.05, 0.07], "$pressed_text_color": [0.05, 0.05, 0.07]}),
+        {"orb": {"type": "panel", "size": [23, 23], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [2, 0], "layer": 6,
                  "bindings": [{"binding_type": "view", "source_control_name": "image", "resolve_sibling_scope": True, "source_property_name": "(not (#texture = ''))", "target_property_name": "#visible"}],
                  "controls": [{"bg": img(T("tz_orb_bg"), ["100%", "100%"], layer=1)},
-                              {"image": {"type": "image", "size": [17, 17], "layer": 2, "bindings": icon_bind}},
+                              {"image": {"type": "image", "size": [15, 15], "layer": 2, "bindings": icon_bind}},
                               {"ring": img(T("tz_orb"), ["100%", "100%"], layer=3)}]}}]}
     D["eth_sg_tz_list"] = button_list("eth_sg_tz_row")
     D["eth_sg_tz_text"] = {"type": "stack_panel", "size": ["100% - 2px", "100%c"], "orientation": "vertical", "anchor_from": "top_left", "anchor_to": "top_left", "controls": [
         {"text_panel": {"type": "panel", "size": ["100%", "100%c"], "controls": [
-            {"main_label": {"type": "label", "offset": [3, 2], "color": [0.92, 0.94, 0.98], "size": ["100% - 6px", "default"], "anchor_from": "top_left", "anchor_to": "top_left", "text": "#form_text", "font_scale_factor": 0.7}}]}},
+            {"main_label": {"type": "label", "offset": [4, 3], "color": [0.92, 0.94, 0.98], "size": ["100% - 8px", "default"], "anchor_from": "top_left", "anchor_to": "top_left", "text": "#form_text", "font_scale_factor": 0.72}}]}},
         {"pad_bottom": {"type": "panel", "size": ["100%", 6]}}]}
-    tabs = [("textures/ui/etheria/sg_ico_0", [0.9, 0.62, 1.0]), ("textures/ui/etheria/menu_skills", None), ("textures/ui/etheria/menu_class", None)]
-    tab_ctl = []
-    for i, (ic, col) in enumerate(tabs):
-        icon = img(ic, ["62%", "62%"], anchor_from="center", anchor_to="center", layer=1, **({"color": col} if col else {}))
-        tab_ctl.append({f"tab{i}": img(T("tz_tab_on" if i == 0 else "tz_tab"), ["9%", "15%"], keep_ratio=False, anchor_from="top_left", anchor_to="bottom_left",
-                                       offset=[f"{[2.0, 13.6, 24.3][i]}%", 2 if i == 0 else 0], layer=3 if i == 0 else 1, controls=[{"ic": icon}])})
-    nums = {"nums": {"type": "stack_panel", "orientation": "horizontal", "size": ["78%", "5.4%"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": ["9.6%", "14.5%"], "layer": 3, "controls": [
-        {f"n{k}": img(T("tz_num_on" if k == 1 else "tz_num"), ["11.1%", "100%"], keep_ratio=False, controls=[{"t": lbl(str(k), 0.6, [0.95, 0.95, 0.97], anchor_from="center", anchor_to="center", layer=1)}])} for k in range(1, 10)]}}
-    sage_name = [("Raphael", has("§t§r")), ("Ciel", has("§t§c")), ("Grande Sábio", AND(lacks("§t§r"), lacks("§t§c")))]
-    field = {"field": img(T("tz_field"), ["80%", "7.7%"], keep_ratio=False, anchor_from="top_left", anchor_to="top_left", offset=["9.6%", "26.7%"], layer=3, controls=[
-        {f"s{i}": lbl(nm, 0.85, [0.97, 0.97, 0.99], anchor_from="left_middle", anchor_to="left_middle", offset=[4, 0], layer=1, shadow=True, bindings=vis(ex))} for i, (nm, ex) in enumerate(sage_name)])}
+    # cabeçalho: título (#title_text) à esquerda; à direita o nome do Sábio do estágio (cor do tema) e o X, tudo DENTRO da moldura
+    sage_name = [("GRANDE SÁBIO", [0.55, 0.95, 1.0], AND(lacks("§t§r"), lacks("§t§c"))), ("RAPHAEL", [1.0, 0.84, 0.35], has("§t§r")), ("CIEL", [0.85, 0.65, 1.0], has("§t§c"))]
+    head = {"head": {"type": "panel", "size": ["100% - 8px", 18], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [4, 2], "layer": 4, "controls": [
+        {"title": {"type": "label", "text": "#title_text", "bindings": [{"binding_name": "#title_text"}], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [4, 1],
+                   "size": ["100% - 110px", 10], "color": [1, 1, 1], "shadow": True, "font_scale_factor": 0.9, "layer": 2}},
+        *[{f"sage{i}": lbl(nm, 0.62, col, anchor_from="right_middle", anchor_to="right_middle", offset=[-24, 1], layer=2, shadow=True, bindings=vis(ex))} for i, (nm, col, ex) in enumerate(sage_name)],
+        {"close@common.close_button": {"anchor_from": "right_middle", "anchor_to": "right_middle", "offset": [0, 0], "layer": 12}},
+        {"rule": img("textures/ui/White", ["100%", 1], keep_ratio=False, anchor_from="bottom_left", anchor_to="bottom_left", offset=[0, 2], color=[0.32, 0.36, 0.46], layer=1)}]}}
+    tsc = lambda c: {"scroll@common.scrolling_panel": dict(scroll(f"{NS}.{c}"), **{"$scroll_size": [3, "100% - 4px"]}, layer=1)}
     D["eth_sg_form"] = {"type": "panel", "size": ["100%", "100%"], "layer": 2, "controls": [
-        {"win": {"type": "panel", "size": ["165%y", "64%"], "anchor_from": "center", "anchor_to": "center", "offset": [0, "5%"], "layer": 5, "controls": tab_ctl + [
-            {"frame": img(T("tz_win"), ["100%", "100%"], keep_ratio=False, layer=2)},
-            {"title": {"type": "label", "text": "#title_text", "bindings": [{"binding_name": "#title_text"}], "anchor_from": "top_middle", "anchor_to": "bottom_middle", "offset": ["10%", -4],
-                       "size": ["default", "default"], "color": [1, 1, 1], "shadow": True, "font_scale_factor": 0.9, "layer": 4}},
-            {"close@common.close_button": {"anchor_from": "top_right", "anchor_to": "bottom_right", "offset": [0, -1], "layer": 12}},
-            {"left": {"type": "panel", "size": ["47.5%", "97.4%"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": ["0.8%", "1.3%"], "layer": 3, "controls": [
+        {"win": {"type": "panel", "size": ["100% - 12px", "100% - 8px"], "max_size": [470, 290], "anchor_from": "center", "anchor_to": "center", "layer": 5, "controls": [
+            {"frame": img(T("tz_win"), ["100%", "100%"], keep_ratio=False, layer=2)}, head,
+            {"left": {"type": "panel", "size": [f"{TZ_SPLIT}% - 6px", "100% - 26px"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [4, 22], "layer": 3, "controls": [
                 {"bg": img(T("tz_left"), ["100%", "100%"], keep_ratio=False, layer=1)},
-                {"in": {"type": "panel", "size": ["100% - 4px", "100% - 4px"], "anchor_from": "center", "anchor_to": "center", "layer": 2, "controls": [
-                    {"scroll@common.scrolling_panel": dict(scroll(f"{NS}.eth_sg_tz_list"), **{"$scroll_size": [3, "100% - 4px"]}, layer=1)}]}}]}},
-            {"right": {"type": "panel", "size": ["49.6%", "97.4%"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": ["49.6%", "1.3%"], "layer": 3, "controls": [
-                {"bg": img(T("tz_right"), ["100%", "100%"], keep_ratio=False, layer=1)}, nums, field,
-                {"box": img(T("tz_box"), ["80%", "56%"], keep_ratio=False, anchor_from="top_left", anchor_to="top_left", offset=["9.6%", "37%"], layer=3, controls=[
-                    {"in": {"type": "panel", "size": ["100% - 2px", "100% - 2px"], "anchor_from": "center", "anchor_to": "center", "layer": 1, "controls": [
-                        {"scroll@common.scrolling_panel": dict(scroll(f"{NS}.eth_sg_tz_text"), **{"$scroll_size": [3, "100% - 4px"]}, layer=1)}]}}])}]}},
+                {"in": {"type": "panel", "size": ["100% - 4px", "100% - 4px"], "anchor_from": "center", "anchor_to": "center", "layer": 2, "controls": [tsc("eth_sg_tz_list")]}}]}},
+            {"right": {"type": "panel", "size": [f"{100 - TZ_SPLIT}% - 2px", "100% - 26px"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [f"{TZ_SPLIT}% - 2px", 22], "layer": 3, "controls": [
+                {"bg": img(T("tz_right"), ["100%", "100%"], keep_ratio=False, layer=1)},
+                {"box": img(T("tz_box"), ["100% - 12px", "100% - 12px"], keep_ratio=False, anchor_from="center", anchor_to="center", layer=3, controls=[
+                    {"in": {"type": "panel", "size": ["100% - 2px", "100% - 2px"], "anchor_from": "center", "anchor_to": "center", "layer": 1, "controls": [tsc("eth_sg_tz_text")]}}])}]}},
         ]}},
     ]}
     return D

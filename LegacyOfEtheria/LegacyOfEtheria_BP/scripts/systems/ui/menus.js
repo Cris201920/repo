@@ -39,7 +39,7 @@ import { LINEAGE_LIST, LINEAGES, LINEAGE_FORMS, LINEAGE_RACE, lineageLock, tierS
 import { chooseLineage, setForm, endForm } from "../lineage.js";
 import { openWorld } from "../worldnpc.js";
 import { canBuild, canSpawnStructures } from "../../core/perm.js";
-import { openRaceV2, openRacePickV2, openRaceIntro, openLevelV2, openLordV2 } from "./racemenus.js";
+import { openRaceV2, openRacePickV2, openRaceIntro, openLevelV2, openLordV2, sheetHead } from "./racemenus.js";
 import { openStructMenu } from "../structcmd.js";
 
 const R = (k) => RARITY[k];
@@ -49,8 +49,10 @@ const msg = (player, r) => say(player, `${r.ok ? "§a" : "§c"}${r.msg}`);
 // ---------------------------------------------------------------- principal
 export function openMain(player) {
   const d = getData(player);
-  menu(player, "§l§6LEGACY OF ETHERIA", `§eNv.${d.level} §7| §6${fmt(d.coins)} moedas\n§aAtributos: ${d.attributePoints}  §bHabilidades: ${d.skillPoints}`, [
-    { text: "§lStatus e Nível\n§r§7XP, marcos e atributos", icon: "menu_status", run: () => openStatus(player) },
+  // 8.24: o painel direito vira a FICHA do Sábio (nome, raça/classe, nível/XP, Vida/Mana/Stamina com números)
+  const body = [...sheetHead(player, d), "", `§6${fmt(d.coins)} moedas`, `§aAtributos: §f${d.attributePoints} §7· §bHabilidades: §f${d.skillPoints}`].join("\n");
+  menu(player, "§l§6LEGACY OF ETHERIA", body, [
+    { text: "§lStatus e Nível\n§r§7marcos e atributos", icon: "menu_status", run: () => openStatus(player) },
     { text: "§lHabilidades", icon: "menu_skills", run: () => openSkills(player) },
     { text: "§lInventário", icon: "menu_inventory", run: () => openInventory(player) },
     { text: "§lMissões", icon: "menu_quests", run: () => openQuests(player) },

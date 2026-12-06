@@ -280,26 +280,40 @@ function milestones(player, d) {
   if (nextSp <= MAX_LEVEL) out.push([nextSp, "§bPonto de habilidade"]);
   return out.sort((a, b) => a[0] - b[0]).slice(0, 7);
 }
+/** 8.24: cabeçalho da FICHA do Sábio (painel direito da janela): nome, raça · classe, nível + XP e as 3 barras com números, uma por linha */
+export function sheetHead(player, d = getData(player)) {
+  const s = getStats(player), hp = getHealth(player), r = raceOf(d), st = stageOf(d);
+  const top = d.level >= MAX_LEVEL, need = top ? 0 : xpToNext(d.level);
+  const cls = d.class ? CLASSES[d.class]?.name ?? "—" : "sem classe";
+  return [
+    `§f§l${player.name}`, `${r.color}${st.name} §7· §f${cls}`,
+    `§e§lNível ${d.level}${top ? " §6(MÁX.)" : ""}`,
+    top ? "§6Nível máximo alcançado" : `${bar(d.xp, need, 10, "§e")} §f${fmt(d.xp)}/${fmt(need)} XP`,
+    "",
+    `§cVida    ${bar(hp.cur, hp.max, 10, "§c")} §f${Math.ceil(hp.cur)}/${Math.ceil(hp.max)}`,
+    `§9Mana    ${bar(d.mana, s.maxMana, 10, "§9")} §f${Math.floor(d.mana)}/${s.maxMana}`,
+    `§aStamina ${bar(d.stamina, s.maxStamina, 10, "§a")} §f${Math.floor(d.stamina)}/${s.maxStamina}`,
+  ];
+}
+
 export function openLevelV2(player, back) {
-  const d = getData(player), s = getStats(player), hp = getHealth(player), r = raceOf(d), st = stageOf(d);
-  const need = d.level >= MAX_LEVEL ? 0 : xpToNext(d.level), ms = milestones(player, d);
+  const d = getData(player), s = getStats(player);
+  const ms = milestones(player, d);
   const body = [
-    `§e§lNÍVEL ${d.level}${d.level >= MAX_LEVEL ? " §6(MÁXIMO)" : ""}`, `${r.color}${st.name} §7· ${d.class ? CLASSES[d.class]?.name ?? "—" : "sem classe"} §7· ${d.title}`,
-    d.level >= MAX_LEVEL ? "§6Nível máximo alcançado." : `${bar(d.xp, need, 14, "§e")} §f${fmt(d.xp)}/${fmt(need)} XP\n§7Faltam §f${fmt(need - d.xp)} XP §7para o nível ${d.level + 1}`,
-    SEP,
-    `§cVida ${bar(hp.cur, hp.max, 10, "§c")} §f${Math.ceil(hp.cur)}/${Math.ceil(hp.max)}`, `§9Mana ${bar(d.mana, s.maxMana, 10, "§9")} §f${Math.floor(d.mana)}/${s.maxMana}`, `§aStamina ${bar(d.stamina, s.maxStamina, 10, "§a")} §f${Math.floor(d.stamina)}/${s.maxStamina}`,
-    SEP,
-    "§l§fA CADA NÍVEL", `§a+${ATTR_POINTS_PER_LEVEL} pontos de atributo §7· §b+1 ponto de habilidade a cada ${SKILL_POINT_EVERY} níveis`,
-    `§7Disponíveis: §a${d.attributePoints} atributo §7· §b${d.skillPoints} habilidade`,
-    SEP, "§l§fPRÓXIMOS MARCOS", ...(ms.length ? ms.map(([lv, t]) => `${lv <= d.level ? "§a★" : "§8○"} §eNv.${lv} §r${t}`) : ["§6Todos os marcos de nível alcançados"]),
-    SEP, "§l§fATRIBUTOS", ...Object.entries(ATTRIBUTES).map(([k, v]) => `§7${v.label}: §f${d.attributes[k]}`),
+    ...sheetHead(player, d),
+    d.level < MAX_LEVEL ? `§7Faltam §f${fmt(xpToNext(d.level) - d.xp)} XP §7para o Nv.${d.level + 1}` : "",
+    "",
+    "§l§fPONTOS", `§a${d.attributePoints} atributo §7· §b${d.skillPoints} habilidade`,
+    `§8+${ATTR_POINTS_PER_LEVEL} atributo por nível · +1 habilidade a cada ${SKILL_POINT_EVERY} níveis`,
+    "", "§l§fPRÓXIMOS MARCOS", ...(ms.length ? ms.map(([lv, t]) => `${lv <= d.level ? "§a★" : "§8○"} §eNv.${lv} §r${t}`) : ["§6Todos os marcos alcançados"]),
+    "", "§l§fATRIBUTOS", ...Object.entries(ATTRIBUTES).map(([k, v]) => `§7${v.label}: §f${d.attributes[k]}`),
     `§7Ataque §f${s.atk.toFixed(1)} §7· Crítico §f${s.crit.toFixed(0)}% §7· Redução §f${(s.reduction * 100).toFixed(0)}%`,
   ].join("\n");
   menu(player, `§e§lNÍVEL ${d.level}`, body, [
-    { text: `§a§lDistribuir atributos\n§r§7${d.attributePoints} ponto(s) disponível(is)`, icon: "menu_status", run: () => openAttributes(player) },
-    { text: "§l§dEvolução da raça\n§r§7árvore, requisitos e Lord Demônio", icon: "race_" + d.race, run: () => openRaceV2(player, () => openLevelV2(player, back)) },
-    { text: "§l§5Árvore de Poderes\n§r§7linhas, agilidades e linhagens", icon: "menu_skills", run: () => openPowers(player, () => openLevelV2(player, back)) },
-    { text: "§lTítulos\n§r§7trocar o título exibido", icon: "menu_ranking", run: () => openTitles(player) },
+    { text: `§a§lAtributos\n§r§8${d.attributePoints} ponto(s) livre(s)`, icon: "menu_status", run: () => openAttributes(player) },
+    { text: "§l§dEvolução\n§r§8raça e Lord Demônio", icon: "race_" + d.race, run: () => openRaceV2(player, () => openLevelV2(player, back)) },
+    { text: "§l§5Poderes\n§r§8linhas e linhagens", icon: "menu_skills", run: () => openPowers(player, () => openLevelV2(player, back)) },
+    { text: "§lTítulos\n§r§8trocar o título", icon: "menu_ranking", run: () => openTitles(player) },
     { text: "§7« Voltar", icon: "back", run: () => back?.() },
   ], themeOf(d.race));
 }
