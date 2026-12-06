@@ -22,6 +22,7 @@ import { openPowers } from "../powers.js";
 import { openSlimeForms } from "../slimeform.js";
 import { ultReqs } from "../ultimates.js";
 import { ULTIMATES, GRANDS } from "../../data/ultimates.js";
+import { introDrawFlow } from "../drawintro.js";
 
 const SEP = "§8▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬";
 const RACE_THEME = { slime: "sage", demon: "world", vampire: "world", undead: "ciel", angel: "raphael", human: "raphael", dragonoid: "raphael", dwarf: "raphael", elf: "ciel", lizardman: "sage" };
@@ -215,6 +216,9 @@ export function openRaceIntro(player) {
   introSeen.add(player.id);
   const i = Math.floor(Math.random() * n), r = RACE_LIST[i];
   const rv = introReveals(r);
+  // 9.x: a assinatura deixou de ser automática: o jogador DESENHA (câmera ou grade 3x3) e ganha a Habilidade Única da forma
+  // (systems/drawintro.js). Se algo falhar, cai na abertura antiga (só as revelações da raça) para nunca travar a escolha de raça.
+  try { return introDrawFlow(player, { r, reveals: rv, done: () => openRacePickV2(player, i) }); } catch (e) { console.warn(`[Etheria] desenho da abertura: ${e}`); }
   const data = rv.map((x, k) => `§u§${k + 1}${KIND[x.kind]}${TIERM[x.tier] ?? ""}§r§f${x.name}`);
   const sec = (t) => Math.round(t * 20);
   const sounds = [[sec(0.2), "etheria.sage.sfx.open"], [sec(2.8), "etheria.sage.sfx.skill"]];

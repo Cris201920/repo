@@ -8,6 +8,7 @@
 //  4) cena da REVELAÇÃO (título INTRO + "§t§e"): quadro com a forma, nome da forma, TRIÂNGULO "HABILIDADE ÚNICA" e as faixas da raça; o
 //     Grande Sábio anuncia "Aptidão encontrada. Habilidade Única X adquirida." e o fluxo segue para o carrossel de raças.
 // Reserva: sem câmera/trava (ou por escolha) -> GRADE 3x3 por formulário ("padrão de desbloqueio"; tools/gen_sage_ui.py eth_sg_grid_form).
+// Linhas da revelação: "§u§4" (forma + triângulo), "§u§5"/"§u§6" (faixas curtas).
 // d.introUnique = { skill, shape, how } guarda a única da abertura: nunca concede duas vezes (reabrir a abertura só mostra a revelação).
 import * as MC from "@minecraft/server";
 import { system, world } from "@minecraft/server";
