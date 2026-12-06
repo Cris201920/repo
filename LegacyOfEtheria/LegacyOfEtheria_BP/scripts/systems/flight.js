@@ -18,7 +18,7 @@ import { formOfPlayer } from "../data/lineages.js";
 import { wingedStage } from "./raceparts.js";
 import { takeoffFx, iceWingFx, iceWings } from "./flightfx.js";
 import { superStep, endSuper } from "./superflight.js";
-import { newCtl, pushCmd, resetCmd, readInput, stepHoriz, stepVert, modeStep, leanTarget, leanStep, LEAN_NEUTRAL } from "./flightctl.js";
+import { newCtl, pushCmd, resetCmd, learnLag, readInput, stepHoriz, stepVert, modeStep, leanTarget, leanStep, LEAN_NEUTRAL } from "./flightctl.js";
 
 const st = new Map();   // playerId -> estado de sessão do voo (ver newState)
 export const flightOn = (d) => d.flight?.on !== false;                  // padrão: ligada ao desbloquear
@@ -109,7 +109,7 @@ export function stepFlight(p) {
     if (s.held >= FLIGHT.holdJump || s.taps >= 2) {
       s.air = true; s.ground = 0; s.taps = 0; s.sneakArm = !sneak; s.sneakT = 0; s.held = 0;
       // continuidade: parte da velocidade que o jogador já tinha (sem parar seco nem dar solavanco para cima)
-      s.vx = v.x; s.vz = v.z; resetCmd(c, v.x, v.z); c.vy = Math.max(0, Math.min(FLIGHT.takeoffRise, v.y)); c.lift = FLIGHT.liftTicks; c.holdY = null; c.acc = 0.5;
+      s.vx = v.x; s.vz = v.z; resetCmd(c, v.x, v.z); c.vy = Math.max(0, Math.min(FLIGHT.takeoffRise, v.y)); c.lift = FLIGHT.liftTicks; c.holdY = null; c.acc = 0.5; s.sentVy = v.y;
       eff(p, "slow_falling", FLIGHT.safeTicks, 0); unEff(p, "levitation"); takeoffFx(p); modeStep(c, 0, 1, 2); setMode(p, s, 2);
     } else { setMode(p, s, 0); easeLean(p, s); return; }
   }
@@ -122,13 +122,14 @@ export function stepFlight(p) {
   const cap = (sprint ? FLIGHT.sprintSpeed : FLIGHT.speed) * s.mul, capRef = FLIGHT.sprintSpeed * s.mul;
   let pitch = 0; try { pitch = p.getRotation().x; } catch { /* ignore */ }   // + olhando para baixo
   let hint = null; try { const mv = p.inputInfo?.getMovementVector?.(); if (mv && typeof mv.x === "number") hint = Math.hypot(mv.x, mv.y) > 0.2; } catch { /* API sem inputInfo */ }
+  learnLag(c, v.y, s.sentVy ?? 0);
   const inp = readInput(c, v, FLIGHT, hint);
   // 8.1: SUPER VOO (systems/superflight.js) — segurar o movimento no ar (ou correr) -> voa para onde a câmera aponta
   s.vy = c.vy; s.superLean = null;
   const sup = superStep(p, { moving: inp.moving, sprint, sneak, ground, s, cap });
   if (sup === "land") { land(p, true); setLean(p, s, LEAN_NEUTRAL); c.lp = 2; c.lr = 5; return; }
   if (sup === "fly") {
-    pushCmd(c, s.vx, s.vz); c.vy = s.vy; c.holdY = null; modeStep(c, 0, 1, 3); setMode(p, s, 3);
+    pushCmd(c, s.vx, s.vz); c.vy = s.vy; s.sentVy = s.vy; c.holdY = null; modeStep(c, 0, 1, 3); setMode(p, s, 3);
     if (s.superLean !== null && !noLean(p)) { setLean(p, s, leanStep(c, s.superLean, 0, 3)); }
     else { c.lp = 2; c.lr = 5; setLean(p, s, LEAN_NEUTRAL); }
     return;
@@ -150,11 +151,12 @@ export function stepFlight(p) {
   }
   const want = jump ? 1 : sneakDown ? -1 : 0;
   const gh = (c.vy < -0.01 || want < 0 || (look ?? 0) < 0) ? groundBelow(p) : null;
-  const vyOut = stepVert(c, { y: p.location.y, want, rise, look, ground: gh }, FLIGHT);
+  const vyOut = stepVert(c, { y: p.location.y, vm: v.y, want, rise, look, ground: gh }, FLIGHT);
   s.vy = c.vy;
   // pouso: encostou no chão descendo (ou parado sem subir) por alguns ticks; voo rasante em movimento não pousa
   if (ground && !jump && c.vy <= 0.01 && (sneakDown || hs < 0.1)) { s.ground++; if (s.ground >= (sneakDown ? 2 : FLIGHT.landTicks)) { land(p, true); return; } } else s.ground = 0;
   if (s.t % 10 === 0) eff(p, "slow_falling", 30, 0);                    // nunca há dano de queda enquanto voa (renovado a cada 0,5 s)
+  s.sentVy = vyOut;
   try { p.applyKnockback(hs > 0 ? h.ux / hs : 0, hs > 0 ? h.uz / hs : 0, hs, vyOut); }
   catch {   // reserva (API indisponível): levitação com nível proporcional à velocidade-alvo (sem liga/desliga brusco)
     if (c.vy > 0.03) { const amp = Math.max(0, Math.min(6, Math.round(c.vy / 0.05) - 1)); if (s.t % 4 === 0 || s.levAmp !== amp) eff(p, "levitation", 8, amp); s.levAmp = amp; }

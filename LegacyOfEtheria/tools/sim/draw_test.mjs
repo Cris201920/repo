@@ -3,7 +3,7 @@
 // elipses, espirais com 1.8-3 voltas, etc.), ponto de partida e sentido aleatórios, rotação ±15°, escala anisotrópica, tremor, ondulação
 // lenta, velocidade irregular e a distorção da projeção da câmera (ângulos -> plano). Mede o acerto por forma (meta >= 85%), imprime a
 // matriz de confusão e a taxa de rabiscos aleatórios rejeitados. Uso: node tools/sim/draw_test.mjs [amostras_por_forma] [semente]
-import { SHAPES, recognize, gridStroke, SCORE_MIN } from "../../LegacyOfEtheria_BP/scripts/data/drawshapes.js";
+import { SHAPES, recognize, recognizeGrid, GRID_PATTERNS, SCORE_MIN } from "../../LegacyOfEtheria_BP/scripts/data/drawshapes.js";
 
 const N = Number(process.argv[2] ?? 200);
 let seed = Number(process.argv[3] ?? 12345);
@@ -71,10 +71,12 @@ for (const a of ids) {
   console.log(`${a.padEnd(9)}${ids.map((b) => pad(M[a][b] || ".", 7)).join("")}${pad(M[a]["—"] || ".", 7)}${pad((acc * 100).toFixed(1) + "%", 8)}`);
 }
 let scrRej = 0; const NS = 400; for (let i = 0; i < NS; i++) if (!recognize(scribble()).ok) scrRej++;
-// grade 3x3: padrões típicos do formulário reserva
-const GRID = { star: [8, 1, 6, 4, 3, 8], heart: [2, 1, 4, 8, 6, 3, 2], circle: [2, 3, 6, 9, 8, 7, 4, 1, 2], triangle: [2, 9, 7, 2], bolt: [3, 4, 6, 7], spiral: [5, 6, 3, 2, 1, 4, 7, 8, 9],
-  infinity: [4, 1, 2, 5, 8, 9, 6, 3, 2, 5, 8, 7, 4], crown: [7, 1, 5, 3, 9, 7], eye: [2, 6, 8, 4, 2], cross: [1, 9, 3, 7], wave: [4, 2, 6, 8], arrow: [4, 6, 2, 6, 8] };
-const gridRes = Object.entries(GRID).map(([id, seq]) => { const r = recognize(gridStroke(seq)); return `${id}:${r.ok && r.id === id ? "ok" : `${r.ok ? r.id : "—"}(${r.score.toFixed(2)})`}`; });
+// grade 3x3 (formulário reserva): padrões canônicos, começando em outro ponto / ao contrário, e variações tortas desenhadas à mão
+const ALT = { star: [7, 2, 9, 4, 6, 7], heart: [3, 2, 1, 4, 8, 6, 3], circle: [1, 2, 3, 6, 9, 8, 7, 4, 1], triangle: [7, 2, 9, 7], bolt: [7, 6, 4, 3], spiral: [9, 8, 7, 4, 1, 2, 3, 6, 5],
+  infinity: [1, 5, 9, 6, 3, 5, 7, 4, 1], crown: [9, 3, 5, 1, 7, 9], eye: [4, 8, 6, 2, 4], cross: [7, 3, 9, 1], wave: [6, 8, 2, 4], arrow: [6, 4, 2, 4, 8] };
+let gOk = 0, gN = 0; const gBad = [];
+for (const id of ids) for (const seq of [...GRID_PATTERNS[id], ALT[id]]) { gN++; const r = recognizeGrid(seq); if (r.ok && r.id === id) gOk++; else gBad.push(`${id}[${seq.join("")}]->${r.ok ? r.id : "—"}(${r.score.toFixed(2)})`); }
+const gridRes = [`${gOk}/${gN} padrões${gBad.length ? " · erros: " + gBad.join(" ") : ""}`];
 console.log(`\nacerto geral ${(sumOk / (N * ids.length) * 100).toFixed(1)}% · pior forma ${(worst * 100).toFixed(1)}% · sem reconhecer ${(sumRej / (N * ids.length) * 100).toFixed(1)}% · rabiscos rejeitados ${(scrRej / NS * 100).toFixed(1)}% · ${ms.toFixed(2)} ms/traço`);
 console.log(`grade 3x3: ${gridRes.join(" ")}`);
 const pass = worst >= 0.85;

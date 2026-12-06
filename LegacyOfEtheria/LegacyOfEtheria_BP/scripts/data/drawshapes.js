@@ -11,7 +11,8 @@ export const N_PTS = 64;
 const ROT_MAX = 26 * Math.PI / 180, ROT_EPS = 2 * Math.PI / 180, PHI = 0.5 * (-1 + Math.sqrt(5));
 const HALF_DIAG = 0.5 * Math.SQRT2;   // tamanho normalizado = 1 -> metade da diagonal do quadrado unitário
 export const SCORE_MIN = 0.76;        // piso geral; cada forma tem o seu "min" (≈ p3 dos traços sintéticos - 0.04, tools/sim/draw_test.mjs)
-export const MARGIN_MIN = 0.006;      // e a 2ª classe não pode estar colada na 1ª
+export const MARGIN_MIN = 0.006;
+const PRE_K = 4;                      // modelos por classe que passam para a busca de rotação      // e a 2ª classe não pode estar colada na 1ª
 
 // ------------------------------------------------------------------ formas (ordem = índice do marcador "§h§X" do visual; não reordenar)
 // skill = Habilidade Única concedida (data/skills.js, tier unique); min = pontuação mínima para aceitar esta forma
@@ -129,14 +130,22 @@ export function templates() {
 }
 
 /** Reconhece um traço [{x,y}] (y para baixo; qualquer escala/posição). Devolve { id, score, second, margin, ok, ranking } */
-export function recognize(raw) {
+export function recognize(raw, extra = null) {
   const pts = (raw ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
   if (pts.length < 2 || pathLen(pts) <= 0) return { id: null, score: 0, second: null, margin: 0, ok: false, ranking: [] };
   const b = bbox(pts); if (Math.max(b.w, b.h) <= 0) return { id: null, score: 0, second: null, margin: 0, ok: false, ranking: [] };
   const cu = normalize(pts, true), cs = normalize(pts, false), best = {};
-  for (const T of templates()) {
-    const d = Math.min(bestAngle(cu, T.u), bestAngle(cs, T.s));   // as duas escalas; vale a melhor de cada modelo
-    if (!(T.id in best) || d < best[T.id]) best[T.id] = d;
+  // 1ª passada barata (ângulo 0) em todos os modelos; a busca de rotação só nos PRE_K melhores de cada classe (celular: ~4x mais rápido)
+  const pre = {};
+  for (const T of extra ? templates().concat(extra) : templates()) {
+    const d0 = Math.min(pathDist(cu, T.u), pathDist(cs, T.s));
+    (pre[T.id] ??= []).push({ T, d0 });
+  }
+  for (const id in pre) {
+    for (const { T } of pre[id].sort((a, b) => a.d0 - b.d0).slice(0, PRE_K)) {
+      const d = Math.min(bestAngle(cu, T.u), bestAngle(cs, T.s));   // as duas escalas; vale a melhor de cada modelo
+      if (!(id in best) || d < best[id]) best[id] = d;
+    }
   }
   const ranking = Object.entries(best).map(([id, d]) => ({ id, score: 1 - d / HALF_DIAG })).sort((x, y) => y.score - x.score);
   const top = ranking[0], sec = ranking[1], margin = top.score - (sec?.score ?? 0);
@@ -163,3 +172,33 @@ export function gridStroke(seq) {
 }
 /** pares (a<b) que viram imagem de segmento no visual: vizinhos sem ponto no meio (28) */
 export const GRID_SEGS = (() => { const o = []; for (let a = 1; a <= 9; a++) for (let b = a + 1; b <= 9; b++) if (!gridMid(a, b)) o.push([a, b]); return o; })();
+
+// padrões canônicos da grade (o jogador liga os pontos 1..9; ver a folha de prévia). Fechados: qualquer ponto de partida; todos: os 2 sentidos.
+export const GRID_PATTERNS = {
+  star: [[2, 9, 4, 6, 7, 2], [8, 1, 6, 4, 3, 8]], heart: [[2, 1, 4, 8, 6, 3, 2], [5, 1, 4, 8, 6, 3, 5]], circle: [[2, 3, 6, 9, 8, 7, 4, 1, 2]],
+  triangle: [[2, 9, 7, 2], [5, 9, 7, 5]], bolt: [[3, 4, 6, 7], [1, 6, 4, 9]], spiral: [[5, 6, 3, 2, 1, 4, 7, 8, 9], [5, 4, 1, 2, 3, 6, 9, 8, 7]],
+  infinity: [[5, 3, 6, 9, 5, 1, 4, 7, 5]], crown: [[7, 1, 5, 3, 9, 7]], eye: [[2, 6, 8, 4, 2]], cross: [[1, 9, 3, 7], [3, 7, 1, 9]],
+  wave: [[4, 2, 5, 8, 6], [4, 8, 5, 2, 6]], arrow: [[4, 6, 2, 6, 8], [8, 2, 4, 2, 6], [6, 4, 2, 4, 8], [2, 8, 4, 8, 6]],
+};
+/** completa o caminho com o ponto do meio (1-3 vira 1-2-3), como no padrão de desbloqueio */
+export function gridFill(seq) { const o = []; for (const n of seq) { const l = o[o.length - 1]; if (l && l !== n) { const m = gridMid(l, n); if (m) o.push(m); } if (l !== n) o.push(n); } return o; }
+let GRID_T = null;
+function gridTemplates() {
+  if (GRID_T) return GRID_T;
+  GRID_T = [];
+  for (const [id, list] of Object.entries(GRID_PATTERNS)) for (const seq0 of list) {
+    const closed = seq0[0] === seq0[seq0.length - 1], ring = closed ? seq0.slice(0, -1) : seq0;
+    for (let k = 0; k < (closed ? ring.length : 1); k++) {
+      const s = closed ? ring.slice(k).concat(ring.slice(0, k), [ring[k]]) : seq0;
+      for (const q of [s, s.slice().reverse()]) { const st = gridStroke(gridFill(q)); GRID_T.push({ id, u: normalize(st, true), s: normalize(st, false) }); }
+    }
+  }
+  return GRID_T;
+}
+/** reconhece um caminho da grade (lista de pontos 1..9) com os modelos gerais + os padrões da grade */
+export function recognizeGrid(seq) {
+  const s = gridFill(seq); if (s.length < 2) return { id: null, score: 0, second: null, margin: 0, ok: false, ranking: [] };
+  const r = recognize(gridStroke(s), gridTemplates());
+  r.ok = !!r.id && r.score >= 0.8 && r.margin >= MARGIN_MIN;
+  return r;
+}

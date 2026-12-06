@@ -152,10 +152,20 @@ export function metrics(r, scen) {
 function prepare(name, fromGit) {
   const dst = join(WORK, name, "scripts"); rmSync(join(WORK, name), { recursive: true, force: true }); mkdirSync(dst, { recursive: true });
   cpSync(SCRIPTS, dst, { recursive: true });
-  if (fromGit) for (const f of ["systems/flight.js", "systems/superflight.js", "config.js"]) {
-    try { writeFileSync(join(dst, f), execFileSync("git", ["show", `HEAD:LegacyOfEtheria/LegacyOfEtheria_BP/scripts/${f}`], { cwd: ROOT, maxBuffer: 1 << 26 })); } catch (e) { console.log("sem git para " + f + ": " + e.message); }
+  if (fromGit) {
+    const rev = baseRev(); console.log(`antes = commit ${rev.slice(0, 7)} (último flight.js sem flightctl.js; --base <rev> para escolher)`);
+    for (const f of ["systems/flight.js", "systems/superflight.js", "config.js"]) {
+      try { writeFileSync(join(dst, f), execFileSync("git", ["show", `${rev}:LegacyOfEtheria/LegacyOfEtheria_BP/scripts/${f}`], { cwd: ROOT, maxBuffer: 1 << 26 })); } catch (e) { console.log("sem git para " + f + ": " + e.message); }
+    }
   }
   return dst;
+}
+function baseRev() {
+  const i = process.argv.indexOf("--base"); if (i > 0) return process.argv[i + 1];
+  const F = "LegacyOfEtheria/LegacyOfEtheria_BP/scripts/systems/flight.js";
+  const revs = execFileSync("git", ["log", "--format=%H", "--", F], { cwd: join(ROOT, ".."), encoding: "utf8" }).split("\n").filter(Boolean);
+  for (const r of revs) { const src = execFileSync("git", ["show", `${r}:${F}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }); if (!src.includes("flightctl")) return r; }
+  return "HEAD";
 }
 function child(dir, scen, V) {
   const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--child", dir, scen, JSON.stringify(V)], { cwd: here, maxBuffer: 1 << 28, encoding: "utf8" });

@@ -165,14 +165,14 @@ export const FLIGHT = {
   vAccUp: 0.035,        // rampa vertical (blocos/tick por tick): troca subir/pairar/descer sem tranco
   vAccDown: 0.04,
   hoverLift: 0.0098,    // compensação inicial do peso (depois é aprendida pelo controle de altitude)
-  kp: 0.12, ki: 0.006, dead: 0.015,   // pairar: manter altitude (ganho, integral do peso, zona morta em blocos)
+  kp: 0.12, ki: 0.004, kv: 0.25, dead: 0.015,   // pairar: manter altitude (ganho, integral do peso, zona morta em blocos)
   cushion: 3.5,         // pouso: a partir desta altura a descida desacelera...
   touch: 0.07,          // ...até esta velocidade ao tocar o chão
   lookDead: 18, lookFull: 40,        // andando e olhando para cima/baixo: zona morta e ângulo de efeito pleno (graus)
   // entrada (estimador): menor/maior "sobra" de velocidade reconhecida como entrada; ticks sem entrada para considerar que soltou
   inputMin: 0.012,
-  inputMax: 0.07,
-  inputOff: 4,
+  inputMax: 0.04,
+  inputOff: 5,
   sneakMax: 80,         // ticks máximos de "descer" por toque em agachar (celular: agachar alternado não prende o voo)
   landTicks: 6,         // ticks no chão (descendo/parado) para pousar
   modeHold: 4,          // estado visual (etheria:fly) só troca depois de estável por estes ticks (histerese)

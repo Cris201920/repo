@@ -10,38 +10,61 @@
 export const LEAN_NEUTRAL = 27;                          // arfagem índice 2 (0°) * 11 + rolagem índice 5 (0°)
 export const leanCode = (pi, ri) => pi * 11 + ri;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-const HYP = [];                                          // (atraso k, arrasto a)
-for (const k of [1, 2, 3]) for (const a of [1, 0.91]) HYP.push({ k, a });
 
 export function newCtl() {
-  return { hx: [0, 0, 0, 0], hz: [0, 0, 0, 0], score: HYP.map(() => 0), mv: false, offT: 0, dirx: 0, dirz: 0, acc: 0,
+  return { hx: [0, 0, 0, 0], hz: [0, 0, 0, 0], k: 1, mv: false, offT: 0, dirx: 0, dirz: 0, acc: 0,
     vy: 0, holdY: null, ff: null, lift: 0, mode: -1, cand: -1, candT: 0, lp: 2, lr: 5, lean: -1, head: null, hsPrev: 0 };
 }
 /** guarda a velocidade horizontal ESCRITA neste tick (histórico para o estimador) */
 export function pushCmd(c, x, z) { c.hx.unshift(x); c.hx.length = 4; c.hz.unshift(z); c.hz.length = 4; }
 /** reinicia o histórico com a velocidade atual (decolagem / volta do super voo) */
-export function resetCmd(c, x, z) { c.hx = [x, x, x, x]; c.hz = [z, z, z, z]; c.score = HYP.map(() => 0); }
+export function resetCmd(c, x, z) { c.hx = [x, x, x, x]; c.hz = [z, z, z, z]; }
 
 /**
+ * ATRASO DE REDE aprendido pelo canal VERTICAL (no ar o jogador não tem entrada vertical física: tudo o que muda na velocidade vertical
+ * medida veio dos nossos comandos). vm = vy medida; sent = vy enviada no tick anterior. Escolhe k em 1..3 ticks.
+ */
+export function learnLag(c, vm, sent) {
+  c.vs = c.vs ?? [0, 0, 0, 0, 0]; c.vs.unshift(sent); c.vs.length = 5;
+  c.sk = c.sk ?? [0, 0.02, 0.04];                                       // leve preferência inicial por 1 tick
+  const dm = vm - (c.vmPrev ?? vm); c.vmPrev = vm;
+  for (let k = 1; k <= 3; k++) {
+    const dc = c.vs[k - 1] - c.vs[k];
+    if (Math.abs(dc) < 0.004 && Math.abs(dm) < 0.004) continue;         // sem informação
+    c.sk[k - 1] = c.sk[k - 1] * 0.97 + Math.min(0.2, Math.abs(dm - dc * 0.98));
+  }
+  c.k = 1 + c.sk.indexOf(Math.min(...c.sk));
+}
+/**
  * Entrada horizontal do jogador. v = velocidade medida (servidor). mvHint = true/false se a API der o vetor de movimento (senão null).
- * Devolve { moving, dx, dz, bump } (bump = colisão/empurrão: velocidade medida muito diferente do comando).
+ * Sobra = medida - comando de k ticks atrás (k aprendido) x arrasto (0,91 ou 1, aprendido ao planar sem entrada). Uma entrada real
+ * deixa uma sobra pequena e constante (~0,02 b/tick no ar); pacote atrasado/colisão dá sobras maiores ou soltas. Só vale como entrada a
+ * sobra de tamanho plausível que se REPETE na mesma direção (2 de 3 ticks). Devolve { moving, dx, dz, bump }.
  */
 export function readInput(c, v, cfg, mvHint = null) {
-  let best = 0, bestS = Infinity;
-  const rs = HYP.map((h, i) => {
-    const rx = v.x - c.hx[h.k - 1] * h.a, rz = v.z - c.hz[h.k - 1] * h.a, r = Math.hypot(rx, rz);
-    c.score[i] = c.score[i] * 0.95 + Math.min(r, 0.3);                  // erro médio recente (limitado: colisão não domina)
-    if (c.score[i] < bestS) { bestS = c.score[i]; best = i; }
-    return { rx, rz, r };
-  });
-  const { rx, rz, r } = rs[best];
-  const bump = r > cfg.inputMax;                                        // muito maior que a aceleração de um jogador no ar
-  let on = r > cfg.inputMin;
-  if (mvHint !== null) on = mvHint; else if (bump) on = c.mv;          // colisão/empurrão: não decide nada sobre a entrada
+  const k = c.k ?? 1, px = c.hx[k - 1], pz = c.hz[k - 1];
+  c.sa = c.sa ?? [0, 0.01];                                             // arrasto 0,91 (padrão) | 1
+  const res = [0.91, 1].map((a) => { const rx = v.x - px * a, rz = v.z - pz * a; return { rx, rz, r: Math.hypot(rx, rz) }; });
+  if (!c.mv && Math.hypot(px, pz) > 0.1) for (let i = 0; i < 2; i++) c.sa[i] = c.sa[i] * 0.97 + Math.min(0.1, res[i].r);
+  const ai = c.sa[0] <= c.sa[1] ? 0 : 1, plaus = (q) => q.r > cfg.inputMin && q.r <= cfg.inputMax;
+  let q = res[ai];
+  if (!plaus(q) && plaus(res[1 - ai]) && c.mv) q = res[1 - ai];         // arrasto ainda não aprendido: aceita a outra hipótese plausível
+  const { rx, rz, r } = q;
+  const bump = r > cfg.inputMax;
+  const ok = plaus(q);
+  let conf = false;
+  if (ok) {
+    const ux = rx / r, uz = rz / r;
+    if (c.lastR && c.lastR.t <= 3 && ux * c.lastR.x + uz * c.lastR.z > 0.6) conf = true;   // repetiu na mesma direção
+    c.lastR = { x: ux, z: uz, t: 0 };
+  }
+  if (c.lastR) c.lastR.t++;
+  let on = conf;
+  if (mvHint !== null) on = mvHint;
   if (on) {
     c.offT = 0; c.mv = true;
-    if (!bump && r > cfg.inputMin) {                                    // direção suavizada (curvas sem estalo)
-      const k = c.dirx || c.dirz ? 0.45 : 1; let nx = c.dirx + (rx / r - c.dirx) * k, nz = c.dirz + (rz / r - c.dirz) * k;
+    if (ok) {                                                           // direção suavizada (curvas sem estalo)
+      const kk = c.dirx || c.dirz ? 0.4 : 1; const nx = c.dirx + (rx / r - c.dirx) * kk, nz = c.dirz + (rz / r - c.dirz) * kk;
       const nl = Math.hypot(nx, nz) || 1; c.dirx = nx / nl; c.dirz = nz / nl;
     }
   } else if (c.mv && ++c.offT >= cfg.inputOff) { c.mv = false; c.acc = 0; }
@@ -76,6 +99,9 @@ export function stepHoriz(c, inp, cap, cfg, sx = c.hx[0], sz = c.hz[0]) {
  */
 export function stepVert(c, o, cfg) {
   if (c.ff === null) c.ff = cfg.hoverLift;
+  // aprende o peso pela velocidade vertical medida enquanto o comando está parado (converge em ~1 s; ignora picos de pacote atrasado)
+  c.vyH = c.vyH ?? [0, 0, 0]; c.vyH.unshift(c.vy); c.vyH.length = 3;
+  if (o.vm !== undefined && c.lift <= 0 && c.vyH.every((x) => Math.abs(x) < 0.006) && Math.abs(o.vm) < 0.03) c.ff = clamp(c.ff - cfg.kv * o.vm, -0.03, 0.1);
   let vt; let hold = false;
   if (c.lift > 0) { c.lift--; vt = o.want > 0 ? o.rise : cfg.takeoffRise; c.holdY = null; }
   else if (o.want > 0) { vt = o.rise; c.holdY = null; }
@@ -116,15 +142,16 @@ export function modeStep(c, hs, cap, force = null, hold = 4) {
 
 /** alvo da inclinação (graus): arfagem pela velocidade/aceleração, rolagem pela taxa de curva. */
 export function leanTarget(c, ux, uz, capRef, cfg) {
-  const hs = Math.hypot(ux, uz), dacc = hs - c.hsPrev; c.hsPrev = hs;
-  let pitch = cfg.leanMax * Math.min(1, hs / capRef) + clamp(dacc * 220, -8, 8) - c.vy * 8;
+  const hs = Math.hypot(ux, uz); c.dacc = (c.dacc ?? 0) * 0.8 + (hs - c.hsPrev) * 0.2; c.hsPrev = hs;
+  let pitch = cfg.leanMax * Math.min(1, hs / capRef) + clamp(c.dacc * 220, -8, 8) - c.vy * 8;
   let roll = 0;
   if (hs > 0.12) {
     const h = Math.atan2(-ux, uz);                                      // rumo no padrão de yaw do Minecraft (direita = +)
     if (c.head !== null) { let dh = h - c.head; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI; roll = clamp(-dh * 57.3 * 2.4 * Math.min(1, hs / 0.5), -10, 10); }
     c.head = h;
   } else c.head = null;
-  return { pitch: clamp(pitch, -8, 72), roll };
+  c.rollS = (c.rollS ?? 0) * 0.75 + roll * 0.25;                       // filtro: a rolagem entra e sai em curva
+  return { pitch: clamp(pitch, -8, 72), roll: c.rollS };
 }
 /** aproxima o código da inclinação do alvo (passo máximo por tick) e devolve o código (0..230) */
 export function leanStep(c, pitch, roll, maxP = 1) {

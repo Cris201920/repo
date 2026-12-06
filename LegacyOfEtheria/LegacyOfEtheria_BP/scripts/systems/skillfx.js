@@ -10,6 +10,7 @@ import { getData } from "../core/db.js";
 import { norm } from "../core/utils.js";
 import { grandFx } from "../data/fxgrand.js";
 import { spellBody } from "./spellvfx.js";
+import { hqCtx, hqCast, hqRelease } from "./spellhq.js";
 
 export function playSkillFx(player, sk, geo) {
   if (sk?.exec?.kind === "ultimate" || sk?.exec?.kind === "grand" || sk?.exec?.kind === "colossal") return;   // 6.81: Skills Ultimate têm coreografia própria (systems/ultimates.js)
@@ -27,10 +28,25 @@ export function playSkillFx(player, sk, geo) {
   const d = Math.hypot(v.to.x - v.from.x, v.to.y - v.from.y, v.to.z - v.from.z);
   after(2, () => { run(r.travel); part("travel"); if (E) run(E.trail); });
   const hitT = 2 + Math.min(10, Math.ceil(d / 3));
-  run((cx, vv) => releaseFx(cx, vv, sk, hitT));   // 6.82: identidade do elemento (lançamento + rastro)
-  after(hitT, () => { run(r.impact); part("impact"); if (E) { run(E.impact); run(E.residue); } run((cx, vv) => impactFx(cx, vv, sk)); });
-  // 6.55: camada de grandeza (densidade por raridade + composição própria do elemento), no mesmo tempo do impacto real
-  run((cx, vv) => grandFx(cx, vv, sk, (f) => after(hitT, () => f(vv.at)), hitT));
+  // 9.x: magias de ATAQUE ganham a camada em alta qualidade (systems/spellhq.js: emissores de muitas partículas por chamada), que substitui
+  // as camadas genéricas por partícula avulsa (elementfx + fxgrand: centenas de chamadas). Demais habilidades seguem como antes.
+  const h = hqCtx(c, sk, ml);
+  if (h) {
+    run((cx, vv) => hqCast(h, vv.pos, handOf(vv), 0.3, vv.dir));
+    after(2, () => run((cx, vv) => hqRelease(h, { ...vv, from: handOf(vv) }, hitT - 2)));
+    after(hitT, () => { run(r.impact); part("impact"); if (E) { run(E.impact); run(E.residue); } });
+  } else {
+    run((cx, vv) => releaseFx(cx, vv, sk, hitT));   // 6.82: identidade do elemento (lançamento + rastro)
+    after(hitT, () => { run(r.impact); part("impact"); if (E) { run(E.impact); run(E.residue); } run((cx, vv) => impactFx(cx, vv, sk)); });
+    // 6.55: camada de grandeza (densidade por raridade + composição própria do elemento), no mesmo tempo do impacto real
+    run((cx, vv) => grandFx(cx, vv, sk, (f) => after(hitT, () => f(vv.at)), hitT));
+  }
   // 6.65: corpo 3D da magia (modelo + textura animada do mod) na mesma trajetória e no mesmo impacto
   run((cx, vv) => spellBody(cx, vv, sk, hitT));
+}
+/** mão direita aproximada a partir da cabeça e da direção (conjuração instantânea não tem o quadro da formação) */
+function handOf(v) {
+  const f = v.from, d = v.dir ?? { x: 0, y: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1, hx = d.x / l, hz = d.z / l;
+  if (v.sk?.exec?.kind === "aoe_self") return { x: v.pos.x, y: v.pos.y + 1.2, z: v.pos.z };
+  return { x: f.x - hz * 0.38 + d.x * 0.55, y: f.y - 0.3 + d.y * 0.55, z: f.z + hx * 0.38 + d.z * 0.55 };
 }
