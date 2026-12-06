@@ -7,30 +7,45 @@ import { getData, markDirty } from "../core/db.js";
 import { say, playSound } from "../core/utils.js";
 import { ITEMS } from "../data/items.gen.js";
 import { SKILLS } from "../data/skills.js";
-import { ELEMENT_VFX, familyOf } from "../data/elementvfx.js";
+import { familyOf } from "../data/elementvfx.js";
 import { ctx, vfx, vbolt } from "./fxlib.js";
 import { imbueRitual } from "./swordvfx.js";
+import { infusionTrail, infusionImpact, infusionShowcase } from "./infusionfx.js";
 import { menu } from "./ui/forms.js";
 
 export const PROP = "etheria:infusion";
 export const TIERS = { basic: { name: "Básica", lvl: 5, cost: 300 }, intermediate: { name: "Intermediária", lvl: 20, cost: 1200 }, advanced: { name: "Avançada", lvl: 40, cost: 4000 }, legendary: { name: "Lendária", lvl: 70, cost: 15000 } };
-/** cat: categoria de espada que aceita a infusão (além das lendárias/míticas, que aceitam todas, e das básicas, aceitas por qualquer espada) */
+/** cat: categoria(s) de espada que aceita(m) a infusão (além das lendárias/míticas, que aceitam todas, e das básicas, aceitas por qualquer espada).
+ *  fam: família(s) de habilidade exigida(s) para tiers acima de básico (data/elementvfx.js familyOf). vis: estilo visual próprio (systems/infusionfx.js). */
 export const INFUSIONS = {
-  gale_cut:     { name: "Corte do Vendaval", fam: "wind", cat: "common", tier: "basic", mana: 8, cd: 30, mult: 0.25, col: "wind", effect: "pierce", desc: "Lâmina de ar que atravessa até 4 blocos à frente." },
-  blue_wave:    { name: "Onda Azul de Rimuru", fam: "blue", cat: "blue", tier: "intermediate", mana: 14, cd: 50, mult: 0.35, col: "mana", effect: "wave", desc: "Onda de energia azul que atinge quem estiver a 2,5 blocos do alvo." },
-  hellfire:     { name: "Chama Infernal", fam: "fire", cat: "fire", tier: "intermediate", mana: 14, cd: 50, mult: 0.3, col: "fire", effect: "burn", desc: "Incendeia o alvo por 4 s e explode em brasas." },
-  holy_edge:    { name: "Lâmina Sagrada", fam: "light", cat: "light", tier: "intermediate", mana: 12, cd: 50, mult: 0.25, col: "holy", effect: "heal", desc: "O golpe cura você em 3 de vida." },
-  black_bolt:   { name: "Raio Negro", fam: "black_lightning", cat: "electric", tier: "advanced", mana: 18, cd: 60, mult: 0.45, col: "violet", effect: "chain", chain: 2, desc: "Raio negro que salta para mais 2 inimigos próximos." },
-  abyss_shards: { name: "Fragmentos do Abismo", fam: "dark", cat: "dark", tier: "advanced", mana: 18, cd: 60, mult: 0.4, col: "violet", effect: "slow", desc: "Fragmentos violeta que deixam o alvo lento." },
-  storm_dragon: { name: "Fúria do Dragão da Tempestade", fam: "black_lightning", cat: "legendary", tier: "legendary", mana: 30, cd: 100, mult: 0.8, col: "violet", effect: "chain", chain: 4, desc: "Raio negro lendário: salta para mais 4 inimigos." },
+  gale_cut:     { name: "Corte do Vendaval", fam: "wind", cat: "common", tier: "basic", mana: 8, cd: 30, mult: 0.25, col: "wind", vis: "wind", effect: "pierce", desc: "Lâmina de ar que atravessa até 4 blocos à frente, com espirais de vento na lâmina." },
+  barrier:      { name: "Barreira", fam: "light", cat: "common", tier: "basic", mana: 10, cd: 120, mult: 0.15, col: "sage", vis: "barrier", effect: "guard", desc: "Ao acertar, um escudo hexagonal envolve você: absorção e resistência por alguns segundos." },
+  tide_edge:    { name: "Lâmina da Maré", fam: "blue", cat: "common", tier: "basic", mana: 8, cd: 30, mult: 0.25, col: "water", vis: "tide", effect: "push", desc: "Gotas giram na lâmina; o golpe espirra água e empurra o alvo." },
+  stone_fang:   { name: "Presa de Pedra", fam: "wind", cat: "common", tier: "basic", mana: 8, cd: 40, mult: 0.3, col: "earth", vis: "stone", effect: "quake", desc: "Arranca lascas de rocha: atinge quem estiver a 2 blocos e atordoa o alvo." },
+  blue_wave:    { name: "Onda Azul de Rimuru", fam: "blue", cat: "blue", tier: "intermediate", mana: 14, cd: 50, mult: 0.35, col: "mana", vis: "blue_wave", effect: "wave", desc: "Onda de energia azul que atinge quem estiver a 2,5 blocos do alvo." },
+  hellfire:     { name: "Chama Infernal", fam: "fire", cat: "fire", tier: "intermediate", mana: 14, cd: 50, mult: 0.3, col: "fire", vis: "hellfire", effect: "burn", desc: "Incendeia o alvo por 4 s e explode em brasas." },
+  holy_edge:    { name: "Lâmina Sagrada", fam: "light", cat: "light", tier: "intermediate", mana: 12, cd: 50, mult: 0.25, col: "holy", vis: "holy", effect: "heal", desc: "Raios dourados e penas de luz: o golpe cura você em 3 de vida." },
+  frost_bite:   { name: "Mordida da Geada", fam: "blue", cat: ["ice", "blue"], tier: "intermediate", mana: 14, cd: 50, mult: 0.3, col: "ice", vis: "frost", effect: "freeze", desc: "Cristais de gelo e névoa fria: deixa o alvo muito lento por 3 s." },
+  venom_fang:   { name: "Presa Venenosa", fam: "dark", cat: ["poison", "dark"], tier: "intermediate", mana: 12, cd: 50, mult: 0.25, col: "toxic", vis: "venom", effect: "poison", desc: "Bolhas e gotas verdes: envenena o alvo por 5 s." },
+  blood_thirst: { name: "Sede de Sangue", fam: "dark", cat: ["blood", "dark"], tier: "intermediate", mana: 14, cd: 60, mult: 0.3, col: "blood", vis: "blood", effect: "drain", desc: "Espirra sangue e rouba vida: você recupera metade do dano extra." },
+  black_bolt:   { name: "Raio Negro", fam: "black_lightning", cat: "electric", tier: "advanced", mana: 18, cd: 60, mult: 0.45, col: "violet", vis: "black_bolt", effect: "chain", chain: 2, desc: "Raio negro que salta para mais 2 inimigos próximos." },
+  abyss_shards: { name: "Fragmentos do Abismo", fam: "dark", cat: "dark", tier: "advanced", mana: 18, cd: 60, mult: 0.4, col: "violet", vis: "abyss", effect: "slow", desc: "Fragmentos violeta que deixam o alvo lento." },
+  black_flame:  { name: "Chama Negra", fam: ["fire", "dark"], cat: ["fire", "dark"], tier: "advanced", mana: 20, cd: 70, mult: 0.5, col: "violet", vis: "black_flame", effect: "blackfire", desc: "Fogo negro com brasas escuras: queima e enfraquece (murchar) o alvo." },
+  space_rift:   { name: "Fenda Espacial", fam: "dark", cat: ["space"], tier: "advanced", mana: 20, cd: 70, mult: 0.45, col: "space", vis: "space", effect: "rift", desc: "Rasga o espaço no alvo: puxa e fere quem estiver a 4 blocos." },
+  storm_dragon: { name: "Fúria do Dragão da Tempestade", fam: "black_lightning", cat: "legendary", tier: "legendary", mana: 30, cd: 100, mult: 0.8, col: "violet", vis: "storm_dragon", effect: "chain", chain: 4, desc: "Raio negro lendário: salta para mais 4 inimigos." },
 };
+const asList = (x) => (Array.isArray(x) ? x : [x]);
 const WEAPON_CATS = (id, inf) => {
   const c = new Set(["common"]);
   if (/storm|tempest|thunder|lightning/.test(id)) c.add("electric");
-  if (/flame|scorch|ember|fiery|shizue|fire/.test(id)) c.add("fire");
+  if (/flame|scorch|ember|fiery|shizue|fire|crimson_lotus/.test(id)) c.add("fire");
   if (/frost|ice|boreal|neptunium|rimuru|water|obsidian_katana/.test(id)) c.add("blue");
+  if (/frost|ice|boreal/.test(id)) c.add("ice");
   if (/abyss|void|dread|crimson|reaper|shadow|obsidian|dead_mans/.test(id)) c.add("dark");
   if (/celestial|sky|dyrnwyn|holy|reid|rainbow|star/.test(id)) c.add("light");
+  if (/serpent|venom|poison|toxic|eagle_fang|green_dragon/.test(id)) c.add("poison");
+  if (/blood|crimson|dead_mans|reaper|dread|berserk/.test(id)) c.add("blood");
+  if (/spatial|void|star|abyss|dimension|mirror|yamato|extermination/.test(id)) c.add("space");
   if (inf && (inf.rarity === "legendary" || inf.rarity === "mythic")) c.add("legendary");
   return c;
 };
@@ -38,14 +53,14 @@ export const isSword = (typeId) => { const i = ITEMS[typeId]; return !!i && i.ki
 export function compatible(typeId, iid) {
   const I = INFUSIONS[iid]; if (!I || !isSword(typeId)) return false;
   const cats = WEAPON_CATS(typeId, ITEMS[typeId]);
-  return I.tier === "basic" || cats.has("legendary") || cats.has(I.cat);
+  return I.tier === "basic" || cats.has("legendary") || asList(I.cat).some((k) => cats.has(k));
 }
 /** requisitos do jogador: nível do tier + conhecer pelo menos uma habilidade da mesma família visual (a "habilidade compatível") */
 export function playerReq(p, iid) {
   const I = INFUSIONS[iid], d = getData(p), T = TIERS[I.tier];
   if ((d.level ?? 1) < T.lvl) return `Requer nível ${T.lvl}`;
   if (I.tier !== "basic") {
-    const known = (d.unlockedSkills ?? []).some((sid) => familyOf(SKILLS[sid]) === I.fam);
+    const fams = asList(I.fam), known = (d.unlockedSkills ?? []).some((sid) => fams.includes(familyOf(SKILLS[sid])));
     if (!known) return "Requer conhecer uma habilidade do mesmo elemento";
   }
   if ((d.coins ?? 0) < T.cost) return `Requer ${T.cost} moedas`;
@@ -68,6 +83,7 @@ function writeItem(h, iid) {
   try { it.setLore([...lore, ...infusionLore(iid)]); } catch { /* ignore */ }
   h.inv.setItem(h.slot, it);
 }
+const RITUAL = { black_flame: "void", barrier: "sage", frost: "ice", tide: "water", stone: "earth", wind: "wind", holy: "holy", abyss: "void", black_bolt: "bolt", storm_dragon: "bolt", space: "space", venom: "devour", blood: "blood", hellfire: "fire", blue_wave: "water" };
 export function applyInfusion(p, iid) {
   const h = heldSlot(p); if (!h?.item) return "Segure uma espada na mão.";
   if (!isSword(h.item.typeId)) return "Só espadas e adagas aceitam infusão.";
@@ -75,8 +91,7 @@ export function applyInfusion(p, iid) {
   const why = playerReq(p, iid); if (why) return why;
   const d = getData(p); d.coins -= TIERS[INFUSIONS[iid].tier].cost; markDirty(p);
   writeItem(h, iid);
-  try { const c = ctx(p); const E = ELEMENT_VFX[INFUSIONS[iid].fam]; const v = { pos: p.location, at: p.location, from: p.getHeadLocation(), to: p.location, dir: p.getViewDirection(), tier: 2 }; E?.prep(c, v); E?.impact(c, v); } catch { /* ignore */ }
-  try { const I = INFUSIONS[iid]; imbueRitual(ctx(p), p, I.col, "white", { fire: "fire", wind: "wind", blue: "water", light: "holy", dark: "void", black_lightning: "bolt" }[I.fam] ?? "arcane"); } catch { /* ignore */ }   // 8.5
+  try { const I = INFUSIONS[iid]; imbueRitual(ctx(p), p, I.col, "white", RITUAL[I.vis] ?? "arcane"); infusionShowcase(p, I.vis); } catch { /* ignore */ }   // 10.x: ritual + aura própria
   playSound(p, "random.levelup", 0.7, 1.3);
   return null;
 }
@@ -91,25 +106,33 @@ const cdUntil = new Map(), hitGuard = new Map();
 export function infusedHit(p, target, baseDmg, item, dealDamage, isValidTarget) {
   const iid = infusionOf(item); if (!iid) return 0;
   const I = INFUSIONS[iid], now = system.currentTick;
-  if ((cdUntil.get(p.id) ?? 0) > now) return 0;
-  const d = getData(p); if ((d.mana ?? 0) < I.mana) return 0;
   const gk = target.id + ":" + now; if (hitGuard.has(gk)) return 0;   // anti dano duplicado (dois eventos no mesmo tick)
   hitGuard.set(gk, 1); if (hitGuard.size > 200) hitGuard.clear();
+  try { infusionTrail(p, I.vis); } catch { /* visual nunca derruba o golpe */ }   // 10.x: rastro próprio em TODO golpe com a espada infundida
+  const d = getData(p);
+  if ((cdUntil.get(p.id) ?? 0) > now || (d.mana ?? 0) < I.mana) { try { infusionImpact(p, target, I.vis, true); } catch { /* ignore */ } return 0; }
   d.mana -= I.mana; markDirty(p); cdUntil.set(p.id, now + I.cd);
   const extra = Math.max(2, baseDmg * I.mult), at = target.location, c = ctx(p);
-  const v = { pos: p.location, from: p.getHeadLocation(), to: at, at, dir: p.getViewDirection(), tier: I.tier === "legendary" ? 3 : I.tier === "advanced" ? 2 : 1 };
-  const E = ELEMENT_VFX[I.fam];
-  try { E?.act(c, v); E?.trail(c, v); E?.impact(c, v); E?.residue(c, v); } catch { /* visual nunca derruba o golpe */ }
+  try { infusionImpact(p, target, I.vis); } catch { /* ignore */ }   // 10.x: impacto próprio da infusão (systems/infusionfx.js)
   dealDamage(p, target, extra);
   const near = (r) => { try { return p.dimension.getEntities({ location: at, maxDistance: r }).filter((e) => e !== target && isValidTarget(e, p)); } catch { return []; } };
+  const heal = (n) => { try { const h = p.getComponent("minecraft:health"); h.setCurrentValue(Math.min(h.effectiveMax, h.currentValue + n)); } catch { /* ignore */ } };
   switch (I.effect) {
     case "burn": try { target.setOnFire(4, true); } catch { /* ignore */ } break;
-    case "heal": try { const h = p.getComponent("minecraft:health"); h.setCurrentValue(Math.min(h.effectiveMax, h.currentValue + 3)); } catch { /* ignore */ } break;
+    case "blackfire": try { target.setOnFire(5, true); target.addEffect("wither", 60, { amplifier: 0 }); target.addEffect("weakness", 80, { amplifier: 0 }); } catch { /* ignore */ } break;
+    case "heal": heal(3); break;
+    case "drain": heal(Math.max(1, extra * 0.5)); break;
     case "slow": try { target.addEffect("slowness", 60, { amplifier: 1 }); } catch { /* ignore */ } break;
+    case "freeze": try { target.addEffect("slowness", 60, { amplifier: 3 }); target.addEffect("mining_fatigue", 60, { amplifier: 0 }); } catch { /* ignore */ } break;
+    case "poison": try { target.addEffect("poison", 100, { amplifier: 0 }); } catch { /* ignore */ } break;
+    case "guard": try { p.addEffect("absorption", 120, { amplifier: 0, showParticles: false }); p.addEffect("resistance", 60, { amplifier: 0, showParticles: false }); } catch { /* ignore */ } break;
+    case "push": try { const v = p.getViewDirection(), h = Math.hypot(v.x, v.z) || 1; target.applyKnockback(v.x / h, v.z / h, 1.1, 0.3); } catch { /* ignore */ } break;
+    case "quake": try { target.addEffect("slowness", 25, { amplifier: 4 }); } catch { /* ignore */ } for (const e of near(2).slice(0, 4)) dealDamage(p, e, extra * 0.5); break;
+    case "rift": for (const e of near(4).slice(0, 4)) { try { const q = e.location, dx = at.x - q.x, dz = at.z - q.z, h = Math.hypot(dx, dz) || 1; e.applyKnockback(dx / h, dz / h, 0.8, 0.15); } catch { /* ignore */ } dealDamage(p, e, extra * 0.45); } break;
     case "wave": for (const e of near(2.5).slice(0, 5)) dealDamage(p, e, extra * 0.6); break;
     case "chain": {
       let from = { x: at.x, y: at.y + 1, z: at.z };
-      for (const e of near(6).slice(0, I.chain ?? 2)) { const to = { x: e.location.x, y: e.location.y + 1, z: e.location.z }; vbolt(c, from, to, { branch: 0.3, w: 0.5 }); dealDamage(p, e, extra * 0.5); from = to; }
+      for (const e of near(6).slice(0, I.chain ?? 2)) { const to = { x: e.location.x, y: e.location.y + 1, z: e.location.z }; vbolt(c, from, to, { branch: 0.3, w: 0.5 }); dealDamage(p, e, extra * 0.5); try { infusionImpact(p, e, I.vis, true); } catch { /* ignore */ } from = to; }
       break;
     }
     case "pierce": {
@@ -154,7 +177,7 @@ export function openInfusion(p, back) {
 }
 function openOne(p, id, back) {
   const I = INFUSIONS[id], h = heldSlot(p), ok = h?.item && compatible(h.item.typeId, id), why = ok ? playerReq(p, id) : "incompatível com esta espada";
-  menu(p, `§l§5${I.name.toUpperCase()}`, `§7${I.desc}\n\n§fNível: §e${TIERS[I.tier].name}\n§fCusto: §e${I.mana} mana §7por ativação\n§fRecarga: §e${I.cd / 20}s\n§fDano extra: §e+${Math.round(I.mult * 100)}%§7 do golpe\n§fCategoria: §e${I.cat}\n\n${why ? "§c" + why : "§aPronta para aplicar (" + TIERS[I.tier].cost + " moedas)."}`, [
+  menu(p, `§l§5${I.name.toUpperCase()}`, `§7${I.desc}\n\n§fNível: §e${TIERS[I.tier].name}\n§fCusto: §e${I.mana} mana §7por ativação\n§fRecarga: §e${I.cd / 20}s\n§fDano extra: §e+${Math.round(I.mult * 100)}%§7 do golpe\n§fCategoria: §e${asList(I.cat).join(", ")}\n\n${why ? "§c" + why : "§aPronta para aplicar (" + TIERS[I.tier].cost + " moedas)."}`, [
     ...(why ? [] : [{ text: "§a§lAPLICAR NESTA ESPADA", run: () => { const e = applyInfusion(p, id); say(p, e ? "§c" + e : `§d${I.name} §7foi infundida na espada.`); openInfusion(p, back); } }]),
     { text: "§7« Voltar", run: () => openInfusion(p, back) },
   ]);

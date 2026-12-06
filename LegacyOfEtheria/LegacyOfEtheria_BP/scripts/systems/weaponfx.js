@@ -9,6 +9,7 @@ import { SWORD_FX } from "../data/swordfx.gen.js";
 import { LOOK85 } from "../data/weapons85.gen.js";
 import { slashMove, hitFx, xcut, moveFor, MOVE_ANIM, setCombo, comboOf, imbueTick, basis } from "./swordvfx.js";
 import { infusionOf, INFUSIONS } from "./infusion.js";
+import { infusionIdle } from "./infusionfx.js";
 import { vfxSpawn, vfxSize, vfxKill, vfxOk } from "./spellvfx.js";
 import { ITEMS } from "../data/items.gen.js";
 import { getData } from "../core/db.js";
@@ -181,7 +182,7 @@ function imbueHeld(p) {
   const id = held.get(p.id); if (!id || fxOff(p) || comboOf(p) > 0) return;
   let it; try { it = p.getComponent("minecraft:inventory").container.getItem(p.selectedSlotIndex); } catch { return; }
   const iid = it ? infusionOf(it) : null, L = look(id), tier = tierOf(id);
-  if (iid) { const I = INFUSIONS[iid]; imbueTick(ctx(p), p, I.col, L?.B ?? "white", true, imbN); return; }
+  if (iid) { infusionIdle(p, INFUSIONS[iid].vis, imbN); return; }   // 10.x: aura própria de cada infusão (systems/infusionfx.js)
   if (L && L.el !== "physical" && tier >= 2) imbueTick(ctx(p), p, L.A, L.B, false, imbN);
 }
 export function startWeaponFx() {
