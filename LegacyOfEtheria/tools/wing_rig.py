@@ -260,7 +260,7 @@ def write_race_anims():
         a = AN[aid]; names = geo_names(geo)
         for bn in list(a.get("bones", {})):
             if WING.match(bn) and bn in a["bones"]:
-                ch = a["bones"][bn]; keep = {k: v for k, v in ch.items() if k == "scale"}   # só a escala por estágio fica
+                ch = a["bones"][bn]; keep = {k: v for k, v in ch.items() if k == "scale" and re.match(r"^(mw_)?wing\d?_[lr]$|^dw[UD]_root_[lr]$", bn)}   # só a escala por estágio do ombro fica
                 if keep: a["bones"][bn] = keep
                 else: del a["bones"][bn]
         for bn, ch in bones_for(names, race).items():
