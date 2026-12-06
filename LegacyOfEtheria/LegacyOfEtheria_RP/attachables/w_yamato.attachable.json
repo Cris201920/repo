@@ -17,7 +17,8 @@
    ],
    "animations": {
     "eth_fp": "animation.etheria.w.yamato.fp",
-    "eth_tp": "animation.etheria.w.yamato.tp"
+    "eth_tp": "animation.etheria.w.yamato.tp",
+    "eth_fx": "animation.etheria.sword.fx"
    },
    "scripts": {
     "animate": [
@@ -26,7 +27,8 @@
      },
      {
       "eth_tp": "!c.is_first_person"
-     }
+     },
+     "eth_fx"
     ]
    }
   }

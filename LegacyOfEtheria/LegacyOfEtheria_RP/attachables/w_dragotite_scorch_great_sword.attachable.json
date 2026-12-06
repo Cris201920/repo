@@ -19,7 +19,8 @@
    ],
    "animations": {
     "eth_fp": "animation.etheria.w.dragotite_scorch_great_sword.fp",
-    "eth_tp": "animation.etheria.w.dragotite_scorch_great_sword.tp"
+    "eth_tp": "animation.etheria.w.dragotite_scorch_great_sword.tp",
+    "eth_fx": "animation.etheria.sword.fx"
    },
    "scripts": {
     "animate": [
@@ -28,7 +29,8 @@
      },
      {
       "eth_tp": "!c.is_first_person"
-     }
+     },
+     "eth_fx"
     ]
    }
   }

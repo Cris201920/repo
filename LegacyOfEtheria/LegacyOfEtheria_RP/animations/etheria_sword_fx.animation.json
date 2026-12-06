@@ -1,0 +1,22 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.etheria.sword.fx": {
+   "loop": true,
+   "bones": {
+    "eth_body": {
+     "rotation": [
+      "(math.sin(q.life_time * 70) * 0.8 + math.sin(q.anim_time * 400) * q.modified_move_speed * 3.0 - math.sin(math.clamp(c.owning_entity->v.attack_time ?? 0, 0, 1) * 180) * 18) * (c.is_first_person ? 0.45 : 1.0)",
+      "(math.cos(q.anim_time * 200) * q.modified_move_speed * 2.0 + math.sin(math.clamp(c.owning_entity->v.attack_time ?? 0, 0, 1) * 180) * 6) * (c.is_first_person ? 0.45 : 1.0)",
+      "(math.sin(q.life_time * 45) * 0.6 + math.sin(math.clamp(c.owning_entity->v.attack_time ?? 0, 0, 1) * 180) * 10) * (c.is_first_person ? 0.45 : 1.0)"
+     ],
+     "position": [
+      0,
+      "math.sin(q.life_time * 70) * 0.08 * (c.is_first_person ? 0.45 : 1.0)",
+      0
+     ]
+    }
+   }
+  }
+ }
+}
