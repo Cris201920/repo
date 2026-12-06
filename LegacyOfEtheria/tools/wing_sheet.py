@@ -9,7 +9,7 @@ OUT = os.path.join(os.path.dirname(ROOT), "previews")
 RACES = [("Demônio", "demon", "demon"), ("Lord Demônio", "demon_lord", "demon"), ("Anjo", "angel", "angel"), ("Serafim", "angel_seraph", "angel_seraph"),
          ("Anjo Caído", "fallen", "fallen"), ("Dragonoide", "dragonoid", "dragonoid"), ("Vampiro", "vampire", "vampire"), ("Elfo Lord", "elf_lord", "elf"),
          ("Mob anjo", "MOB", "mob")]
-STATES = [("repouso", 0, None), ("descida", 1, 90), ("subida", 1, 270), ("planeio", 3, 30), ("mergulho", 4, 30)]
+STATES = [("repouso", 0, None), ("descida", 1, 45), ("subida", 1, 225), ("planeio", 3, 30), ("mergulho", 4, 30)]
 MOBST = {0: "ground", 1: "hover", 3: "glide", 4: "dive"}
 
 def phase_time(K, phi):

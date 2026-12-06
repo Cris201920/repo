@@ -143,6 +143,7 @@ def channel(base, amp, ext, br, K, lag, fixed=None):
     if fixed is not None:     # mob: estado fixo -> números diretos
         pick = lambda d: {k: d.get(fixed, 0) for k in STATES}
         base, amp, ext, br = pick(base), pick(amp), pick(ext), pick(br)
+    amp = {k: -v for k, v in amp.items()}      # fase 0 = topo; 0..180 (parte rápida) = DESCIDA
     s = chain(base) if chain(base) != "0" else ""
     s += term(amp, f"math.cos{ph}") + term(ext, f"math.sin{ph}") + term(br, f"math.sin({T}*90-{f(lag)})")
     s = s.lstrip("+")
@@ -160,12 +161,12 @@ def P(**kw):
 def feather_roles():
     R = {}
     R[""] = {"lag": 0,  # ombro / escápula
-             "z": (P(idle=26, walk=24, sneak=34, air=-6, hover=-14, rise=-18, glide=-30, dive=10, sf=4), P(walk=2, air=14, hover=42, rise=50, glide=0, dive=0, sf=0), P(), P(g=1.5, glide=2.5, dive=1.5, sf=1)),
-             "y": (P(idle=-52, walk=-50, sneak=-62, air=-14, hover=-8, rise=-12, glide=-8, dive=-58, sf=-70), P(), P(hover=16, rise=12, air=6), P(g=1, glide=2)),
-             "x": (P(g=8, a=4, dive=14, sf=16), P(), P(hover=-8, rise=-8, air=-4), P())}
+             "z": (P(idle=42, walk=40, sneak=50, air=-20, hover=-30, rise=-34, glide=-30, dive=22, sf=14), P(walk=2, air=16, hover=42, rise=50, glide=0, dive=0, sf=0), P(), P(g=1.5, glide=2.5, dive=1.5, sf=1)),
+             "y": (P(idle=-26, walk=-24, sneak=-32, air=-10, hover=-6, rise=-10, glide=-6, dive=-45, sf=-55), P(), P(hover=16, rise=12, air=6), P(g=1, glide=2)),
+             "x": (P(g=10, a=4, dive=14, sf=16), P(), P(hover=-8, rise=-8, air=-4), P())}
     R["A"] = {"lag": 15, "z": (P(g=-14, sneak=-18, a=0, dive=-8), P(walk=1, air=3, hover=8, rise=10), P(), P(g=1, glide=1.5))}
-    R["B"] = {"lag": 35, "z": (P(g=30, sneak=36, a=8, glide=-2, dive=26, sf=30), P(air=3, hover=10, rise=12), P(air=-4, hover=-10, rise=-12), P(g=1.5, glide=2, dive=1))}
-    R["C"] = {"lag": 60, "z": (P(g=22, sneak=26, a=10, glide=0, dive=24, sf=26), P(hover=8, rise=10, air=3), P(air=-6, hover=-14, rise=-16), P(g=2, glide=2.5, dive=1.5, sf=2)),
+    R["B"] = {"lag": 35, "z": (P(g=22, sneak=28, a=8, glide=-2, dive=26, sf=30), P(air=3, hover=10, rise=12), P(air=-4, hover=-10, rise=-12), P(g=1.5, glide=2, dive=1))}
+    R["C"] = {"lag": 60, "z": (P(g=14, sneak=18, a=10, glide=0, dive=24, sf=26), P(hover=8, rise=10, air=3), P(air=-6, hover=-14, rise=-16), P(g=2, glide=2.5, dive=1.5, sf=2)),
               "y": (P(g=-18, a=-6, glide=0, dive=-20, sf=-24), P(), P(hover=6, rise=6, air=3), P())}
     for k in range(4):  # primárias em leque (abrem na descida, fecham na subida), torção leve no planeio
         R[f"P{k}"] = {"lag": 75 + 10 * k,
@@ -181,8 +182,8 @@ def feather_roles():
 def membrane_roles(nf):
     R = {}
     R[""] = {"lag": 0,
-             "z": (P(idle=34, walk=32, sneak=42, air=8, hover=0, rise=-4, glide=-10, dive=24, sf=20), P(walk=2, air=14, hover=38, rise=46), P(), P(g=1.5, glide=2.5, dive=1.5, sf=1)),
-             "y": (P(idle=-50, walk=-48, sneak=-60, air=-16, hover=-8, rise=-12, glide=-6, dive=-58, sf=-68), P(), P(hover=16, rise=12, air=6), P(g=1, glide=2)),
+             "z": (P(idle=38, walk=36, sneak=46, air=0, hover=-10, rise=-14, glide=-16, dive=30, sf=26), P(walk=2, air=14, hover=38, rise=46), P(), P(g=1.5, glide=2.5, dive=1.5, sf=1)),
+             "y": (P(idle=-26, walk=-24, sneak=-34, air=-12, hover=-8, rise=-12, glide=-6, dive=-45, sf=-55), P(), P(hover=16, rise=12, air=6), P(g=1, glide=2)),
              "x": (P(g=6, a=2, dive=12, sf=14), P(), P(hover=-6, rise=-6), P())}
     R["A"] = {"lag": 15, "z": (P(g=-10, sneak=-14, a=0), P(walk=1, air=3, hover=6, rise=8), P(), P(g=1, glide=1.5))}
     R["B"] = {"lag": 35, "z": (P(g=34, sneak=40, a=6, glide=-4, dive=30, sf=34), P(air=3, hover=10, rise=12), P(air=-5, hover=-12, rise=-14), P(g=1.5, glide=2, dive=1))}
