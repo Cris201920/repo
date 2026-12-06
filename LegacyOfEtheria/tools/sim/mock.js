@@ -50,4 +50,6 @@ export class MolangVariableMap {
   setVector3(k, p) { this.v[k + ".x"] = p.x; this.v[k + ".y"] = p.y; this.v[k + ".z"] = p.z; }
   setSpeedAndDirection(k, s, d) { this.v[k + ".speed"] = s; this.setVector3(k + ".direction", d); }
 }
-export default new Proxy({ system, world, SIM, MolangVariableMap }, handler);
+// Player real (classe vazia): `x instanceof Player` funciona nos testes de acerto (hitsim.mjs) com jogadores falsos criados por Object.create(Player.prototype)
+export class Player {}
+export default new Proxy({ system, world, SIM, MolangVariableMap, Player }, handler);

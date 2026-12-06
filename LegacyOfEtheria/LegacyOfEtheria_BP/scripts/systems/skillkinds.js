@@ -11,7 +11,7 @@ import { ctx, mote, streak, ringFlat, column, bolt, burst, after, snd, T, skillP
 import { CHOREO } from "../data/spellstages.js";
 import { isValid, add, norm, sub, dot, dist, heal, healthComp, pick, say, toast } from "../core/utils.js";
 import { analyze } from "./sage.js";
-import { isValidTarget } from "./combat.js";
+import { isValidTarget, hitCenter, hitBox } from "./combat.js";
 
 const H = () => helpers();
 const mid = (e) => ({ x: e.location.x, y: e.location.y + 1, z: e.location.z });
@@ -201,9 +201,9 @@ registerExec("combo", (player, sk, s) => {
   const hit = (n) => {
     if (!isValid(player)) return;
     const head = player.getHeadLocation(), dir = norm(player.getViewDirection()), cosA = Math.cos((ex.angle / 2) * Math.PI / 180);
-    for (const e of around(player.dimension, player.location, ex.range + 1, player)) {
-      const v = sub(mid(e), head), l = Math.hypot(v.x, v.y, v.z) || 1;
-      if (l > ex.range + 1 || dot(norm(v), dir) < cosA) continue;
+    for (const e of around(player.dimension, head, ex.range + 1, player)) {   // 10.x: corpo inteiro + folga de ângulo pelo tamanho; colado sempre acerta
+      const v = sub(hitCenter(e), head), l = Math.hypot(v.x, v.y, v.z) || 1, bx = hitBox(e);
+      if (l > 1.6 && dot(norm(v), dir) < Math.min(cosA, Math.cos(Math.min(Math.PI, Math.acos(cosA) + Math.atan2(Math.max(bx.w, bx.h) / 2, l))))) continue;
       hitOne(player, e, sk, s, n === ex.hits - 1 ? 1.6 : 0.8);
       push(e, player.location, n === ex.hits - 1 ? ex.knock * 2 : ex.knock * 0.3);
     }

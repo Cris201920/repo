@@ -8,10 +8,11 @@ import { say, playSound } from "../core/utils.js";
 import { ITEMS } from "../data/items.gen.js";
 import { SKILLS } from "../data/skills.js";
 import { familyOf } from "../data/elementvfx.js";
-import { ctx, vfx, vbolt } from "./fxlib.js";
+import { ctx, vfx, after } from "./fxlib.js";
 import { imbueRitual } from "./swordvfx.js";
-import { infusionTrail, infusionImpact, infusionShowcase } from "./infusionfx.js";
+import { infusionTrail, infusionImpact, infusionShowcase, infusionBolt } from "./infusionfx.js";
 import { menu } from "./ui/forms.js";
+import { targetsNear } from "./combat.js";   // 10.x: mesma seleção de alvos das magias (ciclo combat<->infusion só em tempo de execução)
 
 export const PROP = "etheria:infusion";
 export const TIERS = { basic: { name: "Básica", lvl: 5, cost: 300 }, intermediate: { name: "Intermediária", lvl: 20, cost: 1200 }, advanced: { name: "Avançada", lvl: 40, cost: 4000 }, legendary: { name: "Lendária", lvl: 70, cost: 15000 } };
@@ -102,6 +103,12 @@ export function removeInfusion(p) {
 
 // ------------------------------------------------------------------ golpe infundido
 const cdUntil = new Map(), hitGuard = new Map();
+// v3: GOLPE FINAL - a cada 5 golpes com a espada infundida (a série zera após 5 s sem golpe) o próximo golpe que ATIVAR a infusão vira o golpe
+// final: explosão própria do estilo (systems/infusionfx.js FIN) + dano extra em área (até 4 inimigos a 3 blocos, 50% do extra).
+// Mana e recarga continuam as mesmas (o golpe final é um golpe ativado normal).
+export const FINISHER_EVERY = 5;
+const finN = new Map();   // playerId -> { n, at }
+export const __inf = { cdUntil, finN };
 /** chamado por combat.onHit depois do dano normal. Devolve o dano extra aplicado (0 se não ativou). */
 export function infusedHit(p, target, baseDmg, item, dealDamage, isValidTarget) {
   const iid = infusionOf(item); if (!iid) return 0;
@@ -109,14 +116,21 @@ export function infusedHit(p, target, baseDmg, item, dealDamage, isValidTarget) 
   const gk = target.id + ":" + now; if (hitGuard.has(gk)) return 0;   // anti dano duplicado (dois eventos no mesmo tick)
   hitGuard.set(gk, 1); if (hitGuard.size > 200) hitGuard.clear();
   try { infusionTrail(p, I.vis); } catch { /* visual nunca derruba o golpe */ }   // 10.x: rastro próprio em TODO golpe com a espada infundida
-  const d = getData(p);
+  const d = getData(p), f0 = finN.get(p.id), fn = (f0 && now - f0.at < 100 ? f0.n : 0) + 1;
+  finN.set(p.id, { n: fn, at: now }); if (finN.size > 300) finN.clear();
   if ((cdUntil.get(p.id) ?? 0) > now || (d.mana ?? 0) < I.mana) { try { infusionImpact(p, target, I.vis, true); } catch { /* ignore */ } return 0; }
   d.mana -= I.mana; markDirty(p); cdUntil.set(p.id, now + I.cd);
-  const extra = Math.max(2, baseDmg * I.mult), at = target.location, c = ctx(p);
-  try { infusionImpact(p, target, I.vis); } catch { /* ignore */ }   // 10.x: impacto próprio da infusão (systems/infusionfx.js)
+  const fin = fn >= FINISHER_EVERY; if (fin) finN.set(p.id, { n: 0, at: now });
+  const extra = Math.max(2, baseDmg * I.mult), at = target.location;
+  try { infusionImpact(p, target, I.vis, false, fin); } catch { /* ignore */ }   // impacto próprio da infusão (systems/infusionfx.js); fin = golpe final
   dealDamage(p, target, extra);
-  const near = (r) => { try { return p.dimension.getEntities({ location: at, maxDistance: r }).filter((e) => e !== target && isValidTarget(e, p)); } catch { return []; } };
+  const skip = new Set([target.id]), near = (r) => targetsNear(p.dimension, at, r, p, { exclude: skip });   // 10.x: corpo inteiro, mais perto primeiro
   const heal = (n) => { try { const h = p.getComponent("minecraft:health"); h.setCurrentValue(Math.min(h.effectiveMax, h.currentValue + n)); } catch { /* ignore */ } };
+  if (fin) {   // v3: golpe final
+    try { p.onScreenDisplay.setActionBar(`§d§l✦ GOLPE FINAL: ${I.name.toUpperCase()}`); } catch { /* ignore */ }
+    playSound(p, "random.explode", 0.45, 1.5);
+    try { for (const e of near(3).slice(0, 4)) dealDamage(p, e, extra * 0.5); } catch { /* ignore */ }
+  }
   switch (I.effect) {
     case "burn": try { target.setOnFire(4, true); } catch { /* ignore */ } break;
     case "blackfire": try { target.setOnFire(5, true); target.addEffect("wither", 60, { amplifier: 0 }); target.addEffect("weakness", 80, { amplifier: 0 }); } catch { /* ignore */ } break;
@@ -132,12 +146,18 @@ export function infusedHit(p, target, baseDmg, item, dealDamage, isValidTarget) 
     case "wave": for (const e of near(2.5).slice(0, 5)) dealDamage(p, e, extra * 0.6); break;
     case "chain": {
       let from = { x: at.x, y: at.y + 1, z: at.z };
-      for (const e of near(6).slice(0, I.chain ?? 2)) { const to = { x: e.location.x, y: e.location.y + 1, z: e.location.z }; vbolt(c, from, to, { branch: 0.3, w: 0.5 }); dealDamage(p, e, extra * 0.5); try { infusionImpact(p, e, I.vis, true); } catch { /* ignore */ } from = to; }
+      // v3: o dano salta na hora; o desenho de cada salto (1 chamada de raio + impacto curto) sai 2 ticks depois do anterior (orçamento por tick)
+      let k = 0;
+      for (const e of near(6).slice(0, I.chain ?? 2)) {
+        const to = { x: e.location.x, y: e.location.y + 1, z: e.location.z }, fr = from; dealDamage(p, e, extra * 0.5);
+        after(3 + 2 * k++, () => { try { infusionBolt(p, fr, to, I.vis); infusionImpact(p, e, I.vis, true); } catch { /* ignore */ } });
+        from = to;
+      }
       break;
     }
     case "pierce": {
       const dir = p.getViewDirection();
-      try { for (const e of p.dimension.getEntities({ location: { x: at.x + dir.x * 2, y: at.y, z: at.z + dir.z * 2 }, maxDistance: 2.2 }).filter((e) => e !== target && isValidTarget(e, p)).slice(0, 3)) dealDamage(p, e, extra * 0.7); } catch { /* ignore */ }
+      try { for (const e of targetsNear(p.dimension, { x: at.x + dir.x * 2, y: at.y + 0.9, z: at.z + dir.z * 2 }, 2.2, p, { exclude: skip, limit: 3 })) dealDamage(p, e, extra * 0.7); } catch { /* ignore */ }
       break;
     }
   }

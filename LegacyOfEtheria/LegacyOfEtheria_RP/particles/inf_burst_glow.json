@@ -35,7 +35,7 @@
    "minecraft:particle_appearance_billboard": {
     "size": [
      "((v.particle_random_4<v.mix)?(v.szb):(v.sza))*(1-v.szj+2*v.szj*v.particle_random_3)*(1+v.grow*(v.particle_age/v.particle_lifetime))",
-     "((v.particle_random_4<v.mix)?(v.szb):(v.sza))*(1-v.szj+2*v.szj*v.particle_random_3)*(1+v.grow*(v.particle_age/v.particle_lifetime))*((v.particle_random_4<v.mix)?(v.aspb):(v.aspa))"
+     "((v.particle_random_4<v.mix)?(v.szb):(v.sza))*(1-v.szj+2*v.szj*v.particle_random_3)*(1+v.grow*(v.particle_age/v.particle_lifetime))*((v.particle_random_4<v.mix)?(v.aspb):(v.aspa))*(1+v.str*((math.abs(v.spd*(1-v.rj+v.rj*v.particle_random_3)*(1-v.drag*v.particle_age/v.particle_lifetime))+math.abs(v.gy*v.particle_age))))"
     ],
     "facing_camera_mode": "lookat_direction",
     "direction": {

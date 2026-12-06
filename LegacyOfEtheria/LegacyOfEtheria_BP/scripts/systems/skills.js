@@ -15,7 +15,7 @@ import { SKILLS } from "../data/skills.js";
 import { getStats, applyDerivedStats } from "./stats.js";
 import { addBuff, hasBuff } from "./effects.js";
 import { fx, line, ring } from "./fx.js";
-import { dealDamage, isValidTarget, markCombat, inCombat } from "./combat.js";
+import { dealDamage, isValidTarget, markCombat, inCombat, targetsNear, hitCenter, hitBox } from "./combat.js";
 import { sageSay, skillSay, sysSay } from "./voice.js";
 import { maybeAwaken } from "./discovery.js";
 import { learn, observeSpell } from "./sageknow.js";
@@ -114,31 +114,46 @@ export function equipSkill(player, id, slot) {
 export function unequipSkill(player, id) { return EquippedSkillManager.unequip(player, id).ok; }
 
 // ------------------------------------------------------------ mira e alvos
+// 10.x: a mira prefere a CRIATURA ao bloco. 1) raio exato da visão (o alvo válido mais perto antes da parede; mobs inválidos na frente
+// não "comem" o tiro); 2) sem acerto exato, ajuda de mira: o mob/jogador cujo corpo passa a até ~0,75 bloco (+5% da distância) da linha,
+// com linha de visão livre até o centro dele. O ponto de impacto é o CENTRO do corpo (dragões e chefes altos).
+const VIS = { includeLiquidBlocks: false, includePassableBlocks: false };
+function seeing(dim, from, to) {
+  const v = sub(to, from), l = Math.hypot(v.x, v.y, v.z); if (l < 0.6) return true;
+  try { return !dim.getBlockFromRay(from, norm(v), { ...VIS, maxDistance: l - 0.4 }); } catch { return true; }
+}
+function assist(player, head, dir, range) {
+  const cand = [];
+  for (const e of targetsNear(player.dimension, add(head, dir, range / 2), range / 2 + 2, player)) {
+    const c = hitCenter(e), v = sub(c, head), t = dot(v, dir);
+    if (t < 0.3 || t > range + 1) continue;
+    const { w, h } = hitBox(e), perp = Math.hypot(v.x - dir.x * t, v.y - dir.y * t, v.z - dir.z * t);
+    const ex = perp - Math.max(w / 2, h / 2);
+    if (ex <= 0.75 + t * 0.05) cand.push({ e, c, s: Math.max(0, ex) / Math.max(1, t) + t * 0.001 });
+  }
+  cand.sort((a, b) => a.s - b.s);
+  for (const k of cand.slice(0, 4)) if (seeing(player.dimension, head, k.c)) return k.e;
+  return undefined;
+}
 function aim(player, range) {
-  const head = player.getHeadLocation(), dir = player.getViewDirection();
-  let point = add(head, dir, range), target, best = range;
+  const head = player.getHeadLocation(), dir = norm(player.getViewDirection());
+  let point = add(head, dir, range), target, best = range, wall = range + 1, wallP = null;
+  try {
+    const b = player.getBlockFromViewDirection({ ...VIS, maxDistance: range });
+    if (b) { wallP = { x: b.block.location.x + b.faceLocation.x, y: b.block.location.y + b.faceLocation.y, z: b.block.location.z + b.faceLocation.z }; wall = dist(head, wallP); }
+  } catch { /* ignore */ }
   try {
     for (const h of player.getEntitiesFromViewDirection({ maxDistance: range })) {
-      if (!isValidTarget(h.entity, player)) continue;
+      if (h.distance >= best || h.distance > wall + 0.3 || !isValidTarget(h.entity, player)) continue;
       target = h.entity; best = h.distance;
-      point = { x: target.location.x, y: target.location.y + 0.8, z: target.location.z };
-      break;
     }
   } catch { /* ignore */ }
-  try {
-    const b = player.getBlockFromViewDirection({ maxDistance: range });
-    if (b) {
-      const p = { x: b.block.location.x + b.faceLocation.x, y: b.block.location.y + b.faceLocation.y, z: b.block.location.z + b.faceLocation.z };
-      if (dist(head, p) < best) { point = p; target = undefined; }
-    }
-  } catch { /* ignore */ }
+  if (!target) { try { target = assist(player, head, dir, range); } catch { /* ignore */ } }
+  if (target) point = hitCenter(target); else if (wallP) point = wallP;
   return { head, dir, point, target };
 }
-function around(dim, center, radius, caster) {
-  let list = [];
-  try { list = dim.getEntities({ location: center, maxDistance: radius }); } catch { /* ignore */ }
-  return list.filter((e) => isValidTarget(e, caster));
-}
+/** todos os alvos (mobs de qualquer tipo + jogadores com PvP) cujo CORPO está no raio — ver combat.targetsNear */
+function around(dim, center, radius, caster) { return targetsNear(dim, center, radius, caster); }
 /** Durante a LIBERAÇÃO de uma magia em fases, golpes e empurrões entram nesta fila e só valem na CHEGADA do feitiço (ver castStaged). */
 let DEFER = null;
 function pushNow(e, from, strength, up = 0.3, inward = false) {
@@ -165,7 +180,8 @@ function skillDamage(player, sk, s, mult = 1) {
   return { dmg, crit };
 }
 function hitOne(player, e, sk, s, mult = 1) {
-  if (DEFER) { DEFER.push({ e, hit: true, run: () => hitNow(player, e, sk, s, mult) }); return { dmg: 0, crit: false, deferred: true }; }
+  // 10.x: guarda onde o alvo estava; se ele sumir/morrer antes da chegada, applyQueue reseleciona quem estiver no ponto do impacto
+  if (DEFER) { let at; try { at = hitCenter(e); } catch { /* ignore */ } DEFER.push({ e, hit: true, at, run: () => hitNow(player, e, sk, s, mult), redo: (ne) => hitNow(player, ne, sk, s, mult) }); return { dmg: 0, crit: false, deferred: true }; }
   return hitNow(player, e, sk, s, mult);
 }
 const HIT_GUARDS = [];
@@ -244,11 +260,12 @@ const EXEC = {
     const cosA = Math.cos((ex.angle / 2) * Math.PI / 180);
     const head = player.getHeadLocation();
     mark(head, add(head, dir, ex.range));
-    for (const e of around(player.dimension, c, ex.range + 1, player)) {
-      const v = sub({ x: e.location.x, y: e.location.y + 1, z: e.location.z }, head);
-      const l = Math.hypot(v.x, v.y, v.z) || 1;
-      if (l > ex.range + 1) continue;
-      if (dot(norm(v), dir) < cosA) continue;
+    // 10.x: distância até o CORPO e ângulo com folga pelo tamanho do mob (dragão grande/peixe pequeno); colado no jogador sempre acerta
+    const halfA = (ex.angle / 2) * Math.PI / 180;
+    for (const e of around(player.dimension, head, ex.range + 1, player)) {
+      const cc = hitCenter(e), v = sub(cc, head);
+      const l = Math.hypot(v.x, v.y, v.z) || 1, { w, h } = hitBox(e);
+      if (l > 1.6 && dot(norm(v), dir) < Math.min(cosA, Math.cos(Math.min(Math.PI, halfA + Math.atan2(Math.max(w, h) / 2, l))))) continue;
       hitOne(player, e, sk, s); if (ex.knock) push(e, c, ex.knock);
     }
     return true;
@@ -258,12 +275,17 @@ const EXEC = {
     const end = add(head, dir, ex.range);
     mark(head, end);
     const hits = [];
-    for (const e of around(player.dimension, add(head, dir, ex.range / 2), ex.range / 2 + 2, player)) {
-      const v = sub({ x: e.location.x, y: e.location.y + 1, z: e.location.z }, head);
-      const t = dot(v, dir);
-      if (t < 0 || t > ex.range) continue;
-      const perp = Math.hypot(v.x - dir.x * t, v.y - dir.y * t, v.z - dir.z * t);
-      if (perp <= ex.width * areaK(player, sk) + 0.6) hits.push({ e, t });
+    // 10.x: feixe testa o corpo inteiro (5 pontos dos pés à cabeça, menos meia largura) — acerta dragões altos e mobs baixos
+    const wid = ex.width * areaK(player, sk) + 0.6;
+    for (const e of around(player.dimension, add(head, dir, ex.range / 2), ex.range / 2 + wid + 2, player)) {
+      const { w, h } = hitBox(e), L = e.location; let bt = -1, bp = Infinity;
+      for (let k = 0; k <= 4; k++) {
+        const v = sub({ x: L.x, y: L.y + h * k / 4, z: L.z }, head), t = dot(v, dir);
+        if (t < -w / 2 || t > ex.range + w / 2) continue;
+        const perp = Math.hypot(v.x - dir.x * t, v.y - dir.y * t, v.z - dir.z * t) - w / 2;
+        if (perp < bp) { bp = perp; bt = t; }
+      }
+      if (bp <= wid) hits.push({ e, t: bt });
     }
     hits.sort((a, b) => a.t - b.t);
     for (const h of ex.pierce ? hits : hits.slice(0, 1)) hitOne(player, h.e, sk, s);
@@ -417,10 +439,16 @@ function settle(player, id, sk, d) {
 }
 /** Aplica a fila de golpes adiados: cada um no seu tempo (delayOf), só se conjurador e alvo ainda existirem. */
 function applyQueue(player, queue, delayOf, onEach) {
-  const seen = new Set();
+  const seen = new Set(), qids = new Set();
+  for (const h of queue) { try { qids.add(h.e.id); } catch { /* ignore */ } }
   for (const h of queue) {
     const run = () => {
-      if (!isValid(player) || !isValid(h.e)) return;
+      if (!isValid(player)) return;
+      if (!isValid(h.e)) {   // 10.x: alvo morreu/sumiu antes da chegada -> acerta quem estiver no ponto do impacto (sem repetir alvo da fila)
+        if (!h.hit || !h.redo || !h.at) return;
+        try { const ne = targetsNear(player.dimension, h.at, 1.8, player, { exclude: qids, limit: 1 })[0]; if (ne) { qids.add(ne.id); h.redo(ne); seen.add(ne.id); onEach?.(ne); } } catch (e) { console.warn(`[Etheria] golpe adiado: ${e}`); }
+        return;
+      }
       try { h.run(); } catch (e) { console.warn(`[Etheria] golpe adiado: ${e}`); }
       if (h.hit && !seen.has(h.e.id)) { seen.add(h.e.id); try { onEach?.(h.e); } catch { /* ignore */ } }
     };

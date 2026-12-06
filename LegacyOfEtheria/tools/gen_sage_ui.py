@@ -226,6 +226,7 @@ def gen_textures():
         crop.save(os.path.join(out, f"race_{rid}.png"), optimize=True); made.add(f"race_{rid}")
     # 8.13 ---- ABERTURA COMPLETA (vídeo 2206513e, 0-48 s) e ABILITY ARCHIVE (101-103 s)
     gen_intro_textures(save)
+    gen_sgx_textures(save)   # 8.25: janela do Sábio polida (moldura, botões, barras)
     # limpeza: texturas de versões antigas que nada mais usa (o pacote fica só com o que o server_form.json referencia)
     for fn in os.listdir(out):
         stem, ext = os.path.splitext(fn)
@@ -353,6 +354,170 @@ def gen_intro_textures(save):
         rw = bevel_(24, 12, [((44, 44, 50, 255), 1)], fill + (255,)); ImageDraw.Draw(rw).line([(1, 1), (22, 1)], fill=tuple(min(255, c + 34) for c in fill) + (255,)); save(rw, nm, 3)
     save(bevel_(32, 32, [((8, 12, 22, 255), 1)], (14, 32, 52, 255)), "arch_right", 4)
     save(bevel_(24, 24, [((10, 18, 30, 255), 1), ((52, 120, 150, 255), 1)], (10, 30, 50, 255)), "arch_box", 4)
+
+# ------------------------------------------------------------------ 8.25: VISUAL "SGX" da janela do Grande Sábio (eth_sg_form / Ability Archive)
+# Tudo desenhado aqui (nada de arquivo de mod). Pixel 1:1 nas texturas esticadas por nineslice (bordas sempre nítidas); ícones e aros em 2x.
+# Moldura metálica dupla de cantos chanfrados + filete ciano, fundo azul-escuro com grade e trilhas de circuito, painéis embutidos,
+# botões escuros com poço do ícone, separador e SETINHA (normal / hover aceso / pressionado deslocado), barras com gradiente e brilho.
+SGX_CYAN = (80, 200, 255)
+def _chamf(x0, y0, x1, y1, c):
+    return [(x0 + c, y0), (x1 - c, y0), (x1, y0 + c), (x1, y1 - c), (x1 - c, y1), (x0 + c, y1), (x0, y1 - c), (x0, y0 + c)]
+def _mix(a, b, t): return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+def _metal_shade(im, top=1.18, bot=0.72):
+    """escurece de cima para baixo só os pixels 'de metal' (cinza-azulado), deixando o ciano como está"""
+    px = im.load(); w, h = im.size
+    for y in range(h):
+        f = top + (bot - top) * y / max(1, h - 1)
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a and abs(r - g) < 40 and b - r < 70 and r > 40: px[x, y] = (min(255, int(r * f)), min(255, int(g * f)), min(255, int(b * f)), a)
+    return im
+def gen_sgx_textures(save):
+    from PIL import Image, ImageDraw
+    import random
+    # ---- moldura da janela (48x48, nineslice 12): sombra, metal claro duplo, vão escuro, metal fino, filete ciano com brilho para dentro
+    S = 48; fr = Image.new("RGBA", (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(fr)
+    cols = [(2, 4, 10, 255), (120, 134, 164, 255), (184, 198, 224, 255), (104, 118, 148, 255), (5, 8, 18, 255), (70, 86, 120, 255),
+            SGX_CYAN + (210,), SGX_CYAN + (80,), SGX_CYAN + (28,)]
+    for i, c in enumerate(cols): d.polygon(_chamf(i, i, S - 1 - i, S - 1 - i, max(1, 9 - round(i * 0.42))), outline=c)
+    _metal_shade(fr)
+    for (cx, cy) in [(6, 6), (S - 7, 6), (6, S - 7), (S - 7, S - 7)]:   # gema ciano em cada chanfro
+        d.polygon([(cx, cy - 2), (cx + 2, cy), (cx, cy + 2), (cx - 2, cy)], fill=(150, 230, 255, 255)); d.point((cx, cy), fill=(255, 255, 255, 255))
+    save(fr, "sgx_frame", 12)
+    # ---- fundo: degradê azul-escuro, grade fina, trilhas de circuito com nós, clarão suave e vinheta (cantos chanfrados)
+    W, H = 352, 160; bg = Image.new("RGBA", (W, H)); px = bg.load()
+    for y in range(H):
+        for x in range(W):
+            v = y / (H - 1); g_ = max(0.0, 1 - math.hypot((x - W * 0.72) / W, (y - H * 0.35) / H) * 2.2) ** 1.5
+            e = min(1.0, min(x, W - 1 - x, y, H - 1 - y) / 26.0); vg = 0.78 + 0.22 * e
+            col = (int((20 - 8 * v + 14 * g_) * vg), int((30 - 12 * v + 22 * g_) * vg), int((56 - 22 * v + 34 * g_) * vg))
+            if x % 11 == 5 or y % 11 == 5: col = _mix(col, (40, 64, 108), 0.28)
+            px[x, y] = col + (255,)
+    rnd = random.Random(825); ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    for _ in range(26):
+        x, y = rnd.randrange(8, W - 8) // 11 * 11 + 5, rnd.randrange(8, H - 8) // 11 * 11 + 5; pts = [(x, y)]
+        for _ in range(rnd.randint(2, 4)):
+            dx, dy = rnd.choice([(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]); n = rnd.randint(1, 4) * 11
+            x, y = max(5, min(W - 6, x + dx * n)), max(5, min(H - 6, y + dy * n)); pts.append((x, y))
+        a = rnd.choice([34, 46, 60]); d.line(pts, fill=(90, 170, 230, a), width=1)
+        for (qx, qy) in (pts[0], pts[-1]): d.ellipse([qx - 1, qy - 1, qx + 1, qy + 1], outline=(120, 210, 255, a + 30))
+    bg.alpha_composite(ov)
+    m = Image.new("L", (W, H), 0); ImageDraw.Draw(m).polygon(_chamf(0, 0, W - 1, H - 1, 7), fill=255); bg.putalpha(m)
+    save(bg, "sgx_bg")
+    # ---- cabeçalho: faixa translúcida, linha decorativa (forte à esquerda, some à direita), brilho que corre e emblema octogonal
+    hb = Image.new("RGBA", (64, 18)); hp = hb.load()
+    for y in range(18):
+        for x in range(64): hp[x, y] = (46, 72, 122, int(110 * (1 - y / 17) ** 1.3 * (1 - 0.6 * x / 63)))
+    save(hb, "sgx_headbg")
+    rl = Image.new("RGBA", (160, 3), (0, 0, 0, 0)); rp = rl.load()
+    for x in range(160):
+        a = min(1.0, x / 6) * (1 - x / 160) ** 0.8
+        rp[x, 1] = (120, 215, 255, int(255 * a)); rp[x, 0] = rp[x, 2] = (80, 180, 255, int(70 * a))
+    save(rl, "sgx_rule")
+    gl = Image.new("RGBA", (32, 3), (0, 0, 0, 0)); gp = gl.load()
+    for x in range(32):
+        a = math.exp(-((x - 15.5) / 7) ** 2); gp[x, 1] = (235, 250, 255, int(255 * a)); gp[x, 0] = gp[x, 2] = (150, 225, 255, int(110 * a))
+    save(gl, "sgx_glint")
+    oc = lambda c, ap, k: [(c + ap / math.cos(math.pi / 8) * math.cos(math.pi / 8 + j * math.pi / 4), c + ap / math.cos(math.pi / 8) * math.sin(math.pi / 8 + j * math.pi / 4)) for j in range(8)]
+    def emblem(d, m, big):
+        c = 16 * m; d.polygon(oc(c, 15 * m, 0), fill=(10, 16, 32, 255)); d.polygon(oc(c, 15 * m, 0), outline=(170, 186, 214, 255), width=int(2 * m))
+        d.polygon(oc(c, 11.5 * m, 0), outline=(60, 150, 210, 255), width=int(1 * m))
+        d.polygon([(c, c - 8 * m), (c + 6 * m, c), (c, c + 8 * m), (c - 6 * m, c)], fill=(90, 210, 255, 255)); d.polygon([(c, c - 4 * m), (c + 3 * m, c), (c, c + 4 * m), (c - 3 * m, c)], fill=(225, 248, 255, 255))
+    save(_aa(emblem, 32, 32), "sgx_emblem")
+    # ---- painéis embutidos (lista e ficha)
+    def inset(w, h, ch, layers, fill, name, nine, accent=None):
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        for i, c in enumerate(layers): d.polygon(_chamf(i, i, w - 1 - i, h - 1 - i, max(1, ch - round(i * 0.42))), outline=c)
+        k = len(layers); d.polygon(_chamf(k, k, w - 1 - k, h - 1 - k, max(1, ch - round(k * 0.42))), fill=fill)
+        d.line([(k + 1, k), (w - 2 - k, k)], fill=(4, 7, 16, 255))   # sombra interna em cima
+        if accent: d.line([(ch + 2, h - 1 - k), (w - 3 - ch, h - 1 - k)], fill=accent)
+        save(_metal_shade(im, 1.12, 0.8), name, nine)
+    inset(24, 24, 3, [(3, 5, 12, 255), (78, 92, 122, 255), (7, 11, 22, 255)], (11, 17, 34, 236), "sgx_left", 6)
+    inset(24, 24, 3, [(3, 5, 12, 255), (96, 110, 140, 255), (60, 72, 100, 255), (6, 10, 20, 255)], (9, 14, 29, 242), "sgx_right", 7, accent=(40, 110, 160, 255))
+    inset(20, 20, 2, [(36, 52, 84, 255)], (13, 21, 42, 215), "sgx_card", 4)
+    # ---- botões da lista (64x25, nineslice [26,7,12,7]: poço do ícone à esquerda e a setinha à direita ficam sem esticar)
+    ST = {"": dict(bd=(58, 74, 104), hi=(100, 118, 156), ft=(32, 46, 78), fb=(17, 25, 47), well=(10, 15, 30), sep=(54, 70, 100), ch=(84, 104, 142), dx=0, glow=0),
+          "_h": dict(bd=(92, 200, 255), hi=(160, 228, 255), ft=(44, 74, 122), fb=(24, 42, 78), well=(12, 24, 46), sep=(120, 220, 255), ch=(180, 238, 255), dx=0, glow=1),
+          "_p": dict(bd=(140, 228, 255), hi=(30, 58, 96), ft=(22, 52, 90), fb=(38, 84, 128), well=(8, 28, 50), sep=(170, 240, 255), ch=(225, 250, 255), dx=1, glow=1)}
+    def btn(w, h, well, sfx, s):
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        d.polygon(_chamf(0, 0, w - 1, h - 1, 3), fill=(4, 7, 15, 255)); d.polygon(_chamf(1, 1, w - 2, h - 2, 2), fill=s["bd"] + (255,))
+        for y in range(2, h - 2): d.line([(2, y), (w - 3, y)], fill=_mix(s["ft"], s["fb"], (y - 2) / max(1, h - 5)) + (255,))
+        d.line([(3, 2), (w - 4, 2)], fill=s["hi"] + (255,))
+        if well:
+            for y in range(3, h - 2): d.line([(2, y), (well - 1, y)], fill=s["well"] + (255,))
+            d.line([(well, 3), (well, h - 4)], fill=s["sep"] + (255,))
+        else: d.line([(2, 4), (2, h - 5)], fill=s["sep"] + (255,)); d.line([(3, 4), (3, h - 5)], fill=s["sep"] + (120,))
+        cx, cy = w - 8 + s["dx"], h // 2
+        if s["glow"]: d.line([(cx - 3, cy - 5), (cx + 2, cy), (cx - 3, cy + 5)], fill=SGX_CYAN + (70,), width=4)
+        d.line([(cx - 3, cy - 4), (cx + 1, cy), (cx - 3, cy + 4)], fill=s["ch"] + (255,), width=2)
+        return im
+    for sfx, s in ST.items():
+        save(btn(64, 25, 25, sfx, s), "sgx_row" + sfx, [26, 7, 12, 7])
+        save(btn(48, 19, 0, sfx, s), "sgx_arow" + sfx, [6, 6, 12, 6])
+    # ---- aro octogonal do ícone (2x) e fundo do aro
+    def orb(d, m, big):
+        c = 24 * m; d.polygon(oc(c, 23.5 * m, 0), fill=(4, 6, 14, 255))
+        grad = Image.new("RGBA", big.size); gpx = grad.load(); n = big.size[0]
+        for y in range(n):
+            for x in range(n): t = (x + y) / (2 * n); gpx[x, y] = _mix((214, 226, 248), (64, 76, 106), t) + (255,)
+        mk = Image.new("L", big.size, 0); ImageDraw.Draw(mk).polygon(oc(c, 22 * m, 0), fill=255); ImageDraw.Draw(mk).polygon(oc(c, 18.5 * m, 0), fill=0)
+        big.paste(grad, (0, 0), mk)
+        d.polygon(oc(c, 18.5 * m, 0), fill=(6, 10, 22, 255)); d.polygon(oc(c, 17.5 * m, 0), outline=SGX_CYAN + (255,), width=int(1 * m))
+        hole = Image.new("L", big.size, 0); ImageDraw.Draw(hole).polygon(oc(c, 16.5 * m, 0), fill=255); a = big.split()[3]; a.paste(0, mask=hole); big.putalpha(a)
+        for j in range(4):   # rebites nos 4 lados
+            ang = j * math.pi / 2; rx, ry = c + 20.3 * m * math.cos(ang), c + 20.3 * m * math.sin(ang); d.ellipse([rx - 1.2 * m, ry - 1.2 * m, rx + 1.2 * m, ry + 1.2 * m], fill=(235, 245, 255, 255))
+    save(_aa(orb, 48, 48), "sgx_orb")
+    ob = Image.new("RGBA", (48, 48), (0, 0, 0, 0)); obp = ob.load()
+    mk = Image.new("L", (48, 48), 0); ImageDraw.Draw(mk).polygon(oc(24, 19, 0), fill=255); mkp = mk.load()
+    for y in range(48):
+        for x in range(48):
+            if mkp[x, y]: t = min(1.0, math.hypot(x - 23.5, y - 23.5) / 19); obp[x, y] = _mix((34, 78, 130), (7, 11, 24), t ** 0.8) + (255,)
+    save(ob, "sgx_orb_bg")
+    # ---- barras: canaleta com borda metálica, preenchimento com degradê vertical + reflexo, marcas de 10%, ponta brilhante
+    br = Image.new("RGBA", (24, 8), (0, 0, 0, 0)); d = ImageDraw.Draw(br)
+    d.polygon(_chamf(0, 0, 23, 7, 1), fill=(3, 5, 12, 255)); d.rectangle([1, 1, 22, 6], outline=(120, 136, 168, 255)); d.rectangle([2, 2, 21, 5], fill=(5, 8, 17, 255)); d.line([(2, 2), (21, 2)], fill=(2, 3, 8, 255))
+    save(_metal_shade(br, 1.2, 0.7), "sgx_bar", 2)
+    for nm, base in {"hp": (226, 52, 64), "mp": (66, 118, 244), "st": (64, 206, 96), "xp": (246, 196, 52)}.items():
+        f = Image.new("RGBA", (2, 4)); fp = f.load()
+        for x in range(2):
+            fp[x, 0] = _mix(base, (255, 255, 255), 0.6) + (255,); fp[x, 1] = _mix(base, (255, 255, 255), 0.22) + (255,)
+            fp[x, 2] = base + (255,); fp[x, 3] = tuple(int(c * 0.58) for c in base) + (255,)
+        save(f, f"sgx_fill_{nm}")
+    tk = Image.new("RGBA", (50, 4), (0, 0, 0, 0))
+    for x in range(4, 49, 5): ImageDraw.Draw(tk).line([(x, 0), (x, 3)], fill=(0, 0, 0, 120))
+    save(tk, "sgx_ticks")
+    tp = Image.new("RGBA", (8, 8)); tpp = tp.load()
+    for y in range(8):
+        for x in range(8): tpp[x, y] = (255, 255, 255, int(230 * max(0.0, 1 - math.hypot(x - 3.5, (y - 3.5) * 0.8) / 4) ** 1.6))
+    save(tp, "sgx_tip")
+    # ícones das barras (2x): coração, gota, raio, estrela
+    def heart(d, m, big):
+        d.ellipse([2 * m, 3 * m, 10.5 * m, 11 * m], fill=(222, 44, 58, 255)); d.ellipse([9.5 * m, 3 * m, 18 * m, 11 * m], fill=(222, 44, 58, 255))
+        d.polygon([(2.6 * m, 9 * m), (17.4 * m, 9 * m), (10 * m, 17.5 * m)], fill=(222, 44, 58, 255)); d.ellipse([4.5 * m, 5 * m, 7.5 * m, 8 * m], fill=(255, 190, 196, 255))
+    def drop(d, m, big):
+        d.polygon([(10 * m, 1.5 * m), (15.5 * m, 10 * m), (4.5 * m, 10 * m)], fill=(70, 124, 250, 255)); d.ellipse([4.5 * m, 6.5 * m, 15.5 * m, 17.5 * m], fill=(70, 124, 250, 255))
+        d.ellipse([7 * m, 10 * m, 9.5 * m, 13.5 * m], fill=(200, 222, 255, 255))
+    def bolt(d, m, big):
+        d.polygon([(12 * m, 1 * m), (4 * m, 11 * m), (9.5 * m, 11 * m), (7.5 * m, 19 * m), (16 * m, 8 * m), (10.5 * m, 8 * m), (13 * m, 1 * m)], fill=(80, 220, 110, 255))
+        d.line([(11.5 * m, 3 * m), (7 * m, 9.5 * m)], fill=(210, 255, 220, 255), width=int(1 * m))
+    def star(d, m, big):
+        pts = [(10 * m + (8.5 if j % 2 == 0 else 3.6) * m * math.cos(-math.pi / 2 + j * math.pi / 5), 10.5 * m + (8.5 if j % 2 == 0 else 3.6) * m * math.sin(-math.pi / 2 + j * math.pi / 5)) for j in range(10)]
+        d.polygon(pts, fill=(250, 200, 50, 255)); d.ellipse([8 * m, 7 * m, 10.5 * m, 9.5 * m], fill=(255, 246, 200, 255))
+    for nm, fn in (("hp", heart), ("mp", drop), ("st", bolt), ("xp", star)): save(_aa(fn, 20, 20, 4), f"sgx_i_{nm}")
+    # ---- separador (linha que some nas pontas + losango), brilho dos cantos
+    sp = Image.new("RGBA", (128, 3), (0, 0, 0, 0)); spp = sp.load()
+    for x in range(128):
+        a = math.sin(math.pi * x / 127) ** 0.7; spp[x, 1] = (92, 150, 210, int(230 * a)); spp[x, 0] = spp[x, 2] = (60, 120, 190, int(50 * a))
+    save(sp, "sgx_sep")
+    def dia(d, m, big):
+        c = 7 * m; d.polygon([(c, 0.5 * m), (13.5 * m, c), (c, 13.5 * m), (0.5 * m, c)], fill=(8, 14, 30, 255)); d.polygon([(c, 0.5 * m), (13.5 * m, c), (c, 13.5 * m), (0.5 * m, c)], outline=(150, 175, 215, 255), width=int(1 * m))
+        d.polygon([(c, 4 * m), (10 * m, c), (c, 10 * m), (4 * m, c)], fill=(110, 220, 255, 255))
+    save(_aa(dia, 14, 14), "sgx_dia")
+    cg = Image.new("RGBA", (24, 24)); cgp = cg.load()
+    for y in range(24):
+        for x in range(24): cgp[x, y] = SGX_CYAN + (int(150 * max(0.0, 1 - math.hypot(x - 11.5, y - 11.5) / 11.5) ** 2),)
+    save(cg, "sgx_cglow")
 
 # ------------------------------------------------------------------ JSON UI
 def anims():
@@ -733,53 +898,111 @@ def reinc_defs():
     ]}
     return D
 
-# ------------------------------------------------------------------ 8.9b: JANELA TENSURA (habilidades, Registro, ficha, evolução...)
-# 8.24: REFORMULADA para celular paisagem (tela ~364x168 de UI). Antes: janela de 64% da altura, abas decorativas soltas em cima,
-# faixa 1..9 e campo "Preset" sem função, título e X fora da moldura e botões estreitos que cortavam o texto com "...".
-# Agora: janela quase da tela toda (limitada em PC por max_size), CABEÇALHO dentro da moldura (título à esquerda, nome do Sábio do
-# estágio + botão fechar à direita), lista de botões larga à esquerda (ícone no aro + 2 linhas inteiras) e FICHA à direita (#form_text
-# rolável, ocupando o painel todo). Só controles padrão (panel/image/label, light_text_button, scrolling_panel, close_button).
-TZ_TXT = [0.12, 0.12, 0.14]
+# ------------------------------------------------------------------ 8.9b/8.24/8.25: JANELA TENSURA (habilidades, Registro, ficha, evolução...)
+# 8.24: REFORMULADA para celular paisagem (tela ~364x168 de UI): janela quase da tela toda (limitada em PC por max_size), cabeçalho dentro
+# da moldura, lista de botões larga à esquerda (ícone no aro + até 3 linhas inteiras) e FICHA à direita (#form_text rolável).
+# 8.25: visual "sgx" polido: moldura metálica dupla chanfrada com gemas e brilho pulsando nos cantos, fundo de grade/circuito, cabeçalho
+# com emblema + linha decorativa com um brilho que corre, botões escuros com poço do ícone e setinha (hover acende, pressionado desloca),
+# rodapé com a dica de controles e, quando o título traz os marcadores de status (forms.js STAT), um CARTÃO com as barras gráficas de
+# Vida/Mana/Stamina/XP (degradê, reflexo, marcas de 10%, ponta brilhante) e os números alinhados à direita.
+# Barras = 20 imagens por barra (5% cada) ligadas por visibilidade ao título, o MESMO binding (#title_text - 'x') = #title_text de todas as
+# telas do Sábio. Números = as 4 primeiras linhas de #form_text (forms.js põe ali "atual/máx"), mostradas num painel recortado de 4 linhas;
+# na ficha o mesmo texto sobe 6 linhas (4 números + 2 das 3 linhas vazias) e o recorte do scroll esconde o que ficou em cima.
+# Só controles padrão (panel/image/label, light_text_button, scrolling_panel, close_button) e animações alpha/offset/wait.
+TZ_TXT = [0.88, 0.92, 1.0]
 TZ_SPLIT = 55   # % da largura para a lista
+STAT, STAT_ON = "§v§p", "§v§p§o"            # = systems/ui/forms.js
+STAT_LV = "0123456789abcefjpqsv"           # nível 1..20 da barra (5% cada); 0 = sem marcador
+STAT_BARS = [("1", "hp"), ("2", "mp"), ("3", "st"), ("4", "xp")]
+STAT_ROW = 10                                # altura da linha = 1 linha de texto em escala 1.0
+STAT_HIDE = 40                               # quanto a ficha sobe (6 linhas x 7.2 - 3 do respiro de cima)
+def sgx_anims():
+    A = {}
+    A["eth_sgx_glint_w"] = {"anim_type": "wait", "duration": 2.6, "next": f"@{NS}.eth_sgx_glint"}
+    A["eth_sgx_glint"] = {"anim_type": "offset", "easing": "in_out_sine", "from": [-40, 0], "to": ["100%", 0], "duration": 1.6, "next": f"@{NS}.eth_sgx_glint_w"}
+    A["eth_sgx_pulse_a"] = {"anim_type": "alpha", "easing": "in_out_sine", "from": 0.35, "to": 1.0, "duration": 1.1, "next": f"@{NS}.eth_sgx_pulse_b"}
+    A["eth_sgx_pulse_b"] = {"anim_type": "alpha", "easing": "in_out_sine", "from": 1.0, "to": 0.35, "duration": 1.1, "next": f"@{NS}.eth_sgx_pulse_a"}
+    return A
+def sgx_chrome():
+    """fundo + moldura + brilho dos cantos (comum à janela do Sábio e à Ability Archive)"""
+    corners = [{f"cg{i}": img(T("sgx_cglow"), [18, 18], anchor_from=a, anchor_to="center", offset=[ox, oy], layer=4, alpha=0.8, anims=[f"@{NS}.eth_sg_glow_a"])}
+               for i, (a, ox, oy) in enumerate([("top_left", 6, 6), ("top_right", -6, 6), ("bottom_left", 6, -6), ("bottom_right", -6, -6)])]
+    return [{"bg": img(T("sgx_bg"), ["100% - 6px", "100% - 6px"], keep_ratio=False, anchor_from="center", anchor_to="center", layer=1)},
+            {"frame": img(T("sgx_frame"), ["100%", "100%"], keep_ratio=False, layer=3)}] + corners
+def sgx_head():
+    return {"head": {"type": "panel", "size": ["100% - 18px", 18], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [9, 6], "layer": 6, "controls": [
+        {"band": img(T("sgx_headbg"), ["100%", "100% + 2px"], keep_ratio=False, anchor_from="top_left", anchor_to="top_left", offset=[0, -2], layer=1)},
+        {"emb": img(T("sgx_emblem"), [12, 12], anchor_from="left_middle", anchor_to="left_middle", offset=[2, 0], layer=3, anims=[f"@{NS}.eth_sg_glow_a"])},
+        {"title": {"type": "label", "text": "#title_text", "bindings": [{"binding_name": "#title_text"}], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [18, 1],
+                   "size": ["100% - 44px", 10], "color": [1, 1, 1], "shadow": True, "layer": 3}},
+        {"close@common.close_button": {"anchor_from": "right_middle", "anchor_to": "right_middle", "offset": [0, 0], "layer": 12}},
+        {"rule": img(T("sgx_rule"), ["100%", 3], keep_ratio=False, anchor_from="bottom_left", anchor_to="bottom_left", offset=[0, 3], layer=2)},
+        {"glint": {"type": "panel", "size": ["100%", 3], "anchor_from": "bottom_left", "anchor_to": "bottom_left", "offset": [0, 3], "clips_children": True, "layer": 3, "controls": [
+            {"g": img(T("sgx_glint"), [40, 3], keep_ratio=False, anchor_from="left_middle", anchor_to="left_middle", offset=[-40, 0], layer=1, anims=[f"@{NS}.eth_sgx_glint_w"])}]}}]}}
+def sgx_foot(hint):
+    return {"foot": {"type": "panel", "size": ["100% - 18px", 9], "anchor_from": "bottom_left", "anchor_to": "bottom_left", "offset": [9, -5], "layer": 6, "controls": [
+        {"sep": img(T("sgx_sep"), ["100%", 3], keep_ratio=False, anchor_from="top_middle", anchor_to="top_middle", offset=[0, -3], layer=1)},
+        {"hint": lbl(hint, 0.55, [0.58, 0.68, 0.84], anchor_from="left_middle", anchor_to="left_middle", offset=[2, 1], layer=2)},
+        {"brand": lbl("LEGACY OF ETHERIA", 0.5, [0.36, 0.5, 0.7], anchor_from="right_middle", anchor_to="right_middle", offset=[-2, 1], layer=2)}]}}
+SGX_TOP, SGX_BOT = 27, 16   # cabeçalho / rodapé (px de UI)
+def sgx_sep(y, w="100% - 16px"):
+    return [{"sep": img(T("sgx_sep"), [w, 3], keep_ratio=False, anchor_from="top_middle", anchor_to="top_middle", offset=[0, y], layer=4)},
+            {"dia": img(T("sgx_dia"), [7, 7], anchor_from="top_middle", anchor_to="top_middle", offset=[0, y - 2], layer=5)}]
 def tz_defs():
-    D = {}
+    D = sgx_anims()
     icon_bind = [{"binding_name": "#form_button_texture", "binding_name_override": "#texture", "binding_type": "collection", "binding_collection_name": "form_buttons"},
                  {"binding_name": "#form_button_texture_file_system", "binding_name_override": "#texture_file_system", "binding_type": "collection", "binding_collection_name": "form_buttons"},
                  {"binding_type": "view", "source_property_name": "(not ((#texture = '') or (#texture = 'loading')))", "target_property_name": "#visible"}]
-    # linha da lista: botão cinza-claro + ícone do botão dentro do aro octogonal; texto em até 2 linhas inteiras (sem "...")
-    D["eth_sg_tz_row"] = {"type": "panel", "size": ["100%", 25], "controls": [
-        text_btn(["100% - 2px", 23], "center", "center", [0, 0], "tz_row", txt=TZ_TXT, scale=0.72, max_size=("100% - 30px", 20),
-                 **{"$anchor": "left_middle", "$text_alignment": "left", "$new_ui_label_offset": [28, 0], "$hover_text_color": [0.05, 0.05, 0.07], "$pressed_text_color": [0.05, 0.05, 0.07]}),
+    # linha da lista: botão escuro + ícone do botão no aro octogonal; texto em até 3 linhas inteiras (sem "...")
+    D["eth_sg_tz_row"] = {"type": "panel", "size": ["100%", 27], "controls": [
+        text_btn(["100% - 2px", 25], "center", "center", [0, 0], "sgx_row", txt=TZ_TXT, scale=0.72, max_size=("100% - 46px", 23),
+                 **{"$anchor": "left_middle", "$text_alignment": "left", "$new_ui_label_offset": [30, 0]}),
         {"orb": {"type": "panel", "size": [23, 23], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [2, 0], "layer": 6,
                  "bindings": [{"binding_type": "view", "source_control_name": "image", "resolve_sibling_scope": True, "source_property_name": "(not (#texture = ''))", "target_property_name": "#visible"}],
-                 "controls": [{"bg": img(T("tz_orb_bg"), ["100%", "100%"], layer=1)},
+                 "controls": [{"bg": img(T("sgx_orb_bg"), ["100%", "100%"], layer=1)},
                               {"image": {"type": "image", "size": [15, 15], "layer": 2, "bindings": icon_bind}},
-                              {"ring": img(T("tz_orb"), ["100%", "100%"], layer=3)}]}}]}
+                              {"ring": img(T("sgx_orb"), ["100%", "100%"], layer=3)}]}}]}
     D["eth_sg_tz_list"] = button_list("eth_sg_tz_row")
-    D["eth_sg_tz_text"] = {"type": "stack_panel", "size": ["100% - 2px", "100%c"], "orientation": "vertical", "anchor_from": "top_left", "anchor_to": "top_left", "controls": [
-        {"text_panel": {"type": "panel", "size": ["100%", "100%c"], "controls": [
-            {"main_label": {"type": "label", "offset": [4, 3], "color": [0.92, 0.94, 0.98], "size": ["100% - 8px", "default"], "anchor_from": "top_left", "anchor_to": "top_left", "text": "#form_text", "font_scale_factor": 0.72}}]}},
-        {"pad_bottom": {"type": "panel", "size": ["100%", 6]}}]}
-    # cabeçalho: título (#title_text) à esquerda; à direita o nome do Sábio do estágio (cor do tema) e o X, tudo DENTRO da moldura
-    # 8.24.1: sem nome do Sábio no cabeçalho (a cor dourada/violeta também é usada por raças e cerimônias; "Raphael" aparecia para quem ainda tem o Grande Sábio)
-    sage_name = []
-    head = {"head": {"type": "panel", "size": ["100% - 8px", 18], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [4, 2], "layer": 4, "controls": [
-        {"title": {"type": "label", "text": "#title_text", "bindings": [{"binding_name": "#title_text"}], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [4, 1],
-                   "size": ["100% - 110px", 10], "color": [1, 1, 1], "shadow": True, "font_scale_factor": 0.9, "layer": 2}},
-        *[{f"sage{i}": lbl(nm, 0.62, col, anchor_from="right_middle", anchor_to="right_middle", offset=[-24, 1], layer=2, shadow=True, bindings=vis(ex))} for i, (nm, col, ex) in enumerate(sage_name)],
-        {"close@common.close_button": {"anchor_from": "right_middle", "anchor_to": "right_middle", "offset": [0, 0], "layer": 12}},
-        {"rule": img("textures/ui/White", ["100%", 1], keep_ratio=False, anchor_from="bottom_left", anchor_to="bottom_left", offset=[0, 2], color=[0.32, 0.36, 0.46], layer=1)}]}}
+    def text_def(dy):
+        return {"type": "stack_panel", "size": ["100% - 2px", "100%c"], "orientation": "vertical", "anchor_from": "top_left", "anchor_to": "top_left", "controls": [
+            {"text_panel": {"type": "panel", "size": ["100%", "100%c"], "controls": [
+                {"main_label": {"type": "label", "offset": [4, dy], "color": [0.92, 0.94, 0.98], "size": ["100% - 8px", "default"], "anchor_from": "top_left", "anchor_to": "top_left", "text": "#form_text", "font_scale_factor": 0.72}}]}},
+            {"pad_bottom": {"type": "panel", "size": ["100%", 6]}}]}
+    D["eth_sg_tz_text"] = text_def(3)
+    D["eth_sg_tz_text_st"] = text_def(3 - STAT_HIDE)   # 8.25: sem as 4 linhas de números (já estão no cartão)
     tsc = lambda c: {"scroll@common.scrolling_panel": dict(scroll(f"{NS}.{c}"), **{"$scroll_size": [3, "100% - 4px"]}, layer=1)}
+    # ---- cartão de status (só com o marcador STAT_ON no título)
+    rows = []
+    for i, (code, nm) in enumerate(STAT_BARS):
+        fills = [{f"f{k}": img(T(f"sgx_fill_{nm}"), [f"{k * 5}%", "100%"], keep_ratio=False, anchor_from="left_middle", anchor_to="left_middle", layer=1,
+                               bindings=vis(has(f"{STAT}§{code}§{STAT_LV[k - 1]}")),
+                               controls=[{"tip": img(T("sgx_tip"), [5, "100% + 4px"], keep_ratio=False, anchor_from="right_middle", anchor_to="center", layer=2, anims=[f"@{NS}.eth_sgx_pulse_a"])}])}
+                 for k in range(1, 21)]
+        rows.append({f"r{nm}": {"type": "panel", "size": ["100% - 58px", STAT_ROW], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [0, STAT_ROW * i], "controls": [
+            {"ic": img(T(f"sgx_i_{nm}"), [9, 9], anchor_from="left_middle", anchor_to="left_middle", offset=[0, 0], layer=2)},
+            {"bar": {"type": "panel", "size": ["100% - 13px", 8], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [12, 0], "layer": 2, "controls": [
+                {"trough": img(T("sgx_bar"), ["100%", "100%"], keep_ratio=False, layer=1)},
+                {"in": {"type": "panel", "size": ["100% - 4px", "100% - 4px"], "anchor_from": "center", "anchor_to": "center", "layer": 2, "controls": fills + [
+                    {"ticks": img(T("sgx_ticks"), ["100%", "100%"], keep_ratio=False, layer=5)}]}}]}}]}})
+    nums = {"nums": {"type": "panel", "size": [56, STAT_ROW * 4], "anchor_from": "top_right", "anchor_to": "top_right", "clips_children": True, "layer": 3, "controls": [
+        {"t": {"type": "label", "text": "#form_text", "bindings": [{"binding_name": "#form_text"}], "size": ["100%", "default"], "anchor_from": "top_right", "anchor_to": "top_right",
+               "text_alignment": "right", "color": [0.92, 0.94, 1.0], "shadow": True, "layer": 1}}]}}
+    card = {"card": {"type": "panel", "size": ["100% - 10px", STAT_ROW * 4 + 6], "anchor_from": "top_middle", "anchor_to": "top_middle", "offset": [0, 5], "layer": 3, "bindings": vis(has(STAT_ON)), "controls": [
+        {"plate": img(T("sgx_card"), ["100%", "100%"], keep_ratio=False, layer=1)},
+        {"rows": {"type": "panel", "size": ["100% - 8px", STAT_ROW * 4], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [4, 3], "layer": 2, "controls": rows + [nums]}}]}}
+    cy = 5 + STAT_ROW * 4 + 6 + 5
+    right_st = {"st": {"type": "panel", "size": ["100%", "100%"], "bindings": vis(has(STAT_ON)), "layer": 2, "controls": [card] + sgx_sep(cy) + [
+        {"ficha": {"type": "panel", "size": ["100% - 10px", f"100% - {cy + 7}px"], "anchor_from": "top_middle", "anchor_to": "top_middle", "offset": [0, cy + 4], "layer": 3, "controls": [tsc("eth_sg_tz_text_st")]}}]}}
+    right_pl = {"pl": {"type": "panel", "size": ["100% - 10px", "100% - 10px"], "anchor_from": "center", "anchor_to": "center", "bindings": vis(lacks(STAT_ON)), "layer": 3, "controls": [tsc("eth_sg_tz_text")]}}
+    H = f"100% - {SGX_TOP + SGX_BOT}px"
     D["eth_sg_form"] = {"type": "panel", "size": ["100%", "100%"], "layer": 2, "controls": [
-        {"win": {"type": "panel", "size": ["100% - 12px", "100% - 8px"], "max_size": [470, 290], "anchor_from": "center", "anchor_to": "center", "layer": 5, "controls": [
-            {"frame": img(T("tz_win"), ["100%", "100%"], keep_ratio=False, layer=2)}, head,
-            {"left": {"type": "panel", "size": [f"{TZ_SPLIT}% - 6px", "100% - 26px"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [4, 22], "layer": 3, "controls": [
-                {"bg": img(T("tz_left"), ["100%", "100%"], keep_ratio=False, layer=1)},
-                {"in": {"type": "panel", "size": ["100% - 4px", "100% - 4px"], "anchor_from": "center", "anchor_to": "center", "layer": 2, "controls": [tsc("eth_sg_tz_list")]}}]}},
-            {"right": {"type": "panel", "size": [f"{100 - TZ_SPLIT}% - 2px", "100% - 26px"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [f"{TZ_SPLIT}% - 2px", 22], "layer": 3, "controls": [
-                {"bg": img(T("tz_right"), ["100%", "100%"], keep_ratio=False, layer=1)},
-                {"box": img(T("tz_box"), ["100% - 12px", "100% - 12px"], keep_ratio=False, anchor_from="center", anchor_to="center", layer=3, controls=[
-                    {"in": {"type": "panel", "size": ["100% - 2px", "100% - 2px"], "anchor_from": "center", "anchor_to": "center", "layer": 1, "controls": [tsc("eth_sg_tz_text")]}}])}]}},
+        {"win": {"type": "panel", "size": ["100% - 8px", "100% - 6px"], "max_size": [480, 300], "anchor_from": "center", "anchor_to": "center", "layer": 5, "controls": sgx_chrome() + [
+            sgx_head(), sgx_foot("Toque numa opção para abrir  ·  deslize para rolar a ficha  ·  X fecha"),
+            {"left": {"type": "panel", "size": [f"{TZ_SPLIT}% - 10px", H], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [8, SGX_TOP], "layer": 5, "controls": [
+                {"bg": img(T("sgx_left"), ["100%", "100%"], keep_ratio=False, layer=1)},
+                {"in": {"type": "panel", "size": ["100% - 4px", "100% - 6px"], "anchor_from": "center", "anchor_to": "center", "layer": 2, "controls": [tsc("eth_sg_tz_list")]}}]}},
+            {"right": {"type": "panel", "size": [f"{100 - TZ_SPLIT}% - 8px", H], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [f"{TZ_SPLIT}% + 1px", SGX_TOP], "layer": 5, "controls": [
+                {"bg": img(T("sgx_right"), ["100%", "100%"], keep_ratio=False, layer=1)}, right_st, right_pl]}},
         ]}},
     ]}
     return D

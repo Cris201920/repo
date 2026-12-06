@@ -12,6 +12,7 @@ import { isProtectedPos } from "./arenas.js";
 import { tempestInfo } from "./tempest.js";
 import { settlementInfo } from "./settlements.js";
 import { SETTLEMENT_LIST } from "../data/factions.js";
+import { targetsNear } from "./combat.js";
 
 const Q = new Map();          // playerId -> { on, sp, fwd, idle, boom, carry, pose, poseT }
 const PROP = "etheria:sfly";
@@ -84,8 +85,7 @@ export function impact(p, sp) {
   system.runTimeout(() => { try { if (!p.isValid) return; fx(dim, "etheria:impact_ring", l); fx(dim, "etheria:fx_is_ring_smoke", l); snd(p, "random.explode", 0.7, 1.2); } catch { /* ignore */ } }, 6);
   for (let k = 1; k <= 4; k++) system.runTimeout(() => { try { for (let i = 0; i < 6; i++) { const a = i * 1.047 + k, rr = 2 + k; fx(dim, "etheria:vfx_smoke", { x: l.x + Math.cos(a) * rr, y: l.y + 0.5 + k * 0.3, z: l.z + Math.sin(a) * rr }); } } catch { /* ignore */ } }, 8 * k);
   try {
-    for (const e of dim.getEntities({ location: l, maxDistance: r + 3 })) {
-      if (e.id === p.id || e.typeId === "minecraft:item") continue;
+    for (const e of targetsNear(dim, l, r + 3, p)) {   // 10.x: mesmo filtro das magias (todos os mobs + jogadores em PvP; sem aliados/pets/itens)
       const dx = e.location.x - l.x, dz = e.location.z - l.z, dl = Math.hypot(dx, dz) || 1;
       try { e.applyDamage(Math.round(5 + sp * 7), { cause: "entityAttack", damagingEntity: p }); } catch { /* ignore */ }
       try { e.applyKnockback(dx / dl, dz / dl, 1.6 + sp, 0.55); } catch { /* ignore */ }

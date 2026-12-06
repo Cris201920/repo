@@ -7,7 +7,7 @@ import { world, system, Player } from "@minecraft/server";
 import { ctx, sl, bolt, disc, after, CIRCLE } from "./fxlib.js";
 import { setCombo, basis } from "./swordvfx.js";
 import { getStats } from "./stats.js";
-import { dealDamage, isValidTarget, markCombat } from "./combat.js";
+import { dealDamage, isValidTarget, markCombat, targetsNear } from "./combat.js";
 import { isValid } from "../core/utils.js";
 
 export const TRIDENT = "etheria:sea_dragons_trident";
@@ -51,7 +51,7 @@ function impact(p, c, at, hit, power) {
     for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; sl(c, "spark", { x: at.x, y: at.y + 0.4, z: at.z }, { dir: [Math.cos(a), 0.6, Math.sin(a)], spd: 5, acc: [0, -10, 0], drag: 1, sx: 0.05, sy: 0.3, col: i % 2 ? "bolt" : "white", life: 0.35 }); }
     snd(p, "item.trident.thunder", at, 0.8, 1.1);
     try {
-      for (const e of p.dimension.getEntities({ location: at, maxDistance: 2.8 })) if (isValidTarget(e, p)) dealDamage(p, e, atk * 0.6 * power);
+      for (const e of targetsNear(p.dimension, at, 2.8, p)) dealDamage(p, e, atk * 0.6 * power);   // 10.x: corpo inteiro (mobs grandes)
     } catch { /* ignore */ }
   });
 }

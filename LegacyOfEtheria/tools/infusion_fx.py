@@ -1,4 +1,5 @@
-# tools/infusion_fx.py - PARTÍCULAS PRÓPRIAS DAS INFUSÕES DE ESPADA (v2, 8.24: estilo anime/HQ, quadros de 64 px animados).
+# tools/infusion_fx.py - PARTÍCULAS PRÓPRIAS DAS INFUSÕES DE ESPADA (v3: + riscos esticados por velocidade, anéis empilhados, explosões;
+# usadas também pelos golpes de TODAS as espadas em systems/swordvfx.js).
 # Gera (idempotente, sempre o mesmo resultado; nada de arquivos de mod - tudo desenhado aqui):
 #   RP/textures/particle/etheria_infusion.png   atlas 1024x1024 = 16x16 células de 64 px. Animações (flipbook) ocupam 8 células seguidas
 #                                               na mesma linha; o quadro é escolhido no próprio uv (idade da partícula) - sem componente flipbook.
@@ -182,6 +183,27 @@ def dust_frame(k):
     t = k / (NF - 1); n = fbm(61, (5, 11, 21)); d = rad(0.5, 0.6, 0.5 + 0.5 * t, 0.4 + 0.4 * t)
     a = soft(d, 1.0) * (0.3 + 0.9 * n) * (1 - t ** 1.3)
     o = empty(); o[..., :3] = 0.75 + 0.25 * n[..., None]; o[..., 3] = np.clip(a, 0, 1); return o
+def nova_frame(k):
+    # v3: anel de energia que se abre com riscos radiais esticados e núcleo que se apaga (anel de choque do golpe crítico/final)
+    t = k / (NF - 1); d = rad(); ang = np.arctan2(G[0] - 0.5, G[1] - 0.5)
+    ring = ringa(d, 0.2 + 0.72 * t, 0.035 + 0.05 * t) * (1 - t ** 1.6)
+    halo = ringa(d, 0.18 + 0.66 * t, 0.12 + 0.06 * t) * 0.45 * (1 - t)
+    rng = np.random.RandomState(11); ra = rng.uniform(0, 6.283, 22); rl = rng.uniform(0.5, 1.0, 22)
+    rays = np.zeros((S, S), np.float32)
+    for a0, l0 in zip(ra, rl):
+        da = np.abs(np.angle(np.exp(1j * (ang - a0))))
+        r0, r1 = 0.1 + 0.55 * t, (0.25 + 0.75 * t) * l0 + 0.1
+        rays = np.maximum(rays, np.exp(-(da * d / 0.012) ** 2) * np.clip((d - r0) / 0.05, 0, 1) * np.clip((r1 - d) / 0.08, 0, 1))
+    core = soft(d / (0.3 * (1 - t) + 0.02), 1.5) * (1 - t) ** 2
+    return layer(WH, np.clip(ring + halo + rays * (1 - t) * 0.9 + core, 0, 1))
+def boom_frame(k):
+    # v3: explosão (bola de energia turbulenta que se abre em anel e some) - em tons de cinza, a cor vem do script
+    t = k / (NF - 1); n = fbm(23 + k, (4, 9, 19)); d = rad() / (0.45 + 0.55 * t ** 0.7)
+    body = np.clip((1 - d + (n - 0.5) * 0.5) * 3, 0, 1) * (1 - t ** 1.3)
+    hollow = np.clip(1 - soft(d / (0.75 * t + 1e-3), 1.2) * 1.4 * t, 0, 1)
+    rim = ringa(d, 0.85, 0.12) * (1 - t)
+    a = np.clip(body * hollow + rim * 0.7, 0, 1)
+    o = empty(); sh = np.clip(0.55 + 0.45 * (1 - d) + 0.3 * (n - 0.5), 0, 1); o[..., 0] = o[..., 1] = o[..., 2] = sh; o[..., 3] = a; return o
 ANIMS = [
     ("bflame", lambda k: flame_frame(k, 3, (8, 0, 18), (150, 50, 255), True)), ("fire", lambda k: flame_frame(k, 5, (255, 255, 235), (215, 215, 215), False)),
     ("smoke", lambda k: smoke_frame(k, 2)), ("bolt", lambda k: bolt_frame(k, 1, (6, 0, 12), (175, 80, 255))),
@@ -189,6 +211,7 @@ ANIMS = [
     ("frost", frost_frame), ("poison", poison_frame), ("bsplash", bloodsplash_frame), ("rift", rift_frame),
     ("swirl", swirl_frame), ("ray", ray_frame), ("portal", portal_frame), ("dust", dust_frame),
     ("boltw", lambda k: bolt_frame(k, 2, (255, 255, 255), (190, 140, 255), 4)),
+    ("nova", nova_frame), ("boom", boom_frame),
 ]
 
 # ------------------------------------------------------------------ quadros estáticos
@@ -276,6 +299,13 @@ STATIC = [
     ("wstreak", lambda: (lambda m: stack(layer(WH, gblur(m, 6) * 0.8), layer(WH, m)))(lineA([(0.5 + 0.22 * math.sin(math.pi * t) - 0.11, 0.06 + 0.88 * t) for t in [i / 30 for i in range(31)]], 5))),
     ("scorch", lambda: groundmark("scorch")), ("frostm", lambda: groundmark("frostm")), ("hexring", lambda: groundmark("hexring")),
     ("pool", lambda: groundmark("pool")), ("crack", lambda: groundmark("crack")),
+    # v3: risco de luz longo (afinando nas duas pontas), anel de energia, orbe brilhante, reflexo anamórfico, lasca e brilho metálico
+    ("streak", lambda: layer(WH, np.clip(np.exp(-((G[1] - 0.5) / 0.035) ** 2) * np.clip(np.sin(np.pi * G[0]), 0, 1) ** 1.5 + np.exp(-((G[1] - 0.5) / 0.12) ** 2) * np.clip(np.sin(np.pi * G[0]), 0, 1) ** 3 * 0.45, 0, 1))),
+    ("ring_e", lambda: (lambda d: layer(WH, np.clip(ringa(d, 0.8, 0.045) + ringa(d, 0.76, 0.16) * 0.4 + ringa(d, 0.84, 0.02) * 0.5, 0, 1)))(rad())),
+    ("orb_g", lambda: (lambda d: layer(WH, np.clip(soft(d / 0.42, 2.2) + soft(d, 1.6) * 0.55 + ringa(d, 0.5, 0.05) * 0.35, 0, 1)))(rad())),
+    ("flare", lambda: layer(WH, np.clip(soft(rad(sx=1.0, sy=0.07), 1.2) + soft(rad(sx=0.3, sy=0.3), 2.5) + soft(rad(sx=0.05, sy=0.6), 1.5) * 0.7, 0, 1))),
+    ("chip", lambda: (lambda p: stack(layer((60, 50, 40), gblur(p, 2) * 0.6), layer(WH, p)))(polyA([(0.3, 0.2), (0.72, 0.3), (0.8, 0.62), (0.5, 0.85), (0.22, 0.6)]))),
+    ("glint", lambda: layer(WH, np.clip(soft(rad(sx=0.18, sy=0.18), 2) + soft(rad(sx=0.04, sy=1.0), 1.8) + soft(rad(sx=1.0, sy=0.04), 1.8) + 0.5 * soft(rad(sx=0.03, sy=0.6, rot=math.pi / 4), 1.8) + 0.5 * soft(rad(sx=0.6, sy=0.03, rot=math.pi / 4), 1.8), 0, 1))),
     ("rune", lambda: (lambda m: stack(layer(WH, gblur(m, 5)), layer(WH, m)))(np.clip(ringa(rad(), 0.85, 0.025) + ringa(rad(), 0.55, 0.02) + sum(lineA(hex_pts(0.5, 0.5, 0.36, r), 3, True) for r in (0, 30)), 0, 1))),
 ]
 
@@ -309,20 +339,22 @@ def tint(age, ft, rings=False):
     fl = f"(v.flk>0?(0.45+0.55*math.sin({age}*v.flk*360+{R2}*360)):1)"
     alpha = f"{sel('v.a', 'v.ab')}*math.min(1,{age}*v.fin)*(1-math.pow({ft},v.fo))*{fl}"
     return [sel(cA[0], "v.r2"), sel(cA[1], "v.g2"), sel(cA[2], "v.b2"), alpha]
-def appearance(age, ft, mdir):
+def appearance(age, ft, mdir, spd="0"):
+    # v3: v.str alonga o quadro na direção do movimento proporcional à velocidade atual (riscos/faíscas esticadas); 0 = sem alongamento
     base = sel("v.sza", "v.szb") + f"*(1-v.szj+2*v.szj*{R3})*(1+v.grow*{ft})"
+    stretch = f"(1+v.str*({spd}))"
     up = [f"v.wb*({R1}-0.5)", "1", f"v.wb*({R2}-0.5)"]
     rnd = [f"math.cos({R1}*360+v.spin*{age})", f"math.sin({R1}*360+v.spin*{age})", f"math.sin({R2}*360)*0.6"]
     dm = sel("v.dma", "v.dmb")
     dirs = [f"(({dm})<0.5?({up[i]}):((({dm})<1.5)?({mdir[i]}):({rnd[i]})))" for i in range(3)]
     return {
         "minecraft:particle_appearance_billboard": {
-            "size": [base, f"{base}*{sel('v.aspa', 'v.aspb')}"], "facing_camera_mode": "lookat_direction",
+            "size": [base, f"{base}*{sel('v.aspa', 'v.aspb')}*{stretch}"], "facing_camera_mode": "lookat_direction",
             "direction": {"mode": "custom", "custom_direction": dirs},
             "uv": {"texture_width": TS * COLS, "texture_height": TS * COLS, "uv": uv_exprs(age, ft), "uv_size": [TS, TS]}},
         "minecraft:particle_appearance_tinting": {"color": tint(age, ft)},
     }
-def effect(ident, add, life_expr, pos, age, ft, mdir, app=None, rot=None):
+def effect(ident, add, life_expr, pos, age, ft, mdir, app=None, rot=None, spd="0"):
     mp = {"relative_position": pos}
     if rot: mp["rotation"] = rot
     comps = {
@@ -332,7 +364,7 @@ def effect(ident, add, life_expr, pos, age, ft, mdir, app=None, rot=None):
         "minecraft:particle_lifetime_expression": {"max_lifetime": life_expr},
         "minecraft:particle_motion_parametric": mp,
     }
-    comps.update(app or appearance(age, ft, mdir))
+    comps.update(app or appearance(age, ft, mdir, spd))
     return {"format_version": "1.10.0", "particle_effect": {"description": {"identifier": ident, "basic_render_parameters": {
         "material": "particles_add" if add else "particles_blend", "texture": TEX}}, "components": comps}}
 
@@ -342,14 +374,17 @@ def blade(ident, add):
     # mão -> ponta: T = tlo..thi; espiral em volta (swl °/s, raio rad + swr*idade); sobe (rise), cai (gy), deriva (vx,vz)
     T = f"(v.tlo+(v.thi-v.tlo)*{R1})"; ang = f"({R2}*360+v.swl*{AGE})"; rr = f"(v.rad*(0.25+0.75*{R3})+v.swr*{AGE})"
     pos = [f"v.bx*{T}+math.cos({ang})*{rr}+v.vx*{AGE}", f"v.by*{T}+({R3}-0.5)*v.rad*0.8+v.rise*{AGE}-0.5*v.gy*{AGE}*{AGE}", f"v.bz*{T}+math.sin({ang})*{rr}+v.vz*{AGE}"]
-    return effect(ident, add, "v.life*(0.7+0.3*" + R2 + ")", pos, AGE, FT, ["v.bx", "v.by+0.001", "v.bz"])
+    return effect(ident, add, "v.life*(0.7+0.3*" + R2 + ")", pos, AGE, FT, ["v.bx", "v.by+0.001", "v.bz"], spd=f"math.abs(v.rise-v.gy*{AGE})")
 def arc(ident, add):
     # meia-lua no plano (F, S): ângulo a0->a1 em sweep s (cada partícula aparece quando a varredura passa por ela), raio r ± w, afasta-se (drift)
-    A = f"(v.a0+(v.a1-v.a0)*{R1})"; ae = f"math.max(0,{AGE}-{R1}*v.sweep)"; Rr = f"(v.r+v.w*({R2}-0.5)+v.drift*{ae})"
-    pos = [f"(v.fx*math.cos({A})+v.sx*math.sin({A}))*{Rr}", f"(v.fy*math.cos({A})+v.sy*math.sin({A}))*{Rr}+v.rise*{ae}-0.5*v.gy*{ae}*{ae}", f"(v.fz*math.cos({A})+v.sz*math.sin({A}))*{Rr}"]
+    # v3: v.tsw (graus/s, com o sinal do corte) faz a partícula CONTINUAR correndo pelo arco depois de nascer (riscos que seguem o corte);
+    #     v.nst > 1 empilha a mesma volta em nst anéis deslocados ao longo de (kx,ky,kz) (anéis de energia em volta da lâmina)
+    ae = f"math.max(0,{AGE}-{R1}*v.sweep)"; A = f"(v.a0+(v.a1-v.a0)*{R1}+v.tsw*{ae})"; Rr = f"(v.r+v.w*({R2}-0.5)+v.drift*{ae})"
+    stk = f"((v.nst>1)?(math.mod(math.floor({R1}*997),v.nst)/(v.nst-1)):0)"
+    pos = [f"(v.fx*math.cos({A})+v.sx*math.sin({A}))*{Rr}+v.kx*{stk}", f"(v.fy*math.cos({A})+v.sy*math.sin({A}))*{Rr}+v.rise*{ae}-0.5*v.gy*{ae}*{ae}+v.ky*{stk}", f"(v.fz*math.cos({A})+v.sz*math.sin({A}))*{Rr}+v.kz*{stk}"]
     tang = [f"(v.sx*math.cos({A})-v.fx*math.sin({A}))", f"(v.sy*math.cos({A})-v.fy*math.sin({A})+0.001)", f"(v.sz*math.cos({A})-v.fz*math.sin({A}))"]
     ft = f"math.min(1,{ae}/v.life)"
-    e = effect(ident, add, "v.life+v.sweep", pos, ae, ft, tang)
+    e = effect(ident, add, "v.life+v.sweep", pos, ae, ft, tang, spd=f"(math.abs(v.tsw)*v.r/57.3+math.abs(v.drift))")
     c = e["particle_effect"]["components"]["minecraft:particle_appearance_tinting"]["color"]
     c[3] = f"({AGE}<{R1}*v.sweep?0:({c[3]}))"
     return e
@@ -363,7 +398,7 @@ def burst(ident, add):
     j = f"(1-v.rj+v.rj*{R3})"
     d = f"(v.rad*{j}+v.spd*{j}*{AGE}*(1-0.5*v.drag*{AGE}/{LT}))"
     pos = [f"{D[0]}*{d}", f"{D[1]}*{d}+v.oy+v.hgt*{R3}+v.rise*{AGE}-0.5*v.gy*{AGE}*{AGE}", f"{D[2]}*{d}"]
-    return effect(ident, add, "v.life*(0.75+0.25*" + R2 + ")", pos, AGE, FT, [D[0], f"({D[1]}-v.gy*{AGE}*0.15)", D[2]])
+    return effect(ident, add, "v.life*(0.75+0.25*" + R2 + ")", pos, AGE, FT, [D[0], f"({D[1]}-v.gy*{AGE}*0.15)", D[2]], spd=f"(math.abs(v.spd*{j}*(1-v.drag*{AGE}/{LT}))+math.abs(v.gy*{AGE}))")
 def ring(ident, add):
     # deitado no chão: espalhado num disco de raio rad, gira (spin), cresce (grow); animação pela vida
     pos = [f"math.cos({R1}*360)*v.rad*{R2}", "v.oy", f"math.sin({R1}*360)*v.rad*{R2}"]

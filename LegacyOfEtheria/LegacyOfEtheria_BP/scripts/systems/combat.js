@@ -11,15 +11,25 @@ import { fx } from "./fx.js";
 import { BOSS_BY_TYPE } from "../data/bosses.js";
 import { infusedHit } from "./infusion.js";
 import { pressureMul } from "./power.js";
+import { HITBOX } from "../data/hitboxes.gen.js";
 
 const lastCombat = new Map(); // playerId -> tick
 export function markCombat(player) { if (!inCombat(player)) { try { sysSay(player, "combat", "start"); } catch { /* ignore */ } } lastCombat.set(player.id, Date.now()); }
 export function inCombat(player) { return Date.now() - (lastCombat.get(player.id) ?? 0) < 5000; }
 
-const NON_TARGET = new Set(["minecraft:villager", "minecraft:villager_v2", "minecraft:wandering_trader", "minecraft:iron_golem", "minecraft:armor_stand", "minecraft:item", "minecraft:xp_orb", "minecraft:cat"]);
+// 10.x ("os ataques acertam TODOS os mobs e até os players"): aldeões, golens, gatos, peixes, morcegos e demais mobs vivos agora são alvo.
+// Ficam de fora só o que não é criatura (suporte de armadura, itens, orbes, projéteis, veículos, visuais etheria:vfx_*), os NPCs do addon,
+// aliados (tag ALLY_TAG/etheria_npc, invocações), os bichos domados pelo próprio jogador (ou por alguém da equipe / com PvP desligado)
+// e a montaria/passageiro do próprio conjurador.
+const NON_TARGET = new Set(["minecraft:armor_stand", "minecraft:item", "minecraft:xp_orb", "minecraft:painting", "minecraft:leash_knot", "minecraft:boat", "minecraft:chest_boat",
+  "minecraft:minecart", "minecraft:chest_minecart", "minecraft:hopper_minecart", "minecraft:tnt_minecart", "minecraft:command_block_minecart", "minecraft:arrow", "minecraft:thrown_trident",
+  "minecraft:snowball", "minecraft:egg", "minecraft:ender_pearl", "minecraft:fireball", "minecraft:small_fireball", "minecraft:dragon_fireball", "minecraft:wither_skull",
+  "minecraft:wither_skull_dangerous", "minecraft:shulker_bullet", "minecraft:llama_spit", "minecraft:fishing_hook", "minecraft:lightning_bolt", "minecraft:area_effect_cloud",
+  "minecraft:falling_block", "minecraft:tnt", "minecraft:fireworks_rocket", "minecraft:splash_potion", "minecraft:lingering_potion", "minecraft:xp_bottle", "minecraft:evocation_fang",
+  "minecraft:eye_of_ender_signal", "minecraft:wind_charge_projectile", "minecraft:breeze_wind_charge_projectile", "minecraft:npc", "minecraft:agent", "minecraft:tripod_camera"]);
 // ---------------------------------------------------------------- PvP (guerras entre jogadores)
-// Antes (6.1 a 6.15.0) toda habilidade/golpe ignorava jogadores. Agora jogadores são alvos válidos quando o PvP está LIGADO (padrão),
-// exceto: o próprio conjurador, quem está em criativo/espectador, quem tem a tag "etheria_nopvp" e jogadores da MESMA EQUIPE (tag "etheria_team_<nome>").
+// Jogadores são alvos válidos quando o PvP está LIGADO (padrão; !pvp on|off), exceto: o próprio conjurador, espectadores, quem tem a tag
+// "etheria_nopvp" e jogadores da MESMA EQUIPE (tag "etheria_team_<nome>"). Criativo NÃO impede o golpe (o jogo é quem ignora o dano).
 const PVP_KEY = "etheria:pvp";
 let pvpCache;
 export function pvpOn() {
@@ -31,22 +41,94 @@ export function teamOf(p) { try { const t = p.getTags().find((x) => x.startsWith
 export function setTeam(p, name) {
   try { for (const t of p.getTags()) if (t.startsWith("etheria_team_")) p.removeTag(t); if (name) p.addTag("etheria_team_" + name.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 16)); } catch { /* ignore */ }
 }
+const isPlayer = (e) => { try { return e instanceof Player || e?.typeId === "minecraft:player"; } catch { return false; } };
+const sameTeam = (a, b) => { const t = teamOf(a); return !!t && t === teamOf(b); };
 function pvpTarget(e, caster) {
-  if (!pvpOn() || !(caster instanceof Player)) return false;
+  if (!pvpOn() || !isPlayer(caster)) return false;
   try {
-    const g = e.getGameMode?.(); if (g === "creative" || g === "spectator") return false;
+    if (String(e.getGameMode?.() ?? "").toLowerCase() === "spectator") return false;
     if (e.hasTag("etheria_nopvp")) return false;
-    const a = teamOf(caster); if (a && a === teamOf(e)) return false;
-    return !!healthComp(e);
+    return !sameTeam(caster, e);
   } catch { return false; }
 }
+/** bicho domado do conjurador (ou de alguém da equipe dele, ou de qualquer jogador com o PvP desligado) */
+function ownPet(e, caster) {
+  let owner; try { const t = e.getComponent("minecraft:tameable"); owner = t?.tamedToPlayerId ?? t?.tamedToPlayer?.id; } catch { return false; }
+  if (!owner) return false;
+  if (owner === caster?.id || !pvpOn()) return true;
+  try { const o = world.getAllPlayers().find((p) => p.id === owner); return !!o && sameTeam(caster, o); } catch { return false; }
+}
+/** montaria do conjurador ou quem está montado nele */
+function mountLinked(e, caster) {
+  try { const m = caster.getComponent("minecraft:riding")?.entityRidingOn; if (m && m.id === e.id) return true; } catch { /* ignore */ }
+  try { const m = e.getComponent("minecraft:riding")?.entityRidingOn; if (m && m.id === caster.id) return true; } catch { /* ignore */ }
+  return false;
+}
+const living = (e) => { if (healthComp(e)) return true; try { return !!e.matches?.({ families: ["mob"] }); } catch { return false; } };
 export function isValidTarget(e, caster) {
-  if (!isValid(e) || e === caster) return false;
-  if (e instanceof Player) return pvpTarget(e, caster);
-  const id = e.typeId;
+  if (!isValid(e)) return false;
+  try { if (e === caster || (caster && e.id === caster.id)) return false; } catch { return false; }
+  if (isPlayer(e)) return pvpTarget(e, caster);
+  const id = e.typeId ?? "";
   if (NON_TARGET.has(id) || id.startsWith("etheria:npc_") || id.startsWith("etheria:vfx_")) return false;   // 6.65: visuais 3D das magias nunca são alvo
-  try { if (e.hasTag(ALLY_TAG)) return false; } catch { return false; }
-  return !!healthComp(e);
+  try { if (e.hasTag(ALLY_TAG) || e.hasTag("etheria_npc")) return false; } catch { return false; }
+  if (caster && (ownPet(e, caster) || mountLinked(e, caster))) return false;
+  return living(e);
+}
+
+// ---------------------------------------------------------------- caixa de acerto (corpo inteiro, não só os pés)
+// Tamanhos: data/hitboxes.gen.js (tools/hitboxes.py, mobs do addon) + vanilla abaixo; × minecraft:scale ativo (filhotes, dragões que crescem).
+// Sem tabela: altura pela posição da cabeça.
+const VANILLA_BOX = {
+  "minecraft:player": [0.6, 1.8], "minecraft:ender_dragon": [16, 8], "minecraft:wither": [1, 3.5], "minecraft:ghast": [4, 4], "minecraft:happy_ghast": [4, 4],
+  "minecraft:elder_guardian": [2, 2], "minecraft:guardian": [0.85, 0.85], "minecraft:ravager": [1.95, 2.2], "minecraft:warden": [0.9, 2.9], "minecraft:iron_golem": [1.4, 2.9],
+  "minecraft:snow_golem": [0.4, 1.8], "minecraft:sniffer": [1.9, 1.75], "minecraft:camel": [1.7, 2.375], "minecraft:horse": [1.4, 1.6], "minecraft:donkey": [1.4, 1.6],
+  "minecraft:mule": [1.4, 1.6], "minecraft:skeleton_horse": [1.4, 1.6], "minecraft:zombie_horse": [1.4, 1.6], "minecraft:llama": [0.9, 1.87], "minecraft:trader_llama": [0.9, 1.87],
+  "minecraft:slime": [2.08, 2.08], "minecraft:magma_cube": [2.08, 2.08], "minecraft:enderman": [0.6, 2.9], "minecraft:spider": [1.4, 0.9], "minecraft:cave_spider": [0.7, 0.5],
+  "minecraft:polar_bear": [1.3, 1.4], "minecraft:hoglin": [1.4, 1.4], "minecraft:zoglin": [1.4, 1.4], "minecraft:strider": [0.9, 1.7], "minecraft:squid": [0.95, 0.95],
+  "minecraft:glow_squid": [0.95, 0.95], "minecraft:dolphin": [0.9, 0.6], "minecraft:turtle": [1.2, 0.4], "minecraft:bat": [0.5, 0.9], "minecraft:phantom": [0.9, 0.5],
+  "minecraft:cod": [0.5, 0.3], "minecraft:salmon": [0.5, 0.5], "minecraft:tropicalfish": [0.4, 0.4], "minecraft:pufferfish": [0.8, 0.8], "minecraft:axolotl": [0.75, 0.42],
+  "minecraft:cow": [0.9, 1.3], "minecraft:mooshroom": [0.9, 1.3], "minecraft:pig": [0.9, 0.9], "minecraft:sheep": [0.9, 1.3], "minecraft:goat": [0.9, 1.3], "minecraft:chicken": [0.6, 0.8],
+  "minecraft:villager": [0.6, 1.9], "minecraft:villager_v2": [0.6, 1.9], "minecraft:wandering_trader": [0.6, 1.9], "minecraft:cat": [0.6, 0.7], "minecraft:wolf": [0.6, 0.8],
+  "minecraft:shulker": [1, 1], "minecraft:blaze": [0.5, 1.8], "minecraft:breeze": [0.6, 1.77], "minecraft:creaking": [0.9, 2.7], "minecraft:armadillo": [0.7, 0.65],
+};
+/** {w, h} da caixa de acerto em blocos */
+export function hitBox(e) {
+  let b = HITBOX[e?.typeId] ?? VANILLA_BOX[e?.typeId], w, h;
+  if (b) {
+    let sc = 1; try { const v = e.getComponent("minecraft:scale")?.value; if (v > 0) sc = v; } catch { /* ignore */ }
+    w = b[0] * sc; h = b[1] * sc;
+  } else {
+    h = 1.8; try { const hy = e.getHeadLocation().y - e.location.y; if (hy > 0.05) h = hy * 1.12 + 0.1; } catch { /* ignore */ }
+    w = Math.min(4, Math.max(0.5, h * 0.55));
+  }
+  return { w: Math.max(0.3, w), h: Math.max(0.3, h) };
+}
+/** centro do corpo (location + altura/2) */
+export function hitCenter(e) { const l = e.location, { h } = hitBox(e); return { x: l.x, y: l.y + h / 2, z: l.z }; }
+/** distância de um ponto até a caixa de acerto do mob (0 = dentro) */
+export function boxDist(p, e) {
+  const l = e.location, { w, h } = hitBox(e), hw = w / 2;
+  const dx = Math.max(0, Math.abs(p.x - l.x) - hw), dz = Math.max(0, Math.abs(p.z - l.z) - hw);
+  const dy = p.y < l.y ? l.y - p.y : p.y > l.y + h ? p.y - (l.y + h) : 0;
+  return Math.hypot(dx, dy, dz);
+}
+const PAD = 14;   // a busca nativa mede até os PÉS: folga para achar o pé de um dragão de 16 blocos cujo corpo já está no raio
+/** TODOS os alvos válidos cujo CORPO está a até `radius` de `center` (mobs de qualquer tipo + jogadores com PvP). Ordenados do mais perto.
+ *  opts: { limit, exclude: Set de ids, filter(e) } */
+export function targetsNear(dim, center, radius, caster, opts = {}) {
+  let list = [];
+  try { list = dim.getEntities({ location: center, maxDistance: radius + PAD }); } catch { return []; }
+  const out = [];
+  for (const e of list) {
+    let d; try { if (opts.exclude?.has?.(e.id)) continue; d = boxDist(center, e); } catch { continue; }
+    if (d > radius || !isValidTarget(e, caster)) continue;
+    if (opts.filter && !opts.filter(e)) continue;
+    out.push([e, d]);
+  }
+  out.sort((a, b) => a[1] - b[1]);
+  const r = out.map((a) => a[0]);
+  return opts.limit > 0 ? r.slice(0, opts.limit) : r;
 }
 
 /** Aplica dano de habilidade/efeito creditando o atacante (para XP, drops e quests). */

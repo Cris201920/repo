@@ -27,23 +27,23 @@
    },
    "minecraft:particle_motion_parametric": {
     "relative_position": [
-     "(v.fx*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1))+v.sx*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1)))*(v.r+v.w*(v.particle_random_2-0.5)+v.drift*math.max(0,v.particle_age-v.particle_random_1*v.sweep))",
-     "(v.fy*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1))+v.sy*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1)))*(v.r+v.w*(v.particle_random_2-0.5)+v.drift*math.max(0,v.particle_age-v.particle_random_1*v.sweep))+v.rise*math.max(0,v.particle_age-v.particle_random_1*v.sweep)-0.5*v.gy*math.max(0,v.particle_age-v.particle_random_1*v.sweep)*math.max(0,v.particle_age-v.particle_random_1*v.sweep)",
-     "(v.fz*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1))+v.sz*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1)))*(v.r+v.w*(v.particle_random_2-0.5)+v.drift*math.max(0,v.particle_age-v.particle_random_1*v.sweep))"
+     "(v.fx*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))+v.sx*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep))))*(v.r+v.w*(v.particle_random_2-0.5)+v.drift*math.max(0,v.particle_age-v.particle_random_1*v.sweep))+v.kx*((v.nst>1)?(math.mod(math.floor(v.particle_random_1*997),v.nst)/(v.nst-1)):0)",
+     "(v.fy*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))+v.sy*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep))))*(v.r+v.w*(v.particle_random_2-0.5)+v.drift*math.max(0,v.particle_age-v.particle_random_1*v.sweep))+v.rise*math.max(0,v.particle_age-v.particle_random_1*v.sweep)-0.5*v.gy*math.max(0,v.particle_age-v.particle_random_1*v.sweep)*math.max(0,v.particle_age-v.particle_random_1*v.sweep)+v.ky*((v.nst>1)?(math.mod(math.floor(v.particle_random_1*997),v.nst)/(v.nst-1)):0)",
+     "(v.fz*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))+v.sz*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep))))*(v.r+v.w*(v.particle_random_2-0.5)+v.drift*math.max(0,v.particle_age-v.particle_random_1*v.sweep))+v.kz*((v.nst>1)?(math.mod(math.floor(v.particle_random_1*997),v.nst)/(v.nst-1)):0)"
     ]
    },
    "minecraft:particle_appearance_billboard": {
     "size": [
      "((v.particle_random_4<v.mix)?(v.szb):(v.sza))*(1-v.szj+2*v.szj*v.particle_random_3)*(1+v.grow*math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)/v.life))",
-     "((v.particle_random_4<v.mix)?(v.szb):(v.sza))*(1-v.szj+2*v.szj*v.particle_random_3)*(1+v.grow*math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)/v.life))*((v.particle_random_4<v.mix)?(v.aspb):(v.aspa))"
+     "((v.particle_random_4<v.mix)?(v.szb):(v.sza))*(1-v.szj+2*v.szj*v.particle_random_3)*(1+v.grow*math.min(1,math.max(0,v.particle_age-v.particle_random_1*v.sweep)/v.life))*((v.particle_random_4<v.mix)?(v.aspb):(v.aspa))*(1+v.str*((math.abs(v.tsw)*v.r/57.3+math.abs(v.drift))))"
     ],
     "facing_camera_mode": "lookat_direction",
     "direction": {
      "mode": "custom",
      "custom_direction": [
-      "((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<0.5?(v.wb*(v.particle_random_1-0.5)):(((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<1.5)?((v.sx*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1))-v.fx*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1)))):(math.cos(v.particle_random_1*360+v.spin*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))))",
-      "((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<0.5?(1):(((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<1.5)?((v.sy*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1))-v.fy*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1))+0.001)):(math.sin(v.particle_random_1*360+v.spin*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))))",
-      "((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<0.5?(v.wb*(v.particle_random_2-0.5)):(((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<1.5)?((v.sz*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1))-v.fz*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1)))):(math.sin(v.particle_random_2*360)*0.6)))"
+      "((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<0.5?(v.wb*(v.particle_random_1-0.5)):(((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<1.5)?((v.sx*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))-v.fx*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep))))):(math.cos(v.particle_random_1*360+v.spin*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))))",
+      "((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<0.5?(1):(((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<1.5)?((v.sy*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))-v.fy*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))+0.001)):(math.sin(v.particle_random_1*360+v.spin*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))))",
+      "((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<0.5?(v.wb*(v.particle_random_2-0.5)):(((((v.particle_random_4<v.mix)?(v.dmb):(v.dma)))<1.5)?((v.sz*math.cos((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep)))-v.fz*math.sin((v.a0+(v.a1-v.a0)*v.particle_random_1+v.tsw*math.max(0,v.particle_age-v.particle_random_1*v.sweep))))):(math.sin(v.particle_random_2*360)*0.6)))"
      ]
     },
     "uv": {
