@@ -761,7 +761,8 @@ def tz_defs():
             {"main_label": {"type": "label", "offset": [4, 3], "color": [0.92, 0.94, 0.98], "size": ["100% - 8px", "default"], "anchor_from": "top_left", "anchor_to": "top_left", "text": "#form_text", "font_scale_factor": 0.72}}]}},
         {"pad_bottom": {"type": "panel", "size": ["100%", 6]}}]}
     # cabeçalho: título (#title_text) à esquerda; à direita o nome do Sábio do estágio (cor do tema) e o X, tudo DENTRO da moldura
-    sage_name = [("GRANDE SÁBIO", [0.55, 0.95, 1.0], AND(lacks("§t§r"), lacks("§t§c"))), ("RAPHAEL", [1.0, 0.84, 0.35], has("§t§r")), ("CIEL", [0.85, 0.65, 1.0], has("§t§c"))]
+    # 8.24.1: sem nome do Sábio no cabeçalho (a cor dourada/violeta também é usada por raças e cerimônias; "Raphael" aparecia para quem ainda tem o Grande Sábio)
+    sage_name = []
     head = {"head": {"type": "panel", "size": ["100% - 8px", 18], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [4, 2], "layer": 4, "controls": [
         {"title": {"type": "label", "text": "#title_text", "bindings": [{"binding_name": "#title_text"}], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [4, 1],
                    "size": ["100% - 110px", 10], "color": [1, 1, 1], "shadow": True, "font_scale_factor": 0.9, "layer": 2}},
