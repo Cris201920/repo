@@ -46,3 +46,5 @@ LegacyOfEtheria_RP/textures/attachable/w_shadow_scythe.png
 
 # 9.3 - ladrilhos das estruturas grandes (derivados das originais; regerar com tools/wg_tiles.py — o build.sh já faz)
 LegacyOfEtheria_BP/structures/etheria_t/
+# texturas de reserva geradas por tools/fill_missing_textures.py (o build.sh regera o que faltar)
+LegacyOfEtheria_RP/textures/entity/tensura/race/tail_6.png

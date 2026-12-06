@@ -3,6 +3,9 @@
 # 8.x: + LegacyOfEtheria_SageUI.mcpack — visual OPCIONAL do Grande Sábio (telas verdes). Antes de empacotar, a cópia do server_form.json dele é
 # refeita a partir do principal e validada (tools/gen_sage_ui.py --sync); se a validação falhar, o pacote opcional fica FORA do .mcaddon.
 cd "$(dirname "$0")" && mkdir -p dist && rm -f dist/*.mcaddon dist/*.mcpack
+# texturas/modelos de reserva desenhados por código para o que o RP referencia e não existe (eram derivados de jars, fora do git);
+# só cria o que falta — se os originais estiverem na pasta, eles ganham
+python3 tools/fill_missing_textures.py || true
 SAGEUI=""
 if false && [ -d LegacyOfEtheria_SageUI ]; then   # 8.12: o visual do Sábio agora está DENTRO do pacote principal (RP/ui/server_form.json + textures/ui/etheria_sg); o pacote opcional não é mais gerado
   if python3 tools/gen_sage_ui.py --sync; then SAGEUI=LegacyOfEtheria_SageUI; else echo "AVISO: Sábio UI não passou na validação — fora do pacote."; fi
