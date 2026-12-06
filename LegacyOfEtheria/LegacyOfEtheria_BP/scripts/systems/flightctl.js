@@ -69,7 +69,7 @@ export function readInput(c, v, cfg, mvHint = null) {
       const kk = c.dirx || c.dirz ? 0.4 : 1; const nx = c.dirx + (rx / r - c.dirx) * kk, nz = c.dirz + (rz / r - c.dirz) * kk;
       const nl = Math.hypot(nx, nz) || 1; c.dirx = nx / nl; c.dirz = nz / nl;
     }
-  } else if (c.mv && ++c.offT >= cfg.inputOff) { c.mv = false; c.acc = 0; }
+  } else if (c.mv && !(bump && Math.hypot(c.hx[0], c.hz[0]) > 1) && ++c.offT >= cfg.inputOff) { c.mv = false; c.acc = 0; }   // super voo: pacote atrasado não conta como soltar
   if (c.mv && !c.dirx && !c.dirz) c.mv = false;
   return { moving: c.mv, dx: c.dirx, dz: c.dirz, bump, mx: v.x, mz: v.z };
 }

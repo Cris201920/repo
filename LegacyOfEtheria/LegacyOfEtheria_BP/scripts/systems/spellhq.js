@@ -140,8 +140,7 @@ export function hqRelease(h, v, T_ = 0) {
   }
   const ctx = { from, at, dir, len, Ts, B, pos: v.pos ?? from };
   (REL[st] ?? REL.fly)(h, ctx, v);
-  const hitT = st === "self" || st === "wave" ? Math.max(1, T_) : Math.max(1, T_);
-  after(hitT, () => hqImpact(h, at, ctx));
+  after(Math.max(1, T_), () => hqImpact(h, at, ctx));
 }
 const REL = {
   fly(h, x) {
@@ -220,9 +219,9 @@ export function hqImpact(h, at, x = {}) {
   const { F, S, tier } = h, st = h.style;
   const R = st === "slash" || st === "combo" || st === "breath" ? Math.min(h.R, 2.5) * 0.9 : st === "beam" || st === "blade" || st === "chain" ? Math.max(1.4, h.R * 1.2) : h.R;
   const gy = st === "self" || st === "wave" ? Math.floor(at.y + 0.01) : groundY(h, at), onGround = gy !== null && at.y - gy < 3.2;
-  const g = onGround ? V(at.x, gy + 0.05, at.z) : at, mid = up(at, st === "self" || st === "wave" ? 0.8 : 0.2);
-  // 1) clarão + raios de luz
-  E(h, "burst", mid, { ...cc(F.hot, F.main), life: 0.22, dist: 0, size: clamp(1.4 * S + R * 0.35, 1.2, 9), t1: T.glow, t2: T.flare8, mix: 0.4, fo: 1.2 }, 3);
+  const self = st === "self" || st === "wave", g = onGround ? V(at.x, gy + 0.05, at.z) : at, mid = up(at, self ? 0.3 : 0.2);
+  // 1) clarão + raios de luz (centrado no conjurador = pequeno e rente ao chão, para não cegar a câmera em primeira pessoa)
+  E(h, "burst", mid, { ...cc(F.hot, F.main), life: 0.22, dist: 0, size: self ? 1.3 : clamp(1.4 * S + R * 0.3, 1.2, 7), t1: T.glow, t2: T.flare8, mix: 0.4, fo: 1.2 }, 3);
   E(h, "sparks", mid, { ...cc(F.hot, F.main), life: 0.3, dist: (1 + R * 0.45) * S, size: 0.11 * S, str: 5, fy: 0.9, up: 0.15, t1: T.streak, t2: T.spark, mix: 0.4 }, 16);
   // 2) onda de choque deitada no chão do tamanho da área real + anel do elemento
   if (onGround) {
@@ -283,9 +282,9 @@ const IMP = {
   },
   light(h, at, g, R) {
     const H = 9 + h.tier * 4;
-    E(h, "line", g, { ...cc(h.F.hot, h.F.main), life: 0.85, lx: 0, ly: H, lz: 0, sweep: 0.15, jit: R * 0.22, size: 0.85 * h.S, grow: 0.2, t1: T.glow, t2: T.ray, mix: 0.35, fo: 1.4 }, 44);
-    E(h, "burst", up(g, 1.2), { ...cc(h.F.hot, h.F.main), life: 0.45, dist: 0, size: 2.4 * h.S, t1: T.cross, t2: T.cross, a: 0.95, fo: 1.5 }, 2);
-    E(h, "flat", up(g, 0.03), { ...cc(h.F.main, h.F.sec), life: 1.4, s0: R * 1.4, s1: R * 1.9, t1: T.glow, a: 0.55, hold: 0.4 });
+    E(h, "line", g, { ...cc(h.F.hot, h.F.main), life: 0.85, lx: 0, ly: H, lz: 0, sweep: 0.15, jit: R * 0.22, size: 0.6 * h.S, grow: 0.2, t1: T.glow, t2: T.ray, mix: 0.35, fo: 1.4 }, 44);
+    E(h, "burst", up(g, 1.2), { ...cc(h.F.hot, h.F.main), life: 0.45, dist: 0, size: 1.8 * h.S, t1: T.cross, t2: T.cross, a: 0.95, fo: 1.5 }, 2);
+    E(h, "flat", up(g, 0.03), { ...cc(h.F.main, h.F.sec), life: 1.4, s0: R * 1.4, s1: R * 1.9, t1: T.glow, a: 0.35, hold: 0.4 });
     if (h.tier >= 1) E(h, "swirl", g, { ...cc(h.F.hot, h.F.main), life: 2.0, r0: R * 0.2, r1: R * 0.9, h0: 3.5, h1: 0, lin: 1, stag: 0.6, sw: 50, size: 0.3 * h.S, spin: 90, t1: T.feather, t2: T.star, mix: 0.4 }, 16);
     if (h.tier >= 2) meteors(h, g, R, [T.ray, T.streak]);
   },
@@ -298,7 +297,7 @@ const IMP = {
     E(h, "swirl", g, { ...cc(h.F.hot, h.F.main), life: 1.8, r0: R * 0.1, r1: R * 0.8, h0: 0, h1: 1.6, lin: 1, stag: 0.9, size: 0.2 * h.S, t1: T.bubble, t2: T.goo, mix: 0.3, fo: 6 }, 22);
   },
   space(h, at, g, R) {
-    E(h, "burst", up(at, 0.6), { ...cc(h.F.hot, h.F.main), life: 0.7, dist: 0.2, size: (1.6 + R * 0.35) * h.S, spin: 30, t1: T.crack, t2: T.crack, a: 1, fo: 3 }, 3);
+    E(h, "burst", up(at, 0.6), { ...cc(h.F.hot, h.F.main), life: 0.7, dist: 0.2, size: clamp((1.6 + R * 0.2) * h.S, 1.5, 5), spin: 30, t1: T.crack, t2: T.crack, a: 1, fo: 3 }, 3);
     E(h, "swirl", up(at, 0.6), { ...cc(h.F.hot, h.F.sec), life: 0.55, r0: R * 1.1, r1: 0.1, h0: -0.3, h1: 0, sw: 260, size: 0.3 * h.S, spin: 400, t1: T.shatter, t2: T.shards, mix: 0.5 }, 30);
     if (h.tier >= 1) after(10, () => E(h, "mark", up(g, 0.03), { ...cc(h.F.dark, h.F.dark), life: 0.6, s0: 0.5, s1: R * 2.2, t1: T.ring_thick, a: 0.6, fo: 1 }));
   },

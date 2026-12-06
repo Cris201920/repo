@@ -206,6 +206,15 @@
      ],
      "default": 0,
      "client_sync": true
+    },
+    "etheria:flean": {
+     "type": "int",
+     "range": [
+      0,
+      230
+     ],
+     "default": 27,
+     "client_sync": true
     }
    }
   },

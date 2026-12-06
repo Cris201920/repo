@@ -1,0 +1,23 @@
+{
+ "format_version": "1.10.0",
+ "animations": {
+  "animation.etheria.flight_lean": {
+   "loop": true,
+   "animation_length": 3600,
+   "bones": {
+    "root": {
+     "rotation": [
+      "((math.floor(query.property('etheria:flean') / 11) - 2) * 4)",
+      0,
+      "((math.mod(query.property('etheria:flean'), 11) - 5) * 2)"
+     ],
+     "position": [
+      "-10 * math.sin(((math.mod(query.property('etheria:flean'), 11) - 5) * 2))",
+      "10 - 10 * math.cos(((math.floor(query.property('etheria:flean') / 11) - 2) * 4)) * math.cos(((math.mod(query.property('etheria:flean'), 11) - 5) * 2))",
+      "-10 * math.sin(((math.floor(query.property('etheria:flean') / 11) - 2) * 4))"
+     ]
+    }
+   }
+  }
+ }
+}

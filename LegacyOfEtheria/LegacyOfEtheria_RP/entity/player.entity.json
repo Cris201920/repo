@@ -971,6 +971,9 @@
      },
      {
       "bform_attack": "query.property('etheria:bform') > 0 && variable.attack_time > 0"
+     },
+     {
+      "eth_flean": "query.property('etheria:flean') != 27 && !variable.is_first_person"
      }
     ]
    },
@@ -1280,7 +1283,8 @@
     "eth_cmb4": "animation.etheria.combo.c4",
     "eth_cmb5": "animation.etheria.combo.c5",
     "bform_life": "animation.etheria.bform.life",
-    "bform_attack": "animation.etheria.bform.attack"
+    "bform_attack": "animation.etheria.bform.attack",
+    "eth_flean": "animation.etheria.flight_lean"
    },
    "render_controllers": [
     {

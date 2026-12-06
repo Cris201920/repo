@@ -1,16 +1,18 @@
 # Gráfico do simulador de voo (tools/sim/flightsim.mjs): altura, velocidade e estado etheria:fly, antes x depois (PIL, sem matplotlib).
 # Uso: python3 tools/sim/flightplot.py result.json saida.png
-import json, sys, math
+import json, sys, math, unicodedata
 from PIL import Image, ImageDraw
 R = json.load(open(sys.argv[1])); out = sys.argv[2]
 VAR = "A·lag1"
 W, PH, M = 1500, 190, 60
 COL = {"antes": (220, 70, 60), "depois": (40, 120, 230)}
-panels = [("normal", "y", "altura (blocos) — decolar > pairar > planar > soltar > descer > pousar"), ("normal", "sp", "velocidade (blocos/tick)"),
+panels = [("normal", "y", "altura (blocos) - decolar > pairar > planar > soltar > descer > pousar"), ("normal", "sp", "velocidade (blocos/tick)"),
           ("normal", "fly", "estado etheria:fly (0 chão 1 pairar 2 subir 3 planar 4 descer)"),
-          ("super", "y", "SUPER VOO — altura"), ("super", "sp", "SUPER VOO — velocidade (blocos/tick)")]
+          ("super", "y", "SUPER VOO - altura"), ("super", "sp", "SUPER VOO - velocidade (blocos/tick)")]
 img = Image.new("RGB", (W, len(panels) * (PH + 40) + 70), (250, 250, 252)); d = ImageDraw.Draw(img)
-d.text((M, 10), f"Voo refinado — simulador físico simples (modelo {VAR}: atraso 1+1 tick, 15% pacotes atrasados). Vermelho = antes, azul = depois. Não é o jogo.", fill=(20, 20, 20))
+_t = d.text
+d.text = lambda xy, t, **k: _t(xy, unicodedata.normalize('NFKD', t).encode('ascii', 'ignore').decode().replace('  ', ' '), **k)
+d.text((M, 10), f"Voo refinado - simulador físico simples (modelo {VAR}: atraso 1+1 tick, 15% pacotes atrasados). Vermelho = antes, azul = depois. Não é o jogo.", fill=(20, 20, 20))
 for i, (scen, key, title) in enumerate(panels):
     top = 40 + i * (PH + 40); d.text((M, top), title, fill=(30, 30, 30)); y0 = top + 16
     series = {}

@@ -25,9 +25,15 @@ def main():
     out = []
     for g, items in groups.items():
         size = 5 if g == "tfx" else 6
-        for i in range(0, len(items), size):
-            name = f"etheria_rp_{g}_{i // size + 1}.animation.json"
-            json.dump({"format_version": "1.8.0", "animations": dict(items[i:i + size])}, open(os.path.join(AD, name), "w"), separators=(",", ":"))
+        packs, cur, cb = [], [], 0      # 10.1: também limita por tamanho (~140 KB por arquivo; asas articuladas são maiores)
+        for k, a in items:
+            n = len(json.dumps(a, separators=(",", ":")))
+            if cur and (len(cur) >= size or cb + n > 140000): packs.append(cur); cur, cb = [], 0
+            cur.append((k, a)); cb += n
+        if cur: packs.append(cur)
+        for i, pk in enumerate(packs):
+            name = f"etheria_rp_{g}_{i + 1}.animation.json"
+            json.dump({"format_version": "1.8.0", "animations": dict(pk)}, open(os.path.join(AD, name), "w"), separators=(",", ":"))
             out.append((name, os.path.getsize(os.path.join(AD, name))))
     print(len(out), "arquivos; maior:", max(s for _, s in out), "bytes")
 if __name__ == "__main__": main()

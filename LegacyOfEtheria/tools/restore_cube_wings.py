@@ -10,7 +10,7 @@ kits, corpo, coroa, auréola etc. ficam como estão):
   - Elfo, Dragonoide, Dragonato alado, Vampiro e Lordes: 8.20.1 (ac1df5c), antes da 8.21.
 Só copia cubos para ossos que existem nos dois lados com o mesmo nome, pai, pivô e rotação; qualquer diferença é avisada e o osso é pulado.
 Texturas: as dessas raças não mudaram desde as versões de referência (256x256 / 512x512 do dragonato alado), as UVs batem.
-Ordem do pipeline (asas): demon_wings.py -> mob_flight.py -> race_human_97.py -> split_race_anims.py -> restore_cube_wings.py (por último).
+Ordem do pipeline (asas): demon_wings.py -> mob_flight.py -> race_human_97.py -> split_race_anims.py -> restore_cube_wings.py -> wing_rig.py (10.1, por último).
 tools/particle_wings.py não esvazia mais os cubos (só gera partículas/texturas; o esvaziamento exige --strip-cubes).
 Uso: python3 tools/restore_cube_wings.py [--check]"""
 import json, os, re, subprocess, sys
@@ -41,6 +41,8 @@ def restore(name, rev, check):
     before = wing_cubes(D); changed = 0; warn = []
     for G in D["minecraft:geometry"]:
         gid = G["description"]["identifier"]; od = odesc.get(gid, {})
+        if not check:   # 10.1: desfaz o rig de tools/wing_rig.py (ossos novos de asa); rode wing_rig.py de novo depois
+            G["bones"] = [b for b in G["bones"] if not (WING.match(b["name"]) and (gid, b["name"]) not in old)]
         for k in ("texture_width", "texture_height"):
             if od.get(k) != G["description"].get(k): warn.append(f"{gid}: {k} {od.get(k)} -> {G['description'].get(k)}")
         for b in G["bones"]:

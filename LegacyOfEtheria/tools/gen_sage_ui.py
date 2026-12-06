@@ -497,8 +497,17 @@ def card_variant(k, marker, inner):
 #     +3.0-4.4  forma reconhecida no céu ("A Estrela" / "O Coração" / "A Ampulheta") + "Interessante." / "Fortaleza encontrada."
 #     +4.4-7.3  revelação: TRIÂNGULO invertido (habilidade única/ultimate/intrínseca principal, "§m§t") ou FAIXA VERMELHA
 #               (resistência "§m§r" / aptidão "§m§a"); legenda = nome real da habilidade (texto do botão)
-# O script (systems/ui/racemenus.js openRaceIntro) usa os MESMOS números (INTRO_OPEN/INTRO_ROUND, conferidos pelo validador).
+# 9.x: a assinatura NÃO é mais automática. Duas cenas (systems/drawintro.js):
+#   PEDIDO (título com INTRO): abertura + rodada "§u§p" = quadro "Sorteio." + "Mostre-me o que você deseja." + dica; a cena fecha e o
+#           jogador DESENHA girando a câmera (ou na grade 3x3, eth_sg_grid_form);
+#   REVELAÇÃO (título com INTRO + REVEAL "§t§e"): sem abertura; rodada "§u§4" = quadro com a FORMA desenhada (marcador "§h§X" -> sg_shape_X)
+#           + nome da forma + TRIÂNGULO da Habilidade Única; "§u§5"/"§u§6" = só as faixas (resistências da raça), REV_SHORT s cada.
+# O script usa os MESMOS números (INTRO_OPEN/INTRO_ROUND/REV_*, conferidos pelo validador).
 INTRO_OPEN, INTRO_ROUND, INTRO_MAX = 7.6, 7.4, 3
+REVEAL, PMARK, HMARK = "§t§e", "§u§p", "§h§"
+REV_START, REV_SHORT = 0.3, 3.0
+SHAPE_NAMES = ["A Estrela", "O Coração", "O Círculo", "O Triângulo", "O Raio", "A Espiral", "O Infinito", "A Coroa", "O Olho", "A Cruz", "A Onda", "A Seta"]   # = data/drawshapes.js
+GRID, GSEG, GDOT, GSEL = "§t§d", "§g§", "§d§", "§i§i"   # grade: tela, segmento "§g§A§B" no título, ponto "§d§N" e aceso no botão
 RMARK = {k: f"§u§{k}" for k in range(1, INTRO_MAX + 1)}          # rodada k (no texto do botão k)
 KMARK = {"tri": "§m§t", "res": "§m§r", "apt": "§m§a"}             # tipo da revelação
 TMARK = {"unique": "§n§1", "ultimate": "§n§2", "intrinsic": "§n§3"}  # classe mostrada no triângulo
@@ -531,19 +540,21 @@ def intro_anims():
         A.update(fade(f"eth_sgi_p{i}", t0, t1, fd=0.01))
     A.update(fade("eth_sgi_ld", 0.6, fd=0.05))
     A.update(fade("eth_sgi_o1", 2.9, 4.3, fd=0.2)); A.update(fade("eth_sgi_o2", 4.4, 5.9, fd=0.2)); A.update(fade("eth_sgi_o3", 6.0, 7.45, fd=0.2))
-    for r in range(1, INTRO_MAX + 1):
-        S = INTRO_OPEN + (r - 1) * INTRO_ROUND; n = f"eth_sgr{r}"
-        A.update(fade(f"{n}_fr", S, S + 3.0, fd=0.2)); A.update(fade(f"{n}_dw", S + 0.15, S + 1.1, a=0.55, fd=0.2)); A.update(fade(f"{n}_c1", S + 0.1, S + 2.95, fd=0.2))
-        for k in range(SIG_N):
-            t0 = S + 1.1 + k * 0.175; A.update(fade(f"{n}_s{k}", t0, (t0 + 0.175) if k < SIG_N - 1 else S + 3.0, fd=0.01))
-        A.update(fade(f"{n}_sh", S + 3.0, S + 4.4, fd=0.25)); A.update(fade(f"{n}_ss", S + 3.25, S + 4.4, a=0.85, fd=0.25)); A.update(fade(f"{n}_c2", S + 3.1, S + 4.4, fd=0.2))
-        A.update(fade(f"{n}_tr", S + 4.4, S + 7.3, fd=0.35)); A.update(fade(f"{n}_tn", S + 4.8, S + 7.3, fd=0.3))
+    S = INTRO_OPEN; n = "eth_sgrp"   # rodada do PEDIDO: o quadro fica até a cena fechar
+    A.update(fade(f"{n}_fr", S)); A.update(fade(f"{n}_dw", S + 0.15, a=0.55, fd=0.2)); A.update(fade(f"{n}_c1", S + 0.1, fd=0.2)); A.update(fade(f"{n}_hi", S + 0.9, fd=0.3))
+    for tag, S, short in (("d", REV_START, False), ("s2", REV_START + INTRO_ROUND - 4.4, True), ("s3", REV_START + INTRO_ROUND + REV_SHORT - 4.4, True)):
+        n = f"eth_sgr{tag}"
+        if not short:
+            A.update(fade(f"{n}_fr", S, S + 3.0, fd=0.2)); A.update(fade(f"{n}_c1", S + 0.1, S + 2.95, fd=0.2)); A.update(fade(f"{n}_sp", S + 0.4, S + 3.0, fd=0.5))
+            A.update(fade(f"{n}_sh", S + 3.0, S + 4.4, fd=0.25)); A.update(fade(f"{n}_c2", S + 3.1, S + 4.4, fd=0.2))
+        end = S + (7.3 if not short else 4.4 + REV_SHORT - 0.1)
+        A.update(fade(f"{n}_tr", S + 4.4, end, fd=0.35)); A.update(fade(f"{n}_tn", S + 4.8, end, fd=0.3))
         A[f"{n}_tz_w"] = {"anim_type": "wait", "duration": S + 4.4, "next": f"@{NS}.{n}_tz"}
         A[f"{n}_tz"] = {"anim_type": "size", "easing": "out_cubic", "from": ["140%", "140%"], "to": ["100%", "100%"], "duration": 0.7}
         A[f"{n}_sl_w"] = {"anim_type": "wait", "duration": S + 4.4, "next": f"@{NS}.{n}_sl"}
         A[f"{n}_sl"] = {"anim_type": "offset", "easing": "out_cubic", "from": ["-100%", "-11.5%"], "to": [0, "-11.5%"], "duration": 0.4}
-        A.update(fade(f"{n}_bn", S + 4.4, S + 7.3, fd=0.3)); A.update(fade(f"{n}_bt", S + 4.75, S + 5.95, fd=0.25)); A.update(fade(f"{n}_bg", S + 6.0, S + 7.25, a=0.95, fd=0.25))
-        A.update(fade(f"{n}_c3", S + 4.5, S + 7.3, fd=0.2))
+        A.update(fade(f"{n}_bn", S + 4.4, end, fd=0.3)); A.update(fade(f"{n}_bt", S + 4.75, S + 4.4 + (end - S - 4.4) * 0.5, fd=0.25)); A.update(fade(f"{n}_bg", S + 4.4 + (end - S - 4.4) * 0.5 + 0.05, end - 0.05, a=0.95, fd=0.25))
+        A.update(fade(f"{n}_c3", S + 4.5, end, fd=0.2))
     return A
 def cbind(extra=None):
     """texto do botão desta linha da fábrica (mesmo padrão do dynamic_button do jogo) + visibilidade opcional por marcador"""
@@ -556,24 +567,30 @@ def legend_btn(anim):
     t = {"type": "label", "text": "#form_button_text", "size": ["default", "default"], "color": CAP_TXT, "font_scale_factor": 0.62, "anchor_from": "center", "anchor_to": "center",
          "offset": [0, "6%"], "layer": 1, "alpha": 0.0, "anims": [f"@{NS}.{anim}_w"], "bindings": cbind()}
     return img("textures/ui/Black", ["100%", "4.2%"], keep_ratio=False, anchor_from="bottom_middle", anchor_to="bottom_middle", layer=30, alpha=0.0, anims=[f"@{NS}.{anim}_w"], controls=[{"t": t}])
-def round_ctl(r):
-    n = f"eth_sgr{r}"; a = lambda x: [f"@{NS}.{n}_{x}_w"]; shp, sub, cap2 = SHAPE[r - 1]
-    brk = lambda nm, an, off: {f"b_{nm}": img(T(f"sg_brk_{nm}"), ["100%y", "7.7%"], keep_ratio=False, anchor_from=an, anchor_to=an, offset=off, layer=3, alpha=0.0, anims=a("fr"))}
-    C = [
-        # quadro preto do desenho, borda branca fina, cantoneira; "Sorteio." apagado no meio até a caneta começar
-        {"draw": {"type": "panel", "size": ["116%y", "89%"], "anchor_from": "center", "anchor_to": "center", "offset": [0, "-2%"], "layer": 4, "controls": [
-            {"black": img("textures/ui/Black", ["100%", "100%"], keep_ratio=False, layer=1, alpha=0.0, anims=a("fr"))},
-            {"thin": img(T("sg_thin"), ["100%", "100%"], keep_ratio=False, layer=2, alpha=0.0, anims=a("fr"))},
-            brk("tl", "top_left", [3, 3]),
-            {"dw": lbl("Sorteio.", 0.62, [0.78, 0.8, 0.86], anchor_from="center", anchor_to="center", layer=4, alpha=0.0, anims=a("dw"))},
-            {"sign": {"type": "panel", "size": ["96%", "60%"], "anchor_from": "center", "anchor_to": "center", "offset": [0, "-4%"], "layer": 4, "controls": [
-                {f"s{k}": img(T(f"sg_sig{r - 1}_{k}"), ["100%", "100%"], layer=1, alpha=0.0, anims=a(f"s{k}"))} for k in range(SIG_N)]}}]}},
-        {"c1": legend(DRAW_CAP[r - 1], anim=f"{n}_c1")},
-        # forma reconhecida: hexágono apagado + brilho azul + nome (e a frase embaixo)
-        {"hx": img(T("sg_hex"), ["108%y", "45%"], keep_ratio=False, anchor_from="center", anchor_to="center", offset=[0, "-1%"], alpha=0.0, layer=3, anims=a("sh"))},
-        {"hl": img(T("sg_glow"), ["130%y", "40%"], keep_ratio=False, anchor_from="center", anchor_to="center", offset=[0, "-6%"], alpha=0.0, layer=3, anims=a("sh"))},
-        {"hg": lbl(shp, 0.8, [0.95, 0.97, 1], anchor_from="center", anchor_to="center", offset=[0, "-7%"], layer=6, alpha=0.0, anims=a("sh"))},
-        {"c2": legend(cap2, anim=f"{n}_c2")},
+def frame_ctl(a, inner):
+    brk = {"b_tl": img(T("sg_brk_tl"), ["100%y", "7.7%"], keep_ratio=False, anchor_from="top_left", anchor_to="top_left", offset=[3, 3], layer=3, alpha=0.0, anims=a("fr"))}
+    return {"draw": {"type": "panel", "size": ["116%y", "89%"], "anchor_from": "center", "anchor_to": "center", "offset": [0, "-2%"], "layer": 4, "controls": [
+        {"black": img("textures/ui/Black", ["100%", "100%"], keep_ratio=False, layer=1, alpha=0.0, anims=a("fr"))},
+        {"thin": img(T("sg_thin"), ["100%", "100%"], keep_ratio=False, layer=2, alpha=0.0, anims=a("fr"))}, brk] + inner}}
+def prompt_ctl():
+    """rodada do PEDIDO: quadro "Sorteio." + legenda; a cena fecha e o desenho acontece no mundo (girando a câmera)"""
+    n = "eth_sgrp"; a = lambda x: [f"@{NS}.{n}_{x}_w"]
+    return {"type": "panel", "size": ["100%", "100%"], "controls": [
+        frame_ctl(a, [{"dw": lbl("Sorteio.", 0.62, [0.78, 0.8, 0.86], anchor_from="center", anchor_to="center", offset=[0, "-8%"], layer=4, alpha=0.0, anims=a("dw"))},
+                      {"hi": lbl("Desenhe girando a câmera (arraste o dedo na tela).\nAgache para terminar.", 0.6, [0.85, 0.9, 1.0], anchor_from="center", anchor_to="center", offset=[0, "10%"], layer=4, alpha=0.0, anims=a("hi"))}]),
+        {"c1": legend("Mostre-me o que você deseja.", anim=f"{n}_c1")}]}
+def round_ctl(tag, short):
+    n = f"eth_sgr{tag}"; a = lambda x: [f"@{NS}.{n}_{x}_w"]
+    C = []
+    if not short:   # forma desenhada (estática) no quadro -> nome da forma no céu
+        C += [frame_ctl(a, [{"sign": {"type": "panel", "size": ["96%", "60%"], "anchor_from": "center", "anchor_to": "center", "offset": [0, "-4%"], "layer": 4, "controls": [
+                  {f"s{i}": img(T(f"sg_shape_{i}"), ["100%", "100%"], layer=1, alpha=0.0, anims=a("sp"), bindings=cbind(has_b(HMARK + "0123456789ab"[i])))} for i in range(len(SHAPE_NAMES))]}}]),
+              {"c1": legend("Forma registrada.", anim=f"{n}_c1")},
+              {"hx": img(T("sg_hex"), ["108%y", "45%"], keep_ratio=False, anchor_from="center", anchor_to="center", offset=[0, "-1%"], alpha=0.0, layer=3, anims=a("sh"))},
+              {"hl": img(T("sg_glow"), ["130%y", "40%"], keep_ratio=False, anchor_from="center", anchor_to="center", offset=[0, "-6%"], alpha=0.0, layer=3, anims=a("sh"))}]
+        C += [{f"hg{i}": lbl(nm, 0.8, [0.95, 0.97, 1], anchor_from="center", anchor_to="center", offset=[0, "-7%"], layer=6, alpha=0.0, anims=a("sh"), bindings=cbind(has_b(HMARK + "0123456789ab"[i])))} for i, nm in enumerate(SHAPE_NAMES)]
+        C += [{"c2": legend("Interessante.", anim=f"{n}_c2")}]
+    C += [
         # TRIÂNGULO (habilidade única): linha marfim, nome grande no meio, classe na vertical à direita, "ADQUI-"/"RIDO" nos cantos (獲/得)
         {"tri": {"type": "panel", "size": ["100%", "100%"], "layer": 8, "bindings": cbind(has_b(KMARK["tri"])), "controls": [
             {"bk": img("textures/ui/Black", ["100%", "100%"], keep_ratio=False, layer=1, alpha=0.0, anims=a("tr"))},
@@ -581,8 +598,8 @@ def round_ctl(r):
                 {"tri": img(T("sg_tri"), ["100%", "100%"], keep_ratio=False, anchor_from="center", anchor_to="center", layer=1, alpha=0.0, anims=a("tr") + a("tz"))},
                 {"nm": {"type": "label", "text": "#form_button_text", "size": ["44%", "default"], "anchor_from": "center", "anchor_to": "center", "offset": [0, "-22%"], "text_alignment": "center",
                         "font_size": "large", "font_scale_factor": 1.7, "color": [0.97, 0.95, 0.9], "layer": 3, "alpha": 0.0, "anims": a("tn"), "bindings": cbind()}},
-                *[{f"tt{i}": lbl("\n".join(TIER_TXT[t].replace(" ", "")), 0.4, [0.86, 0.84, 0.8], anchor_from="center", anchor_to="center", offset=["26%", "-24%"], layer=3, alpha=0.0,
-                                 anims=a("tn"), bindings=cbind(has_b(TMARK[t])))} for i, t in enumerate(TMARK)],
+                *[{f"tt{i}": lbl("\n".join(TIER_TXT[t_].replace(" ", "")), 0.4, [0.86, 0.84, 0.8], anchor_from="center", anchor_to="center", offset=["26%", "-24%"], layer=3, alpha=0.0,
+                                 anims=a("tn"), bindings=cbind(has_b(TMARK[t_])))} for i, t_ in enumerate(TMARK)],
                 {"cl": lbl("ADQUI-", 0.8, [0.92, 0.9, 0.86], anchor_from="top_left", anchor_to="top_middle", offset=["-3%", "6%"], layer=3, alpha=0.0, anims=a("tn"))},
                 {"cr": lbl("RIDO", 0.8, [0.92, 0.9, 0.86], anchor_from="top_right", anchor_to="top_middle", offset=["3%", "6%"], layer=3, alpha=0.0, anims=a("tn"))}]}}]}},
         # FAIXA VERMELHA (resistência/aptidão): entra da esquerda; nome grande, depois "Concedendo resistência" espaçado
@@ -595,13 +612,15 @@ def round_ctl(r):
             {"g2": lbl("C o n c e d e n d o    a p t i d ã o", 1.25, [1, 0.93, 0.93], anchor_from="center", anchor_to="center", layer=3, alpha=0.0, anims=a("bg"), bindings=cbind(has_b(KMARK["apt"])))}]}},
         {"c3": legend_btn(f"{n}_c3")},
     ]
-    if sub: C.insert(5, {"hs": lbl(sub, 0.62, [0.7, 0.76, 0.88], anchor_from="center", anchor_to="center", offset=[0, "28%"], layer=6, alpha=0.0, anims=a("ss"))})
     return {"type": "panel", "size": ["100%", "100%"], "controls": C}
 def intro_defs():
     D = {}
     rows = [card_variant(0, "»", text_btn([64, 15], "bottom_right", "bottom_right", [-6, -2], "sg_pill_dim", txt=(0.86, 0.9, 0.97), scale=0.62,
                                          **{"$hover_button_texture": T("sg_pill_h"), "$pressed_button_texture": T("sg_pill_p")}))]
-    rows += [card_variant(k, RMARK[k], {"round": round_ctl(k)}) for k in range(1, INTRO_MAX + 1)]
+    # linha 1: pedido (cena 1) ou rodada da forma desenhada (cena 2); linhas 2-3: faixas curtas da revelação. Nomes v1..v3 / w1 / x2 / x3
+    rows += [card_variant(1, PMARK, {"round": prompt_ctl()})]
+    for k, tag, short in ((1, "d", False), (2, "s2", True), (3, "s3", True)):
+        v = card_variant(k, f"§u§{k + 3}", {"round": round_ctl(tag, short)}); rows.append({("w" if k == 1 else "x") + str(k): list(v.values())[0]})
     D["eth_sg_intro_row"] = {"type": "panel", "size": ["100%", "100%"], "controls": rows}
     sphere = lambda: {"type": "panel", "size": ["100%y", "88%"], "anchor_from": "center", "anchor_to": "center", "offset": [0, "-4%"], "layer": 4, "controls":
         [{f"g{k}": img(T(f"sg_geo_{k}"), ["100%", "100%"], keep_ratio=False, anchor_from="center", anchor_to="center", alpha=0.0, color=[0.46, 0.52, 0.6], layer=1, anims=[f"@{NS}.eth_sgg{k}_start"])} for k in range(12)]
@@ -609,7 +628,7 @@ def intro_defs():
            {"dot": img(T("sg_twinkle"), ["5%", "5%"], keep_ratio=False, anchor_from="center", anchor_to="center", color=[0.75, 0.92, 1.0], layer=4)}]}
     D["eth_sg_intro_form"] = {"type": "panel", "size": ["100%", "100%"], "layer": 2, "controls": stars() + [
         # 0-2.7 s: disco de runas (cobre o céu); sai de cena de uma vez, como no corte do vídeo
-        {"disc": {"type": "panel", "size": ["100%", "100%"], "layer": 3, "anims": [f"@{NS}.eth_sgi_disc_w"], "controls": [
+        {"disc": {"type": "panel", "size": ["100%", "100%"], "layer": 3, "anims": [f"@{NS}.eth_sgi_disc_w"], "bindings": vis(lacks(REVEAL)), "controls": [
             {"bk": img("textures/ui/Black", ["100%", "100%"], keep_ratio=False, layer=1)},
             {"ring": {"type": "panel", "size": ["100%y", "150%"], "anchor_from": "center", "anchor_to": "center", "offset": [0, "23%"], "layer": 2, "controls":
                 [{f"r{k}": img(T(f"sg_runes_{k}"), ["100%", "100%"], keep_ratio=False, alpha=0.0, layer=1, anims=[f"@{NS}.eth_sgrn{k}_start"])} for k in range(RUNE_N)]
@@ -617,9 +636,9 @@ def intro_defs():
             *[{f"p{i}": lbl(t, 0.6, [0.92, 0.92, 0.95], anchor_from="center", anchor_to="center", offset=[0, "-4%"], layer=5, alpha=0.0, anims=[f"@{NS}.eth_sgi_p{i}_w"])} for i, (_, t) in enumerate(PCT)],
             {"ld": img(T("sg_load"), ["100%y", "7%"], keep_ratio=False, anchor_from="center", anchor_to="center", offset=[0, "1.5%"], layer=5, alpha=0.0, anims=[f"@{NS}.eth_sgi_ld_w"])}]}},
         # 2.7-7.6 s: esfera da abertura
-        {"open": {"type": "panel", "size": ["100%", "100%"], "offset": [0, "300%"], "layer": 3, "anims": [f"@{NS}.eth_sgi_open_w"], "controls": [{"sp": sphere()}]}},
-        {"o1": legend("Morte confirmada.", anim="eth_sgi_o1")}, {"o2": legend("Alma capturada. Está intacta.", anim="eth_sgi_o2")},
-        {"o3": legend("Sequência de reencarnação iniciada.", anim="eth_sgi_o3")},
+        {"open": {"type": "panel", "size": ["100%", "100%"], "offset": [0, "300%"], "layer": 3, "anims": [f"@{NS}.eth_sgi_open_w"], "bindings": vis(lacks(REVEAL)), "controls": [{"sp": sphere()}]}},
+        {"o1": legend("Morte confirmada.", anim="eth_sgi_o1", bindings=vis(lacks(REVEAL)))}, {"o2": legend("Alma capturada. Está intacta.", anim="eth_sgi_o2", bindings=vis(lacks(REVEAL)))},
+        {"o3": legend("Sequência de reencarnação iniciada.", anim="eth_sgi_o3", bindings=vis(lacks(REVEAL)))},
         # rodadas (uma por botão de dados) + "Pular »" (botão 0), todas na mesma fábrica de botões
         {"rows": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%", "100%"], "anchor_from": "top_left", "anchor_to": "top_left", "layer": 10,
                   "factory": {"name": "buttons", "control_name": f"{NS}.eth_sg_intro_row"}, "collection_name": "form_buttons",
@@ -770,6 +789,35 @@ def tz_defs():
     ]}
     return D
 
+# ------------------------------------------------------------------ 9.x: GRADE 3x3 (reserva do desenho: "padrão de desbloqueio")
+# Formulário com 12 botões: 9 pontos ("§d§N", aceso com "§i§i") + Concluir / Desfazer / Pular ("§d§c" "§d§u" "§d§s"). Os segmentos já
+# ligados vão no TÍTULO ("§g§A§B", a<b, vizinhos) e acendem imagens prontas (sg_seg_AB) sobre a grade. Sem o visual: formulário comum.
+GRID_ACT = [("c", [-0.36, 0.64]), ("u", [0.0, 0.64]), ("s", [0.36, 0.64])]
+def grid_defs():
+    D = {}
+    rows = []
+    for k in range(9):
+        c, r = k % 3, k // 3
+        dot = text_btn(["24%", "24%"], "center", "center", [f"{(c - 1) * 36}%", f"{(r - 1) * 36}%"], "sg_dot", scale=0.5, max_size=("1px", "1px"))
+        on = {"on": img(T("sg_dot_on"), ["17%", "17%"], anchor_from="center", anchor_to="center", offset=[f"{(c - 1) * 36}%", f"{(r - 1) * 36}%"], layer=20, bindings=cbind(has_b(GSEL)))}
+        v = card_variant(k, GDOT + str(k + 1), {"cell": {"type": "panel", "size": ["100%", "100%"], "controls": [dot, on]}}); rows.append(v)
+    for j, (code, (ox, oy)) in enumerate(GRID_ACT):
+        b = text_btn(["33%", "13%"], "center", "center", [f"{ox * 100:.0f}%", f"{oy * 100:.0f}%"], "sg_pill_dim", txt=(0.9, 0.93, 1.0), scale=0.7,
+                     **{"$hover_button_texture": T("sg_pill_h"), "$pressed_button_texture": T("sg_pill_p")})
+        rows.append(card_variant(9 + j, GDOT + code, b))
+    D["eth_sg_grid_row"] = {"type": "panel", "size": ["100%", "100%"], "controls": rows}
+    segs = [{f"g{a}{b}": img(T(f"sg_seg_{a}{b}"), ["100%", "100%"], keep_ratio=False, layer=2, bindings=vis(has(f"{GSEG}{a}§{b}")))} for a, b in GRID_SEGS]
+    D["eth_sg_grid_form"] = {"type": "panel", "size": ["100%", "100%"], "layer": 2, "controls": stars() + [
+        {"cap": lbl("#title_text", 0.9, [0.95, 0.97, 1], anchor_from="top_middle", anchor_to="top_middle", offset=[0, "3%"], layer=6, shadow=True)},
+        {"txt": {"type": "label", "text": "#form_text", "bindings": [{"binding_name": "#form_text"}], "size": ["80%", "default"], "anchor_from": "top_middle", "anchor_to": "top_middle",
+                 "offset": [0, "9%"], "text_alignment": "center", "color": [0.85, 0.9, 1.0], "font_scale_factor": 0.65, "layer": 6}},
+        {"sq": {"type": "panel", "size": ["100%y", "58%"], "anchor_from": "center", "anchor_to": "center", "offset": [0, "-2%"], "layer": 5, "controls": segs + [
+            {"rows": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%", "100%"], "anchor_from": "top_left", "anchor_to": "top_left", "layer": 10,
+                      "factory": {"name": "buttons", "control_name": f"{NS}.eth_sg_grid_row"}, "collection_name": "form_buttons",
+                      "bindings": [{"binding_name": "#form_button_length", "binding_name_override": "#collection_length"}]}}]}},
+    ]}
+    return D
+
 def sage_defs():
     D = {}
     D.update(anims())
@@ -778,6 +826,7 @@ def sage_defs():
     D.update(reinc_defs())
     D.update(tz_defs())
     D.update(arch_defs())
+    D.update(grid_defs())
     ico = lambda size: [{f"x{k}": img(f"textures/ui/etheria/sg_ico_{k}", size, keep_ratio=False, anchor_from="center", anchor_to="center", color=GREEN, alpha=0.0, layer=1, anims=[f"@{NS}.eth_sgx{k}_start"])} for k in range(12)]
     # ---- Livro do Sábio: icosaedro + círculo mágico verde, fala do Sábio num balão, opções à direita
     D["eth_sg_book_form"] = {"type": "panel", "size": ["100%", "100%"], "layer": 2, "controls": backdrop() + [
@@ -805,12 +854,13 @@ def build(main):
         raise KeyError(name)
     for name in ("etheria_form", "card_form"):   # telas do principal: só quando NÃO houver o marcador do Sábio
         b = ctl(name)["bindings"][1]; b["source_property_name"] = AND(b["source_property_name"], lacks(SG))
-    lf.append({f"sg_form@{NS}.eth_sg_form": {"bindings": vis(AND(has(SG), lacks(CARD), lacks(SAGEN), lacks(INTRO), lacks(OUTRO), lacks(ARCH)))}})
+    lf.append({f"sg_form@{NS}.eth_sg_form": {"bindings": vis(AND(has(SG), lacks(CARD), lacks(SAGEN), lacks(INTRO), lacks(OUTRO), lacks(ARCH), lacks(GRID)))}})
     lf.append({f"sg_card_form@{NS}.eth_sg_card_form": {"bindings": vis(AND(has(SG), has(CARD)))}})
     lf.append({f"sg_book_form@{NS}.eth_sg_book_form": {"bindings": vis(AND(has(SG), has(SAGEN), lacks(CARD)))}})
     lf.append({f"sg_intro_form@{NS}.eth_sg_intro_form": {"bindings": vis(AND(has(SG), has(INTRO), lacks(CARD)))}})
     lf.append({f"sg_outro_form@{NS}.eth_sg_outro_form": {"bindings": vis(AND(has(SG), has(OUTRO), lacks(CARD)))}})
     lf.append({f"sg_arch_form@{NS}.eth_sg_arch_form": {"bindings": vis(AND(has(SG), has(ARCH), lacks(CARD), lacks(SAGEN), lacks(INTRO), lacks(OUTRO)))}})
+    lf.append({f"sg_grid_form@{NS}.eth_sg_grid_form": {"bindings": vis(AND(has(SG), has(GRID), lacks(CARD), lacks(SAGEN), lacks(INTRO), lacks(OUTRO), lacks(ARCH)))}})
     for k, v in sage_defs().items():
         assert k not in sf, f"chave já existe no principal: {k}"
         sf[k] = v
@@ -917,8 +967,8 @@ def validate(sf, main, pack_dir):
         if not state.get(n): dfs(n, [n])
     # rotas do long_form: exatamente uma tela por tipo de título
     probe = {"vanilla": "Título", "eth": BASE + "§t§s§rX", "card": BASE + CARD + "§k§r§1§rX", "sg": BASE + SG + "§t§s§rX", "sgcard": BASE + SG + CARD + "§k§r§1§rX", "sgbook": BASE + SG + SAGEN + "§t§s§rX",
-             "sgintro": BASE + SG + INTRO + "§t§s§rX", "sgoutro": BASE + SG + OUTRO + "§t§s§rX", "sgconfirm": BASE + SG + CARD + "§k§r§4§l§r§2" + CONFIRM + "§rX", "sgarch": BASE + SG + ARCH + "§rX", "sgarch_r": BASE + SG + ARCH + "§t§r§rX"}
-    want = {"vanilla": "vanilla_form", "eth": "etheria_form", "card": "card_form", "sg": "sg_form", "sgcard": "sg_card_form", "sgbook": "sg_book_form", "sgintro": "sg_intro_form", "sgoutro": "sg_outro_form", "sgconfirm": "sg_card_form", "sgarch": "sg_arch_form", "sgarch_r": "sg_arch_form"}
+             "sgintro": BASE + SG + INTRO + "§t§s§rX", "sgoutro": BASE + SG + OUTRO + "§t§s§rX", "sgconfirm": BASE + SG + CARD + "§k§r§4§l§r§2" + CONFIRM + "§rX", "sgarch": BASE + SG + ARCH + "§rX", "sgarch_r": BASE + SG + ARCH + "§t§r§rX", "sgreveal": BASE + SG + INTRO + REVEAL + "§t§s§rX", "sggrid": BASE + SG + GRID + "§t§s§g§1§2§g§2§5§rX"}
+    want = {"vanilla": "vanilla_form", "eth": "etheria_form", "card": "card_form", "sg": "sg_form", "sgcard": "sg_card_form", "sgbook": "sg_book_form", "sgintro": "sg_intro_form", "sgoutro": "sg_outro_form", "sgconfirm": "sg_card_form", "sgarch": "sg_arch_form", "sgarch_r": "sg_arch_form", "sgreveal": "sg_intro_form", "sggrid": "sg_grid_form"}
     for pk, title in probe.items():
         shown = [k.split("@")[0] for c in sf["long_form"]["controls"] for k, v in c.items() if eval_vis(v["bindings"][1]["source_property_name"], title)]
         if shown != [want[pk]]: errs.append(f"rota '{pk}': mostra {shown}, esperado {want[pk]}")
@@ -936,6 +986,13 @@ def validate(sf, main, pack_dir):
         js_all = js + open(os.path.join(ROOT, "LegacyOfEtheria_BP/scripts/systems/ui/forms.js"), encoding="utf8").read()
         for need in [f"INTRO_OPEN = {INTRO_OPEN}", f"INTRO_ROUND = {INTRO_ROUND}", f"INTRO_MAX = {INTRO_MAX}", *KMARK.values(), *TMARK.values(), "§u§"]:
             if need not in js_all: errs.append(f"racemenus.js/forms.js sem '{need}' (abertura do Sábio depende disso)")
+        dj = os.path.join(ROOT, "LegacyOfEtheria_BP/scripts/systems/drawintro.js")
+        js_d = open(dj, encoding="utf8").read() if os.path.exists(dj) else ""
+        for need in [f"REV_START = {REV_START}", f"REV_SHORT = {REV_SHORT}", REVEAL, PMARK, HMARK, GRID, GSEG, GDOT, GSEL, "§u§4"]:
+            if need not in js_d: errs.append(f"drawintro.js sem '{need}' (desenho da abertura depende disso)")
+        ds = open(DRAW_JS, encoding="utf8").read()
+        for nm in SHAPE_NAMES:
+            if f'name: "{nm}"' not in ds: errs.append(f"data/drawshapes.js sem a forma '{nm}' (mesma ordem do visual)")
     if warns: print(f"avisos: {len(warns)} (ex.: {warns[0]})")
     return errs
 
