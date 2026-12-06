@@ -1483,6 +1483,252 @@
   },
   "etheria_shadow_scythe": {
    "textures": "textures/items/etheria_shadow_scythe"
+  },
+  "etheria_monster_leather_d_helmet": {
+   "textures": "textures/items/etheria_monster_leather_d_helmet"
+  },
+  "etheria_monster_leather_d_chest": {
+   "textures": "textures/items/etheria_monster_leather_d_chest"
+  },
+  "etheria_monster_leather_d_legs": {
+   "textures": "textures/items/etheria_monster_leather_d_legs"
+  },
+  "etheria_monster_leather_d_boots": {
+   "textures": "textures/items/etheria_monster_leather_d_boots"
+  },
+  "etheria_monster_leather_c_helmet": {
+   "textures": "textures/items/etheria_monster_leather_c_helmet"
+  },
+  "etheria_monster_leather_c_chest": {
+   "textures": "textures/items/etheria_monster_leather_c_chest"
+  },
+  "etheria_monster_leather_c_legs": {
+   "textures": "textures/items/etheria_monster_leather_c_legs"
+  },
+  "etheria_monster_leather_c_boots": {
+   "textures": "textures/items/etheria_monster_leather_c_boots"
+  },
+  "etheria_monster_leather_b_helmet": {
+   "textures": "textures/items/etheria_monster_leather_b_helmet"
+  },
+  "etheria_monster_leather_b_chest": {
+   "textures": "textures/items/etheria_monster_leather_b_chest"
+  },
+  "etheria_monster_leather_b_legs": {
+   "textures": "textures/items/etheria_monster_leather_b_legs"
+  },
+  "etheria_monster_leather_b_boots": {
+   "textures": "textures/items/etheria_monster_leather_b_boots"
+  },
+  "etheria_monster_leather_a_helmet": {
+   "textures": "textures/items/etheria_monster_leather_a_helmet"
+  },
+  "etheria_monster_leather_a_chest": {
+   "textures": "textures/items/etheria_monster_leather_a_chest"
+  },
+  "etheria_monster_leather_a_legs": {
+   "textures": "textures/items/etheria_monster_leather_a_legs"
+  },
+  "etheria_monster_leather_a_boots": {
+   "textures": "textures/items/etheria_monster_leather_a_boots"
+  },
+  "etheria_monster_leather_sa_helmet": {
+   "textures": "textures/items/etheria_monster_leather_sa_helmet"
+  },
+  "etheria_monster_leather_sa_chest": {
+   "textures": "textures/items/etheria_monster_leather_sa_chest"
+  },
+  "etheria_monster_leather_sa_legs": {
+   "textures": "textures/items/etheria_monster_leather_sa_legs"
+  },
+  "etheria_monster_leather_sa_boots": {
+   "textures": "textures/items/etheria_monster_leather_sa_boots"
+  },
+  "etheria_ant_carapace_helmet": {
+   "textures": "textures/items/etheria_ant_carapace_helmet"
+  },
+  "etheria_ant_carapace_chest": {
+   "textures": "textures/items/etheria_ant_carapace_chest"
+  },
+  "etheria_ant_carapace_legs": {
+   "textures": "textures/items/etheria_ant_carapace_legs"
+  },
+  "etheria_ant_carapace_boots": {
+   "textures": "textures/items/etheria_ant_carapace_boots"
+  },
+  "etheria_serpent_scalemail_helmet": {
+   "textures": "textures/items/etheria_serpent_scalemail_helmet"
+  },
+  "etheria_serpent_scalemail_chest": {
+   "textures": "textures/items/etheria_serpent_scalemail_chest"
+  },
+  "etheria_serpent_scalemail_legs": {
+   "textures": "textures/items/etheria_serpent_scalemail_legs"
+  },
+  "etheria_serpent_scalemail_boots": {
+   "textures": "textures/items/etheria_serpent_scalemail_boots"
+  },
+  "etheria_knight_spider_carapace_helmet": {
+   "textures": "textures/items/etheria_knight_spider_carapace_helmet"
+  },
+  "etheria_knight_spider_carapace_chest": {
+   "textures": "textures/items/etheria_knight_spider_carapace_chest"
+  },
+  "etheria_knight_spider_carapace_legs": {
+   "textures": "textures/items/etheria_knight_spider_carapace_legs"
+  },
+  "etheria_knight_spider_carapace_boots": {
+   "textures": "textures/items/etheria_knight_spider_carapace_boots"
+  },
+  "etheria_armoursaurus_helmet": {
+   "textures": "textures/items/etheria_armoursaurus_helmet"
+  },
+  "etheria_armoursaurus_chest": {
+   "textures": "textures/items/etheria_armoursaurus_chest"
+  },
+  "etheria_armoursaurus_legs": {
+   "textures": "textures/items/etheria_armoursaurus_legs"
+  },
+  "etheria_armoursaurus_boots": {
+   "textures": "textures/items/etheria_armoursaurus_boots"
+  },
+  "etheria_armoursaurus_chainmail_helmet": {
+   "textures": "textures/items/etheria_armoursaurus_chainmail_helmet"
+  },
+  "etheria_armoursaurus_chainmail_chest": {
+   "textures": "textures/items/etheria_armoursaurus_chainmail_chest"
+  },
+  "etheria_armoursaurus_chainmail_legs": {
+   "textures": "textures/items/etheria_armoursaurus_chainmail_legs"
+  },
+  "etheria_armoursaurus_chainmail_boots": {
+   "textures": "textures/items/etheria_armoursaurus_chainmail_boots"
+  },
+  "etheria_charybdis_scalemail_helmet": {
+   "textures": "textures/items/etheria_charybdis_scalemail_helmet"
+  },
+  "etheria_charybdis_scalemail_chest": {
+   "textures": "textures/items/etheria_charybdis_scalemail_chest"
+  },
+  "etheria_charybdis_scalemail_legs": {
+   "textures": "textures/items/etheria_charybdis_scalemail_legs"
+  },
+  "etheria_charybdis_scalemail_boots": {
+   "textures": "textures/items/etheria_charybdis_scalemail_boots"
+  },
+  "etheria_silver_helmet": {
+   "textures": "textures/items/etheria_silver_helmet"
+  },
+  "etheria_silver_chest": {
+   "textures": "textures/items/etheria_silver_chest"
+  },
+  "etheria_silver_legs": {
+   "textures": "textures/items/etheria_silver_legs"
+  },
+  "etheria_silver_boots": {
+   "textures": "textures/items/etheria_silver_boots"
+  },
+  "etheria_low_magisteel_helmet": {
+   "textures": "textures/items/etheria_low_magisteel_helmet"
+  },
+  "etheria_low_magisteel_chest": {
+   "textures": "textures/items/etheria_low_magisteel_chest"
+  },
+  "etheria_low_magisteel_legs": {
+   "textures": "textures/items/etheria_low_magisteel_legs"
+  },
+  "etheria_low_magisteel_boots": {
+   "textures": "textures/items/etheria_low_magisteel_boots"
+  },
+  "etheria_high_magisteel_helmet": {
+   "textures": "textures/items/etheria_high_magisteel_helmet"
+  },
+  "etheria_high_magisteel_chest": {
+   "textures": "textures/items/etheria_high_magisteel_chest"
+  },
+  "etheria_high_magisteel_legs": {
+   "textures": "textures/items/etheria_high_magisteel_legs"
+  },
+  "etheria_high_magisteel_boots": {
+   "textures": "textures/items/etheria_high_magisteel_boots"
+  },
+  "etheria_pure_magisteel_helmet": {
+   "textures": "textures/items/etheria_pure_magisteel_helmet"
+  },
+  "etheria_pure_magisteel_chest": {
+   "textures": "textures/items/etheria_pure_magisteel_chest"
+  },
+  "etheria_pure_magisteel_legs": {
+   "textures": "textures/items/etheria_pure_magisteel_legs"
+  },
+  "etheria_pure_magisteel_boots": {
+   "textures": "textures/items/etheria_pure_magisteel_boots"
+  },
+  "etheria_mithril_helmet": {
+   "textures": "textures/items/etheria_mithril_helmet"
+  },
+  "etheria_mithril_chest": {
+   "textures": "textures/items/etheria_mithril_chest"
+  },
+  "etheria_mithril_legs": {
+   "textures": "textures/items/etheria_mithril_legs"
+  },
+  "etheria_mithril_boots": {
+   "textures": "textures/items/etheria_mithril_boots"
+  },
+  "etheria_orichalcum_helmet": {
+   "textures": "textures/items/etheria_orichalcum_helmet"
+  },
+  "etheria_orichalcum_chest": {
+   "textures": "textures/items/etheria_orichalcum_chest"
+  },
+  "etheria_orichalcum_legs": {
+   "textures": "textures/items/etheria_orichalcum_legs"
+  },
+  "etheria_orichalcum_boots": {
+   "textures": "textures/items/etheria_orichalcum_boots"
+  },
+  "etheria_adamantite_helmet": {
+   "textures": "textures/items/etheria_adamantite_helmet"
+  },
+  "etheria_adamantite_chest": {
+   "textures": "textures/items/etheria_adamantite_chest"
+  },
+  "etheria_adamantite_legs": {
+   "textures": "textures/items/etheria_adamantite_legs"
+  },
+  "etheria_adamantite_boots": {
+   "textures": "textures/items/etheria_adamantite_boots"
+  },
+  "etheria_hihiirokane_helmet": {
+   "textures": "textures/items/etheria_hihiirokane_helmet"
+  },
+  "etheria_hihiirokane_chest": {
+   "textures": "textures/items/etheria_hihiirokane_chest"
+  },
+  "etheria_hihiirokane_legs": {
+   "textures": "textures/items/etheria_hihiirokane_legs"
+  },
+  "etheria_hihiirokane_boots": {
+   "textures": "textures/items/etheria_hihiirokane_boots"
+  },
+  "etheria_dark_set_chest": {
+   "textures": "textures/items/etheria_dark_set_chest"
+  },
+  "etheria_dark_set_legs": {
+   "textures": "textures/items/etheria_dark_set_legs"
+  },
+  "etheria_dark_set_boots": {
+   "textures": "textures/items/etheria_dark_set_boots"
+  },
+  "etheria_holy_armaments_chest": {
+   "textures": "textures/items/etheria_holy_armaments_chest"
+  },
+  "etheria_holy_armaments_legs": {
+   "textures": "textures/items/etheria_holy_armaments_legs"
+  },
+  "etheria_holy_armaments_boots": {
+   "textures": "textures/items/etheria_holy_armaments_boots"
   }
  }
 }

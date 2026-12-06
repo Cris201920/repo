@@ -3,6 +3,9 @@
 # 8.x: + LegacyOfEtheria_SageUI.mcpack — visual OPCIONAL do Grande Sábio (telas verdes). Antes de empacotar, a cópia do server_form.json dele é
 # refeita a partir do principal e validada (tools/gen_sage_ui.py --sync); se a validação falhar, o pacote opcional fica FORA do .mcaddon.
 cd "$(dirname "$0")" && mkdir -p dist && rm -f dist/*.mcaddon dist/*.mcpack
+# 9.x: conjuntos de armadura da wiki do Tensura (couro de monstro D..Especial A, carapaças, cotas, magisteel, mithril, oricalco,
+# adamantita, hihiirokane, jaqueta escura, armas holy) - modelos/texturas/ícones originais desenhados por código (prefixo etheria_ts_)
+python3 tools/tensura_armor_sets.py || echo "AVISO: tools/tensura_armor_sets.py falhou - armaduras da wiki ficam como estavam"
 # texturas/modelos de reserva desenhados por código para o que o RP referencia e não existe (eram derivados de jars, fora do git);
 # só cria o que falta — se os originais estiverem na pasta, eles ganham
 python3 tools/fill_missing_textures.py || true

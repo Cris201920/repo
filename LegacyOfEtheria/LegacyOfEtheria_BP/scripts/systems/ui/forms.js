@@ -45,15 +45,41 @@ export function show(player, form, cb, tries = 0) {
   }).catch((e) => console.warn(`[Etheria] Falha no formulário: ${e}`));
 }
 
-/** Menu de botões. buttons: [{ text, icon?, run }]. theme opcional (padrão: o de withTheme ou "tree"). */
-export function menu(player, title, body, buttons, theme) {
-  const tt = themed(player, title, theme), dark = tt.includes(THEME.arch);   // 8.13: Ability Archive = linhas escuras, cores claras ficam
+// 8.25: CARTÃO DE STATUS da janela do Sábio (tools/gen_sage_ui.py, eth_sg_form). Com opts.stats e o visual do Sábio ativo, o título leva
+// STAT_ON + uma marca por barra ("§v§p§<barra 1-4>§<nível 1-20 em STAT_LV>", 5% cada) e o corpo começa com 4 linhas "atual/máx" (os números
+// do cartão) + STAT_HIDE_LINES linhas vazias; a ficha da janela sobe essas linhas. Sem o visual (clássico/sem pacote) nada disso é enviado.
+export const STAT = "§v§p", STAT_ON = "§v§p§o", STAT_LV = "0123456789abcefjpqsv", STAT_HIDE_LINES = 3;
+const STAT_COL = ["§c", "§9", "§a", "§e"];
+const cnum = (n) => { n = Math.max(0, Math.floor(n)); return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.floor(n / 1e3) + "k" : String(n); };
+/** stats: { hp:[atual,máx], mp:[..], st:[..], xp:[..] | null (nível máximo) } -> [marcas do título, linhas de números] */
+export function statBlock(stats) {
+  let marks = STAT_ON; const lines = [];
+  ["hp", "mp", "st", "xp"].forEach((k, i) => {
+    const v = stats?.[k];
+    if (!v) { marks += `${STAT}§${i + 1}§${STAT_LV[19]}`; lines.push("§6MÁX."); return; }
+    const [cur, max] = v, lv = Math.round(Math.max(0, Math.min(1, cur / Math.max(1, max))) * 20);
+    if (lv > 0) marks += `${STAT}§${i + 1}§${STAT_LV[lv - 1]}`;
+    lines.push(`${STAT_COL[i]}${cnum(cur)}§7/${cnum(max)}`);
+  });
+  return [marks, lines];
+}
+/** Menu de botões. buttons: [{ text, icon?, run }]. theme opcional (padrão: o de withTheme ou "tree").
+ *  8.25: body pode ser função (compacto) => texto: compacto = true quando o cartão de status (opts.stats) vai aparecer. */
+export function menu(player, title, body, buttons, theme, opts = {}) {
+  let tt = themed(player, title, theme);
+  const sg = tt.startsWith(UI_BASE + SG), dark = sg || tt.includes(THEME.arch);   // 8.25: janela do Sábio = botões escuros (cores claras ficam)
+  const st = sg && opts.stats ? statBlock(opts.stats) : null;
+  if (typeof body === "function") body = body(!!st);
+  if (st) { tt = UI_BASE + SG + st[0] + tt.slice((UI_BASE + SG).length); body = st[1].join("\n") + "\n".repeat(STAT_HIDE_LINES + 1) + body; }
+  if (sg) body = String(body).replace(/§8/g, "§7");   // 8.25: cinza-escuro some no fundo azul-escuro da ficha
   const f = new ActionFormData().title(tt).body(body);
   // 6.56: o botão do jogo é cinza-claro: cores claras (§7 cinza, §f branco, §e amarelo) na 2ª linha ficavam ilegíveis -> escurecidas
   // 8.x: também a 1ª linha: verde/ciano/amarelo/rosa/branco claros sumiam no botão claro (cinza do jogo e o verde-claro do Sábio UI) -> tons escuros
   const legible = (t) => String(t).replace(/§7/g, "§8").replace(/(\n[^\n]*)§f/g, "$1§0").replace(/(\n[^\n]*)§e/g, "$1§6")
     .replace(/§a/g, "§2").replace(/§b/g, "§3").replace(/§e/g, "§6").replace(/§d/g, "§5").replace(/§f/g, "§0");
-  for (const b of buttons) { const tx = dark ? String(b.text) : legible(b.text); if (b.icon) f.button(tx, b.icon.startsWith("textures/") ? b.icon : ICON(b.icon)); else f.button(tx); }
+  // 8.25: no botão escuro do Sábio o contrário: tons escuros clareados (§0 preto, §1 azul, §2 verde, §4 vermelho, §5 roxo, §8 cinza)
+  const bright = (t) => String(t).replace(/§0/g, "§f").replace(/§1/g, "§9").replace(/§2/g, "§a").replace(/§3/g, "§b").replace(/§4/g, "§c").replace(/§5/g, "§d").replace(/§8/g, "§7");
+  for (const b of buttons) { const tx = dark ? bright(b.text) : legible(b.text); if (b.icon) f.button(tx, b.icon.startsWith("textures/") ? b.icon : ICON(b.icon)); else f.button(tx); }
   show(player, f, (r) => { try { buttons[r.selection]?.run?.(); } catch (e) { console.warn(`[Etheria] Erro no menu "${title}": ${e}`); } });
 }
 

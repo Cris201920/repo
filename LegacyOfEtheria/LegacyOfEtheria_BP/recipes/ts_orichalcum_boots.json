@@ -1,0 +1,32 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:ts_orichalcum_boots_recipe"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "X X",
+   "M M"
+  ],
+  "key": {
+   "M": {
+    "item": "minecraft:gold_ingot"
+   },
+   "X": {
+    "item": "etheria:arcane_ingot"
+   }
+  },
+  "unlock": [
+   {
+    "item": "etheria:arcane_ingot"
+   }
+  ],
+  "result": {
+   "item": "etheria:orichalcum_boots",
+   "count": 1
+  }
+ }
+}

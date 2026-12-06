@@ -811,44 +811,30 @@ def intro_defs():
     ]}
     return D
 
-# ------------------------------------------------------------------ 8.13: "ABILITY ARCHIVE" (vídeo 101-103 s) = Registro do Sábio / Missões
-# janela azul-marinho de borda preta + filete (tz_win), 2 abas em cima à esquerda, título acima à direita, painel esquerdo azul com
-# nebulosa, barra de busca cinza e lista cinza com linhas (nome colorido pela raridade, ★ nas únicas); painel direito azul com campo e
-# caixa de filete ciano (ficha / resumo = #form_text); abas laterais à direita (a 3ª, do livro, ativa) só de enfeite.
+# ------------------------------------------------------------------ 8.13/8.25: "ABILITY ARCHIVE" = Registro do Sábio / Missões
+# 8.25: mesma janela polida da eth_sg_form (moldura sgx, cabeçalho, rodapé): lista de linhas escuras com setinha à esquerda (nome colorido
+# pela raridade, ★ nas únicas) e, à direita, o campo do registro (nome do Sábio do estágio, como antes) + separador + ficha (#form_text).
 def arch_defs():
     D = {}
-    D["eth_sg_arch_row"] = {"type": "panel", "size": ["100%", 20], "controls": [   # vídeo ~14 px; 20 px para o toque no celular
-        text_btn(["100% - 2px", 19], "center", "center", [0, 0], "arch_row", txt=(1, 1, 1), scale=0.85, max_size=("100% - 8px", 11),
-                 **{"$anchor": "left_middle", "$text_alignment": "left", "$new_ui_label_offset": [4, 0]})]}
+    D["eth_sg_arch_row"] = {"type": "panel", "size": ["100%", 21], "controls": [
+        text_btn(["100% - 2px", 19], "center", "center", [0, 0], "sgx_arow", txt=TZ_TXT, scale=0.8, max_size=("100% - 22px", 17),
+                 **{"$anchor": "left_middle", "$text_alignment": "left", "$new_ui_label_offset": [8, 0]})]}
     D["eth_sg_arch_list"] = button_list("eth_sg_arch_row")
-    tabs = [("textures/ui/etheria/sg_ico_0", [0.9, 0.62, 1.0]), ("textures/ui/etheria/menu_skills", None)]
-    tab_ctl = [{f"tab{i}": img(T("tz_tab_on" if i == 0 else "tz_tab"), ["9.5%", "15%"], keep_ratio=False, anchor_from="top_left", anchor_to="bottom_left",
-                               offset=[f"{[2.0, 12.6][i]}%", 2 if i == 0 else 0], layer=3 if i == 0 else 1, controls=[{"ic": img(ic, ["62%", "62%"], anchor_from="center", anchor_to="center", layer=1, **({"color": col} if col else {}))}])}
-               for i, (ic, col) in enumerate(tabs)]
-    side = [{f"sd{i}": img(T("tz_tab_on" if i == 2 else "tz_tab"), ["9%", "13%"], keep_ratio=False, anchor_from="top_right", anchor_to="top_left", offset=[-2 if i == 2 else -3, f"{8 + i * 15}%"],
-                           layer=3 if i == 2 else 1, controls=[{"ic": img(f"textures/ui/etheria/{ic}", ["62%", "62%"], anchor_from="center", anchor_to="center", layer=1)}])}
-            for i, ic in enumerate(["menu_status", "menu_race", "menu_skills", "menu_quests"])]
-    sage_name = [("Raphael", has("§t§r")), ("Ciel", has("§t§c")), ("Grande Sábio", AND(lacks("§t§r"), lacks("§t§c")))]
+    sage_name = [("Registro  ·  Raphael", has("§t§r")), ("Registro  ·  Ciel", has("§t§c")), ("Registro  ·  Grande Sábio", AND(lacks("§t§r"), lacks("§t§c")))]
+    tsc = lambda c: {"scroll@common.scrolling_panel": dict(scroll(f"{NS}.{c}"), **{"$scroll_size": [3, "100% - 4px"]}, layer=1)}
+    H = f"100% - {SGX_TOP + SGX_BOT}px"
     D["eth_sg_arch_form"] = {"type": "panel", "size": ["100%", "100%"], "layer": 2, "controls": [
-        {"win": {"type": "panel", "size": ["150%y", "62%"], "anchor_from": "center", "anchor_to": "center", "offset": ["-3%", "5%"], "layer": 5, "controls": tab_ctl + side + [
-            {"frame": img(T("tz_win"), ["100%", "100%"], keep_ratio=False, layer=2)},
-            {"title": {"type": "label", "text": "#title_text", "bindings": [{"binding_name": "#title_text"}], "anchor_from": "top_middle", "anchor_to": "bottom_middle", "offset": ["12%", -4],
-                       "size": ["default", "default"], "color": [1, 1, 1], "shadow": True, "font_scale_factor": 0.9, "layer": 4}},
-            {"close@common.close_button": {"anchor_from": "top_right", "anchor_to": "bottom_right", "offset": [0, -1], "layer": 12}},
-            {"left": {"type": "panel", "size": ["47.5%", "97.4%"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": ["0.8%", "1.3%"], "layer": 3, "controls": [
-                {"bg": img(T("arch_left"), ["100%", "100%"], keep_ratio=False, layer=1)},
-                {"search": img(T("arch_search"), ["78%", "7.5%"], keep_ratio=False, anchor_from="top_middle", anchor_to="top_middle", offset=[0, "10%"], layer=2)},
-                {"list": {"type": "panel", "size": ["92%", "74%"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": ["4%", "22%"], "layer": 2, "controls": [
-                    {"bg": img(T("arch_list"), ["100%", "100%"], keep_ratio=False, layer=1)},
-                    {"in": {"type": "panel", "size": ["100% - 2px", "100% - 2px"], "anchor_from": "center", "anchor_to": "center", "layer": 2, "controls": [
-                        {"scroll@common.scrolling_panel": dict(scroll(f"{NS}.eth_sg_arch_list"), **{"$scroll_size": [4, "100% - 4px"]}, layer=1)}]}}]}}]}},
-            {"right": {"type": "panel", "size": ["49.6%", "97.4%"], "anchor_from": "top_left", "anchor_to": "top_left", "offset": ["49.6%", "1.3%"], "layer": 3, "controls": [
-                {"bg": img(T("arch_right"), ["100%", "100%"], keep_ratio=False, layer=1)},
-                {"field": img(T("arch_box"), ["92%", "13%"], keep_ratio=False, anchor_from="top_middle", anchor_to="top_middle", offset=[0, "4%"], layer=2, controls=[
-                    {f"s{i}": lbl(nm, 0.8, [0.75, 0.92, 1.0], anchor_from="left_middle", anchor_to="left_middle", offset=[5, 0], layer=1, bindings=vis(ex))} for i, (nm, ex) in enumerate(sage_name)])},
-                {"box": img(T("arch_box"), ["92%", "76%"], keep_ratio=False, anchor_from="top_middle", anchor_to="top_middle", offset=[0, "20%"], layer=2, controls=[
-                    {"in": {"type": "panel", "size": ["100% - 4px", "100% - 4px"], "anchor_from": "center", "anchor_to": "center", "layer": 1, "controls": [
-                        {"scroll@common.scrolling_panel": dict(scroll(f"{NS}.eth_sg_tz_text"), **{"$scroll_size": [3, "100% - 4px"]}, layer=1)}]}}])}]}},
+        {"win": {"type": "panel", "size": ["100% - 8px", "100% - 6px"], "max_size": [480, 300], "anchor_from": "center", "anchor_to": "center", "layer": 5, "controls": sgx_chrome() + [
+            sgx_head(), sgx_foot("Toque num registro para ver a ficha  ·  deslize para rolar  ·  X fecha"),
+            {"left": {"type": "panel", "size": ["48% - 10px", H], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [8, SGX_TOP], "layer": 5, "controls": [
+                {"bg": img(T("sgx_left"), ["100%", "100%"], keep_ratio=False, layer=1)},
+                {"in": {"type": "panel", "size": ["100% - 4px", "100% - 6px"], "anchor_from": "center", "anchor_to": "center", "layer": 2, "controls": [tsc("eth_sg_arch_list")]}}]}},
+            {"right": {"type": "panel", "size": ["52% - 8px", H], "anchor_from": "top_left", "anchor_to": "top_left", "offset": ["48% + 1px", SGX_TOP], "layer": 5, "controls": [
+                {"bg": img(T("sgx_right"), ["100%", "100%"], keep_ratio=False, layer=1)},
+                {"field": img(T("sgx_card"), ["100% - 10px", 14], keep_ratio=False, anchor_from="top_middle", anchor_to="top_middle", offset=[0, 5], layer=3, controls=[
+                    {f"s{i}": lbl(nm, 0.75, [0.62, 0.86, 1.0], anchor_from="left_middle", anchor_to="left_middle", offset=[5, 1], layer=1, shadow=True, bindings=vis(ex))} for i, (nm, ex) in enumerate(sage_name)])},
+                *sgx_sep(24),
+                {"box": {"type": "panel", "size": ["100% - 10px", "100% - 34px"], "anchor_from": "top_middle", "anchor_to": "top_middle", "offset": [0, 29], "layer": 3, "controls": [tsc("eth_sg_tz_text")]}}]}},
         ]}},
     ]}
     return D
@@ -915,7 +901,7 @@ STAT, STAT_ON = "§v§p", "§v§p§o"            # = systems/ui/forms.js
 STAT_LV = "0123456789abcefjpqsv"           # nível 1..20 da barra (5% cada); 0 = sem marcador
 STAT_BARS = [("1", "hp"), ("2", "mp"), ("3", "st"), ("4", "xp")]
 STAT_ROW = 10                                # altura da linha = 1 linha de texto em escala 1.0
-STAT_HIDE = 40                               # quanto a ficha sobe (6 linhas x 7.2 - 3 do respiro de cima)
+STAT_HIDE = 45                               # quanto a ficha sobe além do respiro de 3 px: a linha k começa em (k-1)*lh - 42; com lh entre 6 e 10.5 os números somem e o nome aparece
 def sgx_anims():
     A = {}
     A["eth_sgx_glint_w"] = {"anim_type": "wait", "duration": 2.6, "next": f"@{NS}.eth_sgx_glint"}
@@ -940,11 +926,11 @@ def sgx_head():
         {"glint": {"type": "panel", "size": ["100%", 3], "anchor_from": "bottom_left", "anchor_to": "bottom_left", "offset": [0, 3], "clips_children": True, "layer": 3, "controls": [
             {"g": img(T("sgx_glint"), [40, 3], keep_ratio=False, anchor_from="left_middle", anchor_to="left_middle", offset=[-40, 0], layer=1, anims=[f"@{NS}.eth_sgx_glint_w"])}]}}]}}
 def sgx_foot(hint):
-    return {"foot": {"type": "panel", "size": ["100% - 18px", 9], "anchor_from": "bottom_left", "anchor_to": "bottom_left", "offset": [9, -5], "layer": 6, "controls": [
+    return {"foot": {"type": "panel", "size": ["100% - 18px", 9], "anchor_from": "bottom_left", "anchor_to": "bottom_left", "offset": [9, -9], "layer": 6, "controls": [
         {"sep": img(T("sgx_sep"), ["100%", 3], keep_ratio=False, anchor_from="top_middle", anchor_to="top_middle", offset=[0, -3], layer=1)},
         {"hint": lbl(hint, 0.55, [0.58, 0.68, 0.84], anchor_from="left_middle", anchor_to="left_middle", offset=[2, 1], layer=2)},
         {"brand": lbl("LEGACY OF ETHERIA", 0.5, [0.36, 0.5, 0.7], anchor_from="right_middle", anchor_to="right_middle", offset=[-2, 1], layer=2)}]}}
-SGX_TOP, SGX_BOT = 27, 16   # cabeçalho / rodapé (px de UI)
+SGX_TOP, SGX_BOT = 27, 21   # cabeçalho / rodapé (px de UI)
 def sgx_sep(y, w="100% - 16px"):
     return [{"sep": img(T("sgx_sep"), [w, 3], keep_ratio=False, anchor_from="top_middle", anchor_to="top_middle", offset=[0, y], layer=4)},
             {"dia": img(T("sgx_dia"), [7, 7], anchor_from="top_middle", anchor_to="top_middle", offset=[0, y - 2], layer=5)}]
@@ -974,16 +960,17 @@ def tz_defs():
     # ---- cartão de status (só com o marcador STAT_ON no título)
     rows = []
     for i, (code, nm) in enumerate(STAT_BARS):
-        fills = [{f"f{k}": img(T(f"sgx_fill_{nm}"), [f"{k * 5}%", "100%"], keep_ratio=False, anchor_from="left_middle", anchor_to="left_middle", layer=1,
-                               bindings=vis(has(f"{STAT}§{code}§{STAT_LV[k - 1]}")),
-                               controls=[{"tip": img(T("sgx_tip"), [5, "100% + 4px"], keep_ratio=False, anchor_from="right_middle", anchor_to="center", layer=2, anims=[f"@{NS}.eth_sgx_pulse_a"])}])}
-                 for k in range(1, 21)]
-        rows.append({f"r{nm}": {"type": "panel", "size": ["100% - 58px", STAT_ROW], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [0, STAT_ROW * i], "controls": [
+        # barra = definição própria (menos aninhamento = arquivo menor); cada nível herda o preenchimento base e só troca tamanho/visibilidade
+        D[f"eth_sgx_fill_{nm}"] = img(T(f"sgx_fill_{nm}"), ["100%", "100%"], keep_ratio=False, anchor_from="left_middle", anchor_to="left_middle", layer=1,
+                                      controls=[{"tip": img(T("sgx_tip"), [5, "100% + 4px"], keep_ratio=False, anchor_from="right_middle", anchor_to="center", layer=2, anims=[f"@{NS}.eth_sgx_pulse_a"])}])
+        fills = [{f"f{k}@{NS}.eth_sgx_fill_{nm}": {"size": [f"{k * 5}%", "100%"], "bindings": vis(has(f"{STAT}§{code}§{STAT_LV[k - 1]}"))}} for k in range(1, 21)]
+        D[f"eth_sgx_bar_{nm}"] = {"type": "panel", "size": ["100% - 58px", STAT_ROW], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [0, STAT_ROW * i], "controls": [
             {"ic": img(T(f"sgx_i_{nm}"), [9, 9], anchor_from="left_middle", anchor_to="left_middle", offset=[0, 0], layer=2)},
             {"bar": {"type": "panel", "size": ["100% - 13px", 8], "anchor_from": "left_middle", "anchor_to": "left_middle", "offset": [12, 0], "layer": 2, "controls": [
                 {"trough": img(T("sgx_bar"), ["100%", "100%"], keep_ratio=False, layer=1)},
                 {"in": {"type": "panel", "size": ["100% - 4px", "100% - 4px"], "anchor_from": "center", "anchor_to": "center", "layer": 2, "controls": fills + [
-                    {"ticks": img(T("sgx_ticks"), ["100%", "100%"], keep_ratio=False, layer=5)}]}}]}}]}})
+                    {"ticks": img(T("sgx_ticks"), ["100%", "100%"], keep_ratio=False, layer=5)}]}}]}}]}
+        rows.append({f"r{nm}@{NS}.eth_sgx_bar_{nm}": {}})
     nums = {"nums": {"type": "panel", "size": [56, STAT_ROW * 4], "anchor_from": "top_right", "anchor_to": "top_right", "clips_children": True, "layer": 3, "controls": [
         {"t": {"type": "label", "text": "#form_text", "bindings": [{"binding_name": "#form_text"}], "size": ["100%", "default"], "anchor_from": "top_right", "anchor_to": "top_right",
                "text_alignment": "right", "color": [0.92, 0.94, 1.0], "shadow": True, "layer": 1}}]}}
@@ -1204,6 +1191,9 @@ def validate(sf, main, pack_dir):
         js_all = js + open(os.path.join(ROOT, "LegacyOfEtheria_BP/scripts/systems/ui/forms.js"), encoding="utf8").read()
         for need in [f"INTRO_OPEN = {INTRO_OPEN}", f"INTRO_ROUND = {INTRO_ROUND}", f"INTRO_MAX = {INTRO_MAX}", *KMARK.values(), *TMARK.values(), "§u§"]:
             if need not in js_all: errs.append(f"racemenus.js/forms.js sem '{need}' (abertura do Sábio depende disso)")
+        fj = open(os.path.join(ROOT, "LegacyOfEtheria_BP/scripts/systems/ui/forms.js"), encoding="utf8").read()
+        for need in [f'STAT = "{STAT}"', f'STAT_ON = "{STAT_ON}"', f'STAT_LV = "{STAT_LV}"', f"STAT_HIDE_LINES = 3"]:   # 8.25: cartão de status da janela do Sábio
+            if need not in fj: errs.append(f"forms.js sem '{need}' (barras da janela do Sábio dependem disso)")
         dj = os.path.join(ROOT, "LegacyOfEtheria_BP/scripts/systems/drawintro.js")
         js_d = open(dj, encoding="utf8").read() if os.path.exists(dj) else ""
         for need in [f"REV_START = {REV_START}", f"REV_SHORT = {REV_SHORT}", REVEAL, PMARK, HMARK, GRID, GSEG, GDOT, GSEL, "§u§4"]:

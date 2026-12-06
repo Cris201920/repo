@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:monster_leather_d_chest",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_monster_leather_d_chest"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§fPeitoral de couro de monstro (D)"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.chest",
+    "protection": 3
+   },
+   "minecraft:durability": {
+    "max_durability": 130
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_torso",
+    "value": 10
+   }
+  }
+ }
+}

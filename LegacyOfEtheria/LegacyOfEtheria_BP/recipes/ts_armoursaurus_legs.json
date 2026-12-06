@@ -1,0 +1,33 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:ts_armoursaurus_legs_recipe"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "MXM",
+   "M M",
+   "M M"
+  ],
+  "key": {
+   "M": {
+    "item": "etheria:ancient_bone"
+   },
+   "X": {
+    "item": "etheria:earth_core"
+   }
+  },
+  "unlock": [
+   {
+    "item": "etheria:earth_core"
+   }
+  ],
+  "result": {
+   "item": "etheria:armoursaurus_legs",
+   "count": 1
+  }
+ }
+}

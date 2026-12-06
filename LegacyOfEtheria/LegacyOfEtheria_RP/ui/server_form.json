@@ -13959,11 +13959,46 @@
    }
   ]
  },
+ "eth_sgx_glint_w": {
+  "anim_type": "wait",
+  "duration": 2.6,
+  "next": "@server_form.eth_sgx_glint"
+ },
+ "eth_sgx_glint": {
+  "anim_type": "offset",
+  "easing": "in_out_sine",
+  "from": [
+   -40,
+   0
+  ],
+  "to": [
+   "100%",
+   0
+  ],
+  "duration": 1.6,
+  "next": "@server_form.eth_sgx_glint_w"
+ },
+ "eth_sgx_pulse_a": {
+  "anim_type": "alpha",
+  "easing": "in_out_sine",
+  "from": 0.35,
+  "to": 1.0,
+  "duration": 1.1,
+  "next": "@server_form.eth_sgx_pulse_b"
+ },
+ "eth_sgx_pulse_b": {
+  "anim_type": "alpha",
+  "easing": "in_out_sine",
+  "from": 1.0,
+  "to": 0.35,
+  "duration": 1.1,
+  "next": "@server_form.eth_sgx_pulse_a"
+ },
  "eth_sg_tz_row": {
   "type": "panel",
   "size": [
    "100%",
-   25
+   27
   ],
   "controls": [
    {
@@ -13971,7 +14006,7 @@
      "$pressed_button_name": "button.form_button_click",
      "size": [
       "100% - 2px",
-      23
+      25
      ],
      "anchor_from": "center",
      "anchor_to": "center",
@@ -13983,27 +14018,27 @@
      "$button_text_binding_type": "collection",
      "$button_text_grid_collection_name": "form_buttons",
      "$button_text_max_size": [
-      "100% - 30px",
-      20
+      "100% - 46px",
+      23
      ],
      "$button_font_scale_factor": 0.72,
-     "$default_button_texture": "textures/ui/etheria_sg/tz_row",
-     "$hover_button_texture": "textures/ui/etheria_sg/tz_row_h",
-     "$pressed_button_texture": "textures/ui/etheria_sg/tz_row_p",
+     "$default_button_texture": "textures/ui/etheria_sg/sgx_row",
+     "$hover_button_texture": "textures/ui/etheria_sg/sgx_row_h",
+     "$pressed_button_texture": "textures/ui/etheria_sg/sgx_row_p",
      "$default_text_color": [
-      0.12,
-      0.12,
-      0.14
+      0.88,
+      0.92,
+      1.0
      ],
      "$hover_text_color": [
-      0.05,
-      0.05,
-      0.07
+      1,
+      1,
+      1
      ],
      "$pressed_text_color": [
-      0.05,
-      0.05,
-      0.07
+      1,
+      1,
+      1
      ],
      "$border_visible": false,
      "bindings": [
@@ -14015,7 +14050,7 @@
      "$anchor": "left_middle",
      "$text_alignment": "left",
      "$new_ui_label_offset": [
-      28,
+      30,
       0
      ]
     }
@@ -14047,7 +14082,7 @@
       {
        "bg": {
         "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_orb_bg",
+        "texture": "textures/ui/etheria_sg/sgx_orb_bg",
         "size": [
          "100%",
          "100%"
@@ -14087,7 +14122,7 @@
       {
        "ring": {
         "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_orb",
+        "texture": "textures/ui/etheria_sg/sgx_orb",
         "size": [
          "100%",
          "100%"
@@ -14179,6 +14214,1976 @@
    }
   ]
  },
+ "eth_sg_tz_text_st": {
+  "type": "stack_panel",
+  "size": [
+   "100% - 2px",
+   "100%c"
+  ],
+  "orientation": "vertical",
+  "anchor_from": "top_left",
+  "anchor_to": "top_left",
+  "controls": [
+   {
+    "text_panel": {
+     "type": "panel",
+     "size": [
+      "100%",
+      "100%c"
+     ],
+     "controls": [
+      {
+       "main_label": {
+        "type": "label",
+        "offset": [
+         4,
+         -42
+        ],
+        "color": [
+         0.92,
+         0.94,
+         0.98
+        ],
+        "size": [
+         "100% - 8px",
+         "default"
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "text": "#form_text",
+        "font_scale_factor": 0.72
+       }
+      }
+     ]
+    }
+   },
+   {
+    "pad_bottom": {
+     "type": "panel",
+     "size": [
+      "100%",
+      6
+     ]
+    }
+   }
+  ]
+ },
+ "eth_sgx_fill_hp": {
+  "type": "image",
+  "texture": "textures/ui/etheria_sg/sgx_fill_hp",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "keep_ratio": false,
+  "anchor_from": "left_middle",
+  "anchor_to": "left_middle",
+  "layer": 1,
+  "controls": [
+   {
+    "tip": {
+     "type": "image",
+     "texture": "textures/ui/etheria_sg/sgx_tip",
+     "size": [
+      5,
+      "100% + 4px"
+     ],
+     "keep_ratio": false,
+     "anchor_from": "right_middle",
+     "anchor_to": "center",
+     "layer": 2,
+     "anims": [
+      "@server_form.eth_sgx_pulse_a"
+     ]
+    }
+   }
+  ]
+ },
+ "eth_sgx_bar_hp": {
+  "type": "panel",
+  "size": [
+   "100% - 58px",
+   10
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left",
+  "offset": [
+   0,
+   0
+  ],
+  "controls": [
+   {
+    "ic": {
+     "type": "image",
+     "texture": "textures/ui/etheria_sg/sgx_i_hp",
+     "size": [
+      9,
+      9
+     ],
+     "anchor_from": "left_middle",
+     "anchor_to": "left_middle",
+     "offset": [
+      0,
+      0
+     ],
+     "layer": 2
+    }
+   },
+   {
+    "bar": {
+     "type": "panel",
+     "size": [
+      "100% - 13px",
+      8
+     ],
+     "anchor_from": "left_middle",
+     "anchor_to": "left_middle",
+     "offset": [
+      12,
+      0
+     ],
+     "layer": 2,
+     "controls": [
+      {
+       "trough": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_bar",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "keep_ratio": false,
+        "layer": 1
+       }
+      },
+      {
+       "in": {
+        "type": "panel",
+        "size": [
+         "100% - 4px",
+         "100% - 4px"
+        ],
+        "anchor_from": "center",
+        "anchor_to": "center",
+        "layer": 2,
+        "controls": [
+         {
+          "f1@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "5%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§0') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f2@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "10%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§1') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f3@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "15%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§2') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f4@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "20%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§3') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f5@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "25%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§4') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f6@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "30%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§5') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f7@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "35%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§6') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f8@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "40%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§7') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f9@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "45%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§8') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f10@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "50%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§9') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f11@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "55%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§a') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f12@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "60%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§b') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f13@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "65%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§c') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f14@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "70%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§e') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f15@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "75%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§f') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f16@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "80%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§j') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f17@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "85%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§p') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f18@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "90%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§q') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f19@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "95%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§s') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f20@server_form.eth_sgx_fill_hp": {
+           "size": [
+            "100%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§1§v') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "ticks": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_ticks",
+           "size": [
+            "100%",
+            "100%"
+           ],
+           "keep_ratio": false,
+           "layer": 5
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "eth_sgx_fill_mp": {
+  "type": "image",
+  "texture": "textures/ui/etheria_sg/sgx_fill_mp",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "keep_ratio": false,
+  "anchor_from": "left_middle",
+  "anchor_to": "left_middle",
+  "layer": 1,
+  "controls": [
+   {
+    "tip": {
+     "type": "image",
+     "texture": "textures/ui/etheria_sg/sgx_tip",
+     "size": [
+      5,
+      "100% + 4px"
+     ],
+     "keep_ratio": false,
+     "anchor_from": "right_middle",
+     "anchor_to": "center",
+     "layer": 2,
+     "anims": [
+      "@server_form.eth_sgx_pulse_a"
+     ]
+    }
+   }
+  ]
+ },
+ "eth_sgx_bar_mp": {
+  "type": "panel",
+  "size": [
+   "100% - 58px",
+   10
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left",
+  "offset": [
+   0,
+   10
+  ],
+  "controls": [
+   {
+    "ic": {
+     "type": "image",
+     "texture": "textures/ui/etheria_sg/sgx_i_mp",
+     "size": [
+      9,
+      9
+     ],
+     "anchor_from": "left_middle",
+     "anchor_to": "left_middle",
+     "offset": [
+      0,
+      0
+     ],
+     "layer": 2
+    }
+   },
+   {
+    "bar": {
+     "type": "panel",
+     "size": [
+      "100% - 13px",
+      8
+     ],
+     "anchor_from": "left_middle",
+     "anchor_to": "left_middle",
+     "offset": [
+      12,
+      0
+     ],
+     "layer": 2,
+     "controls": [
+      {
+       "trough": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_bar",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "keep_ratio": false,
+        "layer": 1
+       }
+      },
+      {
+       "in": {
+        "type": "panel",
+        "size": [
+         "100% - 4px",
+         "100% - 4px"
+        ],
+        "anchor_from": "center",
+        "anchor_to": "center",
+        "layer": 2,
+        "controls": [
+         {
+          "f1@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "5%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§0') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f2@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "10%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§1') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f3@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "15%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§2') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f4@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "20%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§3') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f5@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "25%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§4') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f6@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "30%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§5') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f7@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "35%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§6') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f8@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "40%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§7') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f9@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "45%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§8') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f10@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "50%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§9') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f11@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "55%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§a') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f12@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "60%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§b') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f13@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "65%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§c') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f14@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "70%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§e') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f15@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "75%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§f') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f16@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "80%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§j') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f17@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "85%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§p') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f18@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "90%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§q') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f19@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "95%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§s') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f20@server_form.eth_sgx_fill_mp": {
+           "size": [
+            "100%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§2§v') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "ticks": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_ticks",
+           "size": [
+            "100%",
+            "100%"
+           ],
+           "keep_ratio": false,
+           "layer": 5
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "eth_sgx_fill_st": {
+  "type": "image",
+  "texture": "textures/ui/etheria_sg/sgx_fill_st",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "keep_ratio": false,
+  "anchor_from": "left_middle",
+  "anchor_to": "left_middle",
+  "layer": 1,
+  "controls": [
+   {
+    "tip": {
+     "type": "image",
+     "texture": "textures/ui/etheria_sg/sgx_tip",
+     "size": [
+      5,
+      "100% + 4px"
+     ],
+     "keep_ratio": false,
+     "anchor_from": "right_middle",
+     "anchor_to": "center",
+     "layer": 2,
+     "anims": [
+      "@server_form.eth_sgx_pulse_a"
+     ]
+    }
+   }
+  ]
+ },
+ "eth_sgx_bar_st": {
+  "type": "panel",
+  "size": [
+   "100% - 58px",
+   10
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left",
+  "offset": [
+   0,
+   20
+  ],
+  "controls": [
+   {
+    "ic": {
+     "type": "image",
+     "texture": "textures/ui/etheria_sg/sgx_i_st",
+     "size": [
+      9,
+      9
+     ],
+     "anchor_from": "left_middle",
+     "anchor_to": "left_middle",
+     "offset": [
+      0,
+      0
+     ],
+     "layer": 2
+    }
+   },
+   {
+    "bar": {
+     "type": "panel",
+     "size": [
+      "100% - 13px",
+      8
+     ],
+     "anchor_from": "left_middle",
+     "anchor_to": "left_middle",
+     "offset": [
+      12,
+      0
+     ],
+     "layer": 2,
+     "controls": [
+      {
+       "trough": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_bar",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "keep_ratio": false,
+        "layer": 1
+       }
+      },
+      {
+       "in": {
+        "type": "panel",
+        "size": [
+         "100% - 4px",
+         "100% - 4px"
+        ],
+        "anchor_from": "center",
+        "anchor_to": "center",
+        "layer": 2,
+        "controls": [
+         {
+          "f1@server_form.eth_sgx_fill_st": {
+           "size": [
+            "5%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§0') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f2@server_form.eth_sgx_fill_st": {
+           "size": [
+            "10%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§1') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f3@server_form.eth_sgx_fill_st": {
+           "size": [
+            "15%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§2') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f4@server_form.eth_sgx_fill_st": {
+           "size": [
+            "20%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§3') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f5@server_form.eth_sgx_fill_st": {
+           "size": [
+            "25%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§4') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f6@server_form.eth_sgx_fill_st": {
+           "size": [
+            "30%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§5') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f7@server_form.eth_sgx_fill_st": {
+           "size": [
+            "35%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§6') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f8@server_form.eth_sgx_fill_st": {
+           "size": [
+            "40%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§7') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f9@server_form.eth_sgx_fill_st": {
+           "size": [
+            "45%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§8') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f10@server_form.eth_sgx_fill_st": {
+           "size": [
+            "50%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§9') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f11@server_form.eth_sgx_fill_st": {
+           "size": [
+            "55%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§a') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f12@server_form.eth_sgx_fill_st": {
+           "size": [
+            "60%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§b') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f13@server_form.eth_sgx_fill_st": {
+           "size": [
+            "65%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§c') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f14@server_form.eth_sgx_fill_st": {
+           "size": [
+            "70%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§e') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f15@server_form.eth_sgx_fill_st": {
+           "size": [
+            "75%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§f') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f16@server_form.eth_sgx_fill_st": {
+           "size": [
+            "80%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§j') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f17@server_form.eth_sgx_fill_st": {
+           "size": [
+            "85%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§p') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f18@server_form.eth_sgx_fill_st": {
+           "size": [
+            "90%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§q') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f19@server_form.eth_sgx_fill_st": {
+           "size": [
+            "95%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§s') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f20@server_form.eth_sgx_fill_st": {
+           "size": [
+            "100%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§3§v') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "ticks": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_ticks",
+           "size": [
+            "100%",
+            "100%"
+           ],
+           "keep_ratio": false,
+           "layer": 5
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "eth_sgx_fill_xp": {
+  "type": "image",
+  "texture": "textures/ui/etheria_sg/sgx_fill_xp",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "keep_ratio": false,
+  "anchor_from": "left_middle",
+  "anchor_to": "left_middle",
+  "layer": 1,
+  "controls": [
+   {
+    "tip": {
+     "type": "image",
+     "texture": "textures/ui/etheria_sg/sgx_tip",
+     "size": [
+      5,
+      "100% + 4px"
+     ],
+     "keep_ratio": false,
+     "anchor_from": "right_middle",
+     "anchor_to": "center",
+     "layer": 2,
+     "anims": [
+      "@server_form.eth_sgx_pulse_a"
+     ]
+    }
+   }
+  ]
+ },
+ "eth_sgx_bar_xp": {
+  "type": "panel",
+  "size": [
+   "100% - 58px",
+   10
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left",
+  "offset": [
+   0,
+   30
+  ],
+  "controls": [
+   {
+    "ic": {
+     "type": "image",
+     "texture": "textures/ui/etheria_sg/sgx_i_xp",
+     "size": [
+      9,
+      9
+     ],
+     "anchor_from": "left_middle",
+     "anchor_to": "left_middle",
+     "offset": [
+      0,
+      0
+     ],
+     "layer": 2
+    }
+   },
+   {
+    "bar": {
+     "type": "panel",
+     "size": [
+      "100% - 13px",
+      8
+     ],
+     "anchor_from": "left_middle",
+     "anchor_to": "left_middle",
+     "offset": [
+      12,
+      0
+     ],
+     "layer": 2,
+     "controls": [
+      {
+       "trough": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_bar",
+        "size": [
+         "100%",
+         "100%"
+        ],
+        "keep_ratio": false,
+        "layer": 1
+       }
+      },
+      {
+       "in": {
+        "type": "panel",
+        "size": [
+         "100% - 4px",
+         "100% - 4px"
+        ],
+        "anchor_from": "center",
+        "anchor_to": "center",
+        "layer": 2,
+        "controls": [
+         {
+          "f1@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "5%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§0') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f2@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "10%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§1') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f3@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "15%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§2') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f4@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "20%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§3') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f5@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "25%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§4') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f6@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "30%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§5') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f7@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "35%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§6') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f8@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "40%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§7') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f9@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "45%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§8') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f10@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "50%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§9') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f11@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "55%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§a') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f12@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "60%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§b') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f13@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "65%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§c') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f14@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "70%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§e') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f15@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "75%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§f') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f16@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "80%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§j') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f17@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "85%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§p') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f18@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "90%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§q') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f19@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "95%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§s') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "f20@server_form.eth_sgx_fill_xp": {
+           "size": [
+            "100%",
+            "100%"
+           ],
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§4§v') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ]
+          }
+         },
+         {
+          "ticks": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_ticks",
+           "size": [
+            "100%",
+            "100%"
+           ],
+           "keep_ratio": false,
+           "layer": 5
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
  "eth_sg_form": {
   "type": "panel",
   "size": [
@@ -14191,44 +16196,180 @@
     "win": {
      "type": "panel",
      "size": [
-      "100% - 12px",
-      "100% - 8px"
+      "100% - 8px",
+      "100% - 6px"
      ],
      "max_size": [
-      470,
-      290
+      480,
+      300
      ],
      "anchor_from": "center",
      "anchor_to": "center",
      "layer": 5,
      "controls": [
       {
+       "bg": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_bg",
+        "size": [
+         "100% - 6px",
+         "100% - 6px"
+        ],
+        "keep_ratio": false,
+        "anchor_from": "center",
+        "anchor_to": "center",
+        "layer": 1
+       }
+      },
+      {
        "frame": {
         "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_win",
+        "texture": "textures/ui/etheria_sg/sgx_frame",
         "size": [
          "100%",
          "100%"
         ],
         "keep_ratio": false,
-        "layer": 2
+        "layer": 3
+       }
+      },
+      {
+       "cg0": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_cglow",
+        "size": [
+         18,
+         18
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "center",
+        "offset": [
+         6,
+         6
+        ],
+        "layer": 4,
+        "alpha": 0.8,
+        "anims": [
+         "@server_form.eth_sg_glow_a"
+        ]
+       }
+      },
+      {
+       "cg1": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_cglow",
+        "size": [
+         18,
+         18
+        ],
+        "anchor_from": "top_right",
+        "anchor_to": "center",
+        "offset": [
+         -6,
+         6
+        ],
+        "layer": 4,
+        "alpha": 0.8,
+        "anims": [
+         "@server_form.eth_sg_glow_a"
+        ]
+       }
+      },
+      {
+       "cg2": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_cglow",
+        "size": [
+         18,
+         18
+        ],
+        "anchor_from": "bottom_left",
+        "anchor_to": "center",
+        "offset": [
+         6,
+         -6
+        ],
+        "layer": 4,
+        "alpha": 0.8,
+        "anims": [
+         "@server_form.eth_sg_glow_a"
+        ]
+       }
+      },
+      {
+       "cg3": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_cglow",
+        "size": [
+         18,
+         18
+        ],
+        "anchor_from": "bottom_right",
+        "anchor_to": "center",
+        "offset": [
+         -6,
+         -6
+        ],
+        "layer": 4,
+        "alpha": 0.8,
+        "anims": [
+         "@server_form.eth_sg_glow_a"
+        ]
        }
       },
       {
        "head": {
         "type": "panel",
         "size": [
-         "100% - 8px",
+         "100% - 18px",
          18
         ],
         "anchor_from": "top_left",
         "anchor_to": "top_left",
         "offset": [
-         4,
-         2
+         9,
+         6
         ],
-        "layer": 4,
+        "layer": 6,
         "controls": [
+         {
+          "band": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_headbg",
+           "size": [
+            "100%",
+            "100% + 2px"
+           ],
+           "keep_ratio": false,
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            -2
+           ],
+           "layer": 1
+          }
+         },
+         {
+          "emb": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_emblem",
+           "size": [
+            12,
+            12
+           ],
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "offset": [
+            2,
+            0
+           ],
+           "layer": 3,
+           "anims": [
+            "@server_form.eth_sg_glow_a"
+           ]
+          }
+         },
          {
           "title": {
            "type": "label",
@@ -14241,11 +16382,11 @@
            "anchor_from": "left_middle",
            "anchor_to": "left_middle",
            "offset": [
-            4,
+            18,
             1
            ],
            "size": [
-            "100% - 110px",
+            "100% - 44px",
             10
            ],
            "color": [
@@ -14254,8 +16395,7 @@
             1
            ],
            "shadow": true,
-           "font_scale_factor": 0.9,
-           "layer": 2
+           "layer": 3
           }
          },
          {
@@ -14272,24 +16412,141 @@
          {
           "rule": {
            "type": "image",
-           "texture": "textures/ui/White",
+           "texture": "textures/ui/etheria_sg/sgx_rule",
            "size": [
             "100%",
-            1
+            3
            ],
            "keep_ratio": false,
            "anchor_from": "bottom_left",
            "anchor_to": "bottom_left",
            "offset": [
             0,
-            2
+            3
            ],
-           "color": [
-            0.32,
-            0.36,
-            0.46
+           "layer": 2
+          }
+         },
+         {
+          "glint": {
+           "type": "panel",
+           "size": [
+            "100%",
+            3
+           ],
+           "anchor_from": "bottom_left",
+           "anchor_to": "bottom_left",
+           "offset": [
+            0,
+            3
+           ],
+           "clips_children": true,
+           "layer": 3,
+           "controls": [
+            {
+             "g": {
+              "type": "image",
+              "texture": "textures/ui/etheria_sg/sgx_glint",
+              "size": [
+               40,
+               3
+              ],
+              "keep_ratio": false,
+              "anchor_from": "left_middle",
+              "anchor_to": "left_middle",
+              "offset": [
+               -40,
+               0
+              ],
+              "layer": 1,
+              "anims": [
+               "@server_form.eth_sgx_glint_w"
+              ]
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "foot": {
+        "type": "panel",
+        "size": [
+         "100% - 18px",
+         9
+        ],
+        "anchor_from": "bottom_left",
+        "anchor_to": "bottom_left",
+        "offset": [
+         9,
+         -9
+        ],
+        "layer": 6,
+        "controls": [
+         {
+          "sep": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_sep",
+           "size": [
+            "100%",
+            3
+           ],
+           "keep_ratio": false,
+           "anchor_from": "top_middle",
+           "anchor_to": "top_middle",
+           "offset": [
+            0,
+            -3
            ],
            "layer": 1
+          }
+         },
+         {
+          "hint": {
+           "type": "label",
+           "text": "Toque numa opção para abrir  ·  deslize para rolar a ficha  ·  X fecha",
+           "size": [
+            "default",
+            "default"
+           ],
+           "color": [
+            0.58,
+            0.68,
+            0.84
+           ],
+           "font_scale_factor": 0.55,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "offset": [
+            2,
+            1
+           ],
+           "layer": 2
+          }
+         },
+         {
+          "brand": {
+           "type": "label",
+           "text": "LEGACY OF ETHERIA",
+           "size": [
+            "default",
+            "default"
+           ],
+           "color": [
+            0.36,
+            0.5,
+            0.7
+           ],
+           "font_scale_factor": 0.5,
+           "anchor_from": "right_middle",
+           "anchor_to": "right_middle",
+           "offset": [
+            -2,
+            1
+           ],
+           "layer": 2
           }
          }
         ]
@@ -14299,21 +16556,21 @@
        "left": {
         "type": "panel",
         "size": [
-         "55% - 6px",
-         "100% - 26px"
+         "55% - 10px",
+         "100% - 48px"
         ],
         "anchor_from": "top_left",
         "anchor_to": "top_left",
         "offset": [
-         4,
-         22
+         8,
+         27
         ],
-        "layer": 3,
+        "layer": 5,
         "controls": [
          {
           "bg": {
            "type": "image",
-           "texture": "textures/ui/etheria_sg/tz_left",
+           "texture": "textures/ui/etheria_sg/sgx_left",
            "size": [
             "100%",
             "100%"
@@ -14327,7 +16584,7 @@
            "type": "panel",
            "size": [
             "100% - 4px",
-            "100% - 4px"
+            "100% - 6px"
            ],
            "anchor_from": "center",
            "anchor_to": "center",
@@ -14370,21 +16627,21 @@
        "right": {
         "type": "panel",
         "size": [
-         "45% - 2px",
-         "100% - 26px"
+         "45% - 8px",
+         "100% - 48px"
         ],
         "anchor_from": "top_left",
         "anchor_to": "top_left",
         "offset": [
-         "55% - 2px",
-         22
+         "55% + 1px",
+         27
         ],
-        "layer": 3,
+        "layer": 5,
         "controls": [
          {
           "bg": {
            "type": "image",
-           "texture": "textures/ui/etheria_sg/tz_right",
+           "texture": "textures/ui/etheria_sg/sgx_right",
            "size": [
             "100%",
             "100%"
@@ -14394,28 +16651,183 @@
           }
          },
          {
-          "box": {
-           "type": "image",
-           "texture": "textures/ui/etheria_sg/tz_box",
+          "st": {
+           "type": "panel",
            "size": [
-            "100% - 12px",
-            "100% - 12px"
+            "100%",
+            "100%"
            ],
-           "keep_ratio": false,
-           "anchor_from": "center",
-           "anchor_to": "center",
-           "layer": 3,
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "(not ((#title_text - '§v§p§o') = #title_text))",
+             "target_property_name": "#visible"
+            }
+           ],
+           "layer": 2,
            "controls": [
             {
-             "in": {
+             "card": {
               "type": "panel",
               "size": [
-               "100% - 2px",
-               "100% - 2px"
+               "100% - 10px",
+               46
               ],
-              "anchor_from": "center",
-              "anchor_to": "center",
-              "layer": 1,
+              "anchor_from": "top_middle",
+              "anchor_to": "top_middle",
+              "offset": [
+               0,
+               5
+              ],
+              "layer": 3,
+              "bindings": [
+               {
+                "binding_name": "#title_text"
+               },
+               {
+                "binding_type": "view",
+                "source_property_name": "(not ((#title_text - '§v§p§o') = #title_text))",
+                "target_property_name": "#visible"
+               }
+              ],
+              "controls": [
+               {
+                "plate": {
+                 "type": "image",
+                 "texture": "textures/ui/etheria_sg/sgx_card",
+                 "size": [
+                  "100%",
+                  "100%"
+                 ],
+                 "keep_ratio": false,
+                 "layer": 1
+                }
+               },
+               {
+                "rows": {
+                 "type": "panel",
+                 "size": [
+                  "100% - 8px",
+                  40
+                 ],
+                 "anchor_from": "top_left",
+                 "anchor_to": "top_left",
+                 "offset": [
+                  4,
+                  3
+                 ],
+                 "layer": 2,
+                 "controls": [
+                  {
+                   "rhp@server_form.eth_sgx_bar_hp": {}
+                  },
+                  {
+                   "rmp@server_form.eth_sgx_bar_mp": {}
+                  },
+                  {
+                   "rst@server_form.eth_sgx_bar_st": {}
+                  },
+                  {
+                   "rxp@server_form.eth_sgx_bar_xp": {}
+                  },
+                  {
+                   "nums": {
+                    "type": "panel",
+                    "size": [
+                     56,
+                     40
+                    ],
+                    "anchor_from": "top_right",
+                    "anchor_to": "top_right",
+                    "clips_children": true,
+                    "layer": 3,
+                    "controls": [
+                     {
+                      "t": {
+                       "type": "label",
+                       "text": "#form_text",
+                       "bindings": [
+                        {
+                         "binding_name": "#form_text"
+                        }
+                       ],
+                       "size": [
+                        "100%",
+                        "default"
+                       ],
+                       "anchor_from": "top_right",
+                       "anchor_to": "top_right",
+                       "text_alignment": "right",
+                       "color": [
+                        0.92,
+                        0.94,
+                        1.0
+                       ],
+                       "shadow": true,
+                       "layer": 1
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               }
+              ]
+             }
+            },
+            {
+             "sep": {
+              "type": "image",
+              "texture": "textures/ui/etheria_sg/sgx_sep",
+              "size": [
+               "100% - 16px",
+               3
+              ],
+              "keep_ratio": false,
+              "anchor_from": "top_middle",
+              "anchor_to": "top_middle",
+              "offset": [
+               0,
+               56
+              ],
+              "layer": 4
+             }
+            },
+            {
+             "dia": {
+              "type": "image",
+              "texture": "textures/ui/etheria_sg/sgx_dia",
+              "size": [
+               7,
+               7
+              ],
+              "anchor_from": "top_middle",
+              "anchor_to": "top_middle",
+              "offset": [
+               0,
+               54
+              ],
+              "layer": 5
+             }
+            },
+            {
+             "ficha": {
+              "type": "panel",
+              "size": [
+               "100% - 10px",
+               "100% - 63px"
+              ],
+              "anchor_from": "top_middle",
+              "anchor_to": "top_middle",
+              "offset": [
+               0,
+               60
+              ],
+              "layer": 3,
               "controls": [
                {
                 "scroll@common.scrolling_panel": {
@@ -14424,7 +16836,7 @@
                   "100%",
                   "100%"
                  ],
-                 "$scrolling_content": "server_form.eth_sg_tz_text",
+                 "$scrolling_content": "server_form.eth_sg_tz_text_st",
                  "$scroll_size": [
                   3,
                   "100% - 4px"
@@ -14449,6 +16861,57 @@
             }
            ]
           }
+         },
+         {
+          "pl": {
+           "type": "panel",
+           "size": [
+            "100% - 10px",
+            "100% - 10px"
+           ],
+           "anchor_from": "center",
+           "anchor_to": "center",
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "((#title_text - '§v§p§o') = #title_text)",
+             "target_property_name": "#visible"
+            }
+           ],
+           "layer": 3,
+           "controls": [
+            {
+             "scroll@common.scrolling_panel": {
+              "$show_background": false,
+              "size": [
+               "100%",
+               "100%"
+              ],
+              "$scrolling_content": "server_form.eth_sg_tz_text",
+              "$scroll_size": [
+               3,
+               "100% - 4px"
+              ],
+              "$scrolling_pane_size": [
+               "100% - 4px",
+               "100% - 2px"
+              ],
+              "$scrolling_pane_offset": [
+               2,
+               0
+              ],
+              "$scroll_bar_right_padding_size": [
+               0,
+               0
+              ],
+              "layer": 1
+             }
+            }
+           ]
+          }
          }
         ]
        }
@@ -14462,7 +16925,7 @@
   "type": "panel",
   "size": [
    "100%",
-   20
+   21
   ],
   "controls": [
    {
@@ -14482,17 +16945,17 @@
      "$button_text_binding_type": "collection",
      "$button_text_grid_collection_name": "form_buttons",
      "$button_text_max_size": [
-      "100% - 8px",
-      11
+      "100% - 22px",
+      17
      ],
-     "$button_font_scale_factor": 0.85,
-     "$default_button_texture": "textures/ui/etheria_sg/arch_row",
-     "$hover_button_texture": "textures/ui/etheria_sg/arch_row_h",
-     "$pressed_button_texture": "textures/ui/etheria_sg/arch_row_p",
+     "$button_font_scale_factor": 0.8,
+     "$default_button_texture": "textures/ui/etheria_sg/sgx_arow",
+     "$hover_button_texture": "textures/ui/etheria_sg/sgx_arow_h",
+     "$pressed_button_texture": "textures/ui/etheria_sg/sgx_arow_p",
      "$default_text_color": [
-      1,
-      1,
-      1
+      0.88,
+      0.92,
+      1.0
      ],
      "$hover_text_color": [
       1,
@@ -14514,7 +16977,7 @@
      "$anchor": "left_middle",
      "$text_alignment": "left",
      "$new_ui_label_offset": [
-      4,
+      8,
       0
      ]
     }
@@ -14558,49 +17021,274 @@
     "win": {
      "type": "panel",
      "size": [
-      "150%y",
-      "62%"
+      "100% - 8px",
+      "100% - 6px"
+     ],
+     "max_size": [
+      480,
+      300
      ],
      "anchor_from": "center",
      "anchor_to": "center",
-     "offset": [
-      "-3%",
-      "5%"
-     ],
      "layer": 5,
      "controls": [
       {
-       "tab0": {
+       "bg": {
         "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_tab_on",
+        "texture": "textures/ui/etheria_sg/sgx_bg",
         "size": [
-         "9.5%",
-         "15%"
+         "100% - 6px",
+         "100% - 6px"
         ],
         "keep_ratio": false,
-        "anchor_from": "top_left",
-        "anchor_to": "bottom_left",
-        "offset": [
-         "2.0%",
-         2
+        "anchor_from": "center",
+        "anchor_to": "center",
+        "layer": 1
+       }
+      },
+      {
+       "frame": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_frame",
+        "size": [
+         "100%",
+         "100%"
         ],
-        "layer": 3,
+        "keep_ratio": false,
+        "layer": 3
+       }
+      },
+      {
+       "cg0": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_cglow",
+        "size": [
+         18,
+         18
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "center",
+        "offset": [
+         6,
+         6
+        ],
+        "layer": 4,
+        "alpha": 0.8,
+        "anims": [
+         "@server_form.eth_sg_glow_a"
+        ]
+       }
+      },
+      {
+       "cg1": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_cglow",
+        "size": [
+         18,
+         18
+        ],
+        "anchor_from": "top_right",
+        "anchor_to": "center",
+        "offset": [
+         -6,
+         6
+        ],
+        "layer": 4,
+        "alpha": 0.8,
+        "anims": [
+         "@server_form.eth_sg_glow_a"
+        ]
+       }
+      },
+      {
+       "cg2": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_cglow",
+        "size": [
+         18,
+         18
+        ],
+        "anchor_from": "bottom_left",
+        "anchor_to": "center",
+        "offset": [
+         6,
+         -6
+        ],
+        "layer": 4,
+        "alpha": 0.8,
+        "anims": [
+         "@server_form.eth_sg_glow_a"
+        ]
+       }
+      },
+      {
+       "cg3": {
+        "type": "image",
+        "texture": "textures/ui/etheria_sg/sgx_cglow",
+        "size": [
+         18,
+         18
+        ],
+        "anchor_from": "bottom_right",
+        "anchor_to": "center",
+        "offset": [
+         -6,
+         -6
+        ],
+        "layer": 4,
+        "alpha": 0.8,
+        "anims": [
+         "@server_form.eth_sg_glow_a"
+        ]
+       }
+      },
+      {
+       "head": {
+        "type": "panel",
+        "size": [
+         "100% - 18px",
+         18
+        ],
+        "anchor_from": "top_left",
+        "anchor_to": "top_left",
+        "offset": [
+         9,
+         6
+        ],
+        "layer": 6,
         "controls": [
          {
-          "ic": {
+          "band": {
            "type": "image",
-           "texture": "textures/ui/etheria/sg_ico_0",
+           "texture": "textures/ui/etheria_sg/sgx_headbg",
            "size": [
-            "62%",
-            "62%"
+            "100%",
+            "100% + 2px"
            ],
-           "anchor_from": "center",
-           "anchor_to": "center",
-           "layer": 1,
+           "keep_ratio": false,
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            -2
+           ],
+           "layer": 1
+          }
+         },
+         {
+          "emb": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_emblem",
+           "size": [
+            12,
+            12
+           ],
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "offset": [
+            2,
+            0
+           ],
+           "layer": 3,
+           "anims": [
+            "@server_form.eth_sg_glow_a"
+           ]
+          }
+         },
+         {
+          "title": {
+           "type": "label",
+           "text": "#title_text",
+           "bindings": [
+            {
+             "binding_name": "#title_text"
+            }
+           ],
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "offset": [
+            18,
+            1
+           ],
+           "size": [
+            "100% - 44px",
+            10
+           ],
            "color": [
-            0.9,
-            0.62,
-            1.0
+            1,
+            1,
+            1
+           ],
+           "shadow": true,
+           "layer": 3
+          }
+         },
+         {
+          "close@common.close_button": {
+           "anchor_from": "right_middle",
+           "anchor_to": "right_middle",
+           "offset": [
+            0,
+            0
+           ],
+           "layer": 12
+          }
+         },
+         {
+          "rule": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_rule",
+           "size": [
+            "100%",
+            3
+           ],
+           "keep_ratio": false,
+           "anchor_from": "bottom_left",
+           "anchor_to": "bottom_left",
+           "offset": [
+            0,
+            3
+           ],
+           "layer": 2
+          }
+         },
+         {
+          "glint": {
+           "type": "panel",
+           "size": [
+            "100%",
+            3
+           ],
+           "anchor_from": "bottom_left",
+           "anchor_to": "bottom_left",
+           "offset": [
+            0,
+            3
+           ],
+           "clips_children": true,
+           "layer": 3,
+           "controls": [
+            {
+             "g": {
+              "type": "image",
+              "texture": "textures/ui/etheria_sg/sgx_glint",
+              "size": [
+               40,
+               3
+              ],
+              "keep_ratio": false,
+              "anchor_from": "left_middle",
+              "anchor_to": "left_middle",
+              "offset": [
+               -40,
+               0
+              ],
+              "layer": 1,
+              "anims": [
+               "@server_form.eth_sgx_glint_w"
+              ]
+             }
+            }
            ]
           }
          }
@@ -14608,241 +17296,106 @@
        }
       },
       {
-       "tab1": {
-        "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_tab",
+       "foot": {
+        "type": "panel",
         "size": [
-         "9.5%",
-         "15%"
+         "100% - 18px",
+         9
         ],
-        "keep_ratio": false,
-        "anchor_from": "top_left",
+        "anchor_from": "bottom_left",
         "anchor_to": "bottom_left",
         "offset": [
-         "12.6%",
-         0
+         9,
+         -9
         ],
-        "layer": 1,
+        "layer": 6,
         "controls": [
          {
-          "ic": {
+          "sep": {
            "type": "image",
-           "texture": "textures/ui/etheria/menu_skills",
+           "texture": "textures/ui/etheria_sg/sgx_sep",
            "size": [
-            "62%",
-            "62%"
+            "100%",
+            3
            ],
-           "anchor_from": "center",
-           "anchor_to": "center",
+           "keep_ratio": false,
+           "anchor_from": "top_middle",
+           "anchor_to": "top_middle",
+           "offset": [
+            0,
+            -3
+           ],
            "layer": 1
+          }
+         },
+         {
+          "hint": {
+           "type": "label",
+           "text": "Toque num registro para ver a ficha  ·  deslize para rolar  ·  X fecha",
+           "size": [
+            "default",
+            "default"
+           ],
+           "color": [
+            0.58,
+            0.68,
+            0.84
+           ],
+           "font_scale_factor": 0.55,
+           "anchor_from": "left_middle",
+           "anchor_to": "left_middle",
+           "offset": [
+            2,
+            1
+           ],
+           "layer": 2
+          }
+         },
+         {
+          "brand": {
+           "type": "label",
+           "text": "LEGACY OF ETHERIA",
+           "size": [
+            "default",
+            "default"
+           ],
+           "color": [
+            0.36,
+            0.5,
+            0.7
+           ],
+           "font_scale_factor": 0.5,
+           "anchor_from": "right_middle",
+           "anchor_to": "right_middle",
+           "offset": [
+            -2,
+            1
+           ],
+           "layer": 2
           }
          }
         ]
-       }
-      },
-      {
-       "sd0": {
-        "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_tab",
-        "size": [
-         "9%",
-         "13%"
-        ],
-        "keep_ratio": false,
-        "anchor_from": "top_right",
-        "anchor_to": "top_left",
-        "offset": [
-         -3,
-         "8%"
-        ],
-        "layer": 1,
-        "controls": [
-         {
-          "ic": {
-           "type": "image",
-           "texture": "textures/ui/etheria/menu_status",
-           "size": [
-            "62%",
-            "62%"
-           ],
-           "anchor_from": "center",
-           "anchor_to": "center",
-           "layer": 1
-          }
-         }
-        ]
-       }
-      },
-      {
-       "sd1": {
-        "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_tab",
-        "size": [
-         "9%",
-         "13%"
-        ],
-        "keep_ratio": false,
-        "anchor_from": "top_right",
-        "anchor_to": "top_left",
-        "offset": [
-         -3,
-         "23%"
-        ],
-        "layer": 1,
-        "controls": [
-         {
-          "ic": {
-           "type": "image",
-           "texture": "textures/ui/etheria/menu_race",
-           "size": [
-            "62%",
-            "62%"
-           ],
-           "anchor_from": "center",
-           "anchor_to": "center",
-           "layer": 1
-          }
-         }
-        ]
-       }
-      },
-      {
-       "sd2": {
-        "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_tab_on",
-        "size": [
-         "9%",
-         "13%"
-        ],
-        "keep_ratio": false,
-        "anchor_from": "top_right",
-        "anchor_to": "top_left",
-        "offset": [
-         -2,
-         "38%"
-        ],
-        "layer": 3,
-        "controls": [
-         {
-          "ic": {
-           "type": "image",
-           "texture": "textures/ui/etheria/menu_skills",
-           "size": [
-            "62%",
-            "62%"
-           ],
-           "anchor_from": "center",
-           "anchor_to": "center",
-           "layer": 1
-          }
-         }
-        ]
-       }
-      },
-      {
-       "sd3": {
-        "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_tab",
-        "size": [
-         "9%",
-         "13%"
-        ],
-        "keep_ratio": false,
-        "anchor_from": "top_right",
-        "anchor_to": "top_left",
-        "offset": [
-         -3,
-         "53%"
-        ],
-        "layer": 1,
-        "controls": [
-         {
-          "ic": {
-           "type": "image",
-           "texture": "textures/ui/etheria/menu_quests",
-           "size": [
-            "62%",
-            "62%"
-           ],
-           "anchor_from": "center",
-           "anchor_to": "center",
-           "layer": 1
-          }
-         }
-        ]
-       }
-      },
-      {
-       "frame": {
-        "type": "image",
-        "texture": "textures/ui/etheria_sg/tz_win",
-        "size": [
-         "100%",
-         "100%"
-        ],
-        "keep_ratio": false,
-        "layer": 2
-       }
-      },
-      {
-       "title": {
-        "type": "label",
-        "text": "#title_text",
-        "bindings": [
-         {
-          "binding_name": "#title_text"
-         }
-        ],
-        "anchor_from": "top_middle",
-        "anchor_to": "bottom_middle",
-        "offset": [
-         "12%",
-         -4
-        ],
-        "size": [
-         "default",
-         "default"
-        ],
-        "color": [
-         1,
-         1,
-         1
-        ],
-        "shadow": true,
-        "font_scale_factor": 0.9,
-        "layer": 4
-       }
-      },
-      {
-       "close@common.close_button": {
-        "anchor_from": "top_right",
-        "anchor_to": "bottom_right",
-        "offset": [
-         0,
-         -1
-        ],
-        "layer": 12
        }
       },
       {
        "left": {
         "type": "panel",
         "size": [
-         "47.5%",
-         "97.4%"
+         "48% - 10px",
+         "100% - 48px"
         ],
         "anchor_from": "top_left",
         "anchor_to": "top_left",
         "offset": [
-         "0.8%",
-         "1.3%"
+         8,
+         27
         ],
-        "layer": 3,
+        "layer": 5,
         "controls": [
          {
           "bg": {
            "type": "image",
-           "texture": "textures/ui/etheria_sg/arch_left",
+           "texture": "textures/ui/etheria_sg/sgx_left",
            "size": [
             "100%",
             "100%"
@@ -14852,89 +17405,41 @@
           }
          },
          {
-          "search": {
-           "type": "image",
-           "texture": "textures/ui/etheria_sg/arch_search",
-           "size": [
-            "78%",
-            "7.5%"
-           ],
-           "keep_ratio": false,
-           "anchor_from": "top_middle",
-           "anchor_to": "top_middle",
-           "offset": [
-            0,
-            "10%"
-           ],
-           "layer": 2
-          }
-         },
-         {
-          "list": {
+          "in": {
            "type": "panel",
            "size": [
-            "92%",
-            "74%"
+            "100% - 4px",
+            "100% - 6px"
            ],
-           "anchor_from": "top_left",
-           "anchor_to": "top_left",
-           "offset": [
-            "4%",
-            "22%"
-           ],
+           "anchor_from": "center",
+           "anchor_to": "center",
            "layer": 2,
            "controls": [
             {
-             "bg": {
-              "type": "image",
-              "texture": "textures/ui/etheria_sg/arch_list",
+             "scroll@common.scrolling_panel": {
+              "$show_background": false,
               "size": [
                "100%",
                "100%"
               ],
-              "keep_ratio": false,
-              "layer": 1
-             }
-            },
-            {
-             "in": {
-              "type": "panel",
-              "size": [
-               "100% - 2px",
+              "$scrolling_content": "server_form.eth_sg_arch_list",
+              "$scroll_size": [
+               3,
+               "100% - 4px"
+              ],
+              "$scrolling_pane_size": [
+               "100% - 4px",
                "100% - 2px"
               ],
-              "anchor_from": "center",
-              "anchor_to": "center",
-              "layer": 2,
-              "controls": [
-               {
-                "scroll@common.scrolling_panel": {
-                 "$show_background": false,
-                 "size": [
-                  "100%",
-                  "100%"
-                 ],
-                 "$scrolling_content": "server_form.eth_sg_arch_list",
-                 "$scroll_size": [
-                  4,
-                  "100% - 4px"
-                 ],
-                 "$scrolling_pane_size": [
-                  "100% - 4px",
-                  "100% - 2px"
-                 ],
-                 "$scrolling_pane_offset": [
-                  2,
-                  0
-                 ],
-                 "$scroll_bar_right_padding_size": [
-                  0,
-                  0
-                 ],
-                 "layer": 1
-                }
-               }
-              ]
+              "$scrolling_pane_offset": [
+               2,
+               0
+              ],
+              "$scroll_bar_right_padding_size": [
+               0,
+               0
+              ],
+              "layer": 1
              }
             }
            ]
@@ -14947,21 +17452,21 @@
        "right": {
         "type": "panel",
         "size": [
-         "49.6%",
-         "97.4%"
+         "52% - 8px",
+         "100% - 48px"
         ],
         "anchor_from": "top_left",
         "anchor_to": "top_left",
         "offset": [
-         "49.6%",
-         "1.3%"
+         "48% + 1px",
+         27
         ],
-        "layer": 3,
+        "layer": 5,
         "controls": [
          {
           "bg": {
            "type": "image",
-           "texture": "textures/ui/etheria_sg/arch_right",
+           "texture": "textures/ui/etheria_sg/sgx_right",
            "size": [
             "100%",
             "100%"
@@ -14973,41 +17478,42 @@
          {
           "field": {
            "type": "image",
-           "texture": "textures/ui/etheria_sg/arch_box",
+           "texture": "textures/ui/etheria_sg/sgx_card",
            "size": [
-            "92%",
-            "13%"
+            "100% - 10px",
+            14
            ],
            "keep_ratio": false,
            "anchor_from": "top_middle",
            "anchor_to": "top_middle",
            "offset": [
             0,
-            "4%"
+            5
            ],
-           "layer": 2,
+           "layer": 3,
            "controls": [
             {
              "s0": {
               "type": "label",
-              "text": "Raphael",
+              "text": "Registro  ·  Raphael",
               "size": [
                "default",
                "default"
               ],
               "color": [
-               0.75,
-               0.92,
+               0.62,
+               0.86,
                1.0
               ],
-              "font_scale_factor": 0.8,
+              "font_scale_factor": 0.75,
               "anchor_from": "left_middle",
               "anchor_to": "left_middle",
               "offset": [
                5,
-               0
+               1
               ],
               "layer": 1,
+              "shadow": true,
               "bindings": [
                {
                 "binding_name": "#title_text"
@@ -15023,24 +17529,25 @@
             {
              "s1": {
               "type": "label",
-              "text": "Ciel",
+              "text": "Registro  ·  Ciel",
               "size": [
                "default",
                "default"
               ],
               "color": [
-               0.75,
-               0.92,
+               0.62,
+               0.86,
                1.0
               ],
-              "font_scale_factor": 0.8,
+              "font_scale_factor": 0.75,
               "anchor_from": "left_middle",
               "anchor_to": "left_middle",
               "offset": [
                5,
-               0
+               1
               ],
               "layer": 1,
+              "shadow": true,
               "bindings": [
                {
                 "binding_name": "#title_text"
@@ -15056,24 +17563,25 @@
             {
              "s2": {
               "type": "label",
-              "text": "Grande Sábio",
+              "text": "Registro  ·  Grande Sábio",
               "size": [
                "default",
                "default"
               ],
               "color": [
-               0.75,
-               0.92,
+               0.62,
+               0.86,
                1.0
               ],
-              "font_scale_factor": 0.8,
+              "font_scale_factor": 0.75,
               "anchor_from": "left_middle",
               "anchor_to": "left_middle",
               "offset": [
                5,
-               0
+               1
               ],
               "layer": 1,
+              "shadow": true,
               "bindings": [
                {
                 "binding_name": "#title_text"
@@ -15090,61 +17598,80 @@
           }
          },
          {
-          "box": {
+          "sep": {
            "type": "image",
-           "texture": "textures/ui/etheria_sg/arch_box",
+           "texture": "textures/ui/etheria_sg/sgx_sep",
            "size": [
-            "92%",
-            "76%"
+            "100% - 16px",
+            3
            ],
            "keep_ratio": false,
            "anchor_from": "top_middle",
            "anchor_to": "top_middle",
            "offset": [
             0,
-            "20%"
+            24
            ],
-           "layer": 2,
+           "layer": 4
+          }
+         },
+         {
+          "dia": {
+           "type": "image",
+           "texture": "textures/ui/etheria_sg/sgx_dia",
+           "size": [
+            7,
+            7
+           ],
+           "anchor_from": "top_middle",
+           "anchor_to": "top_middle",
+           "offset": [
+            0,
+            22
+           ],
+           "layer": 5
+          }
+         },
+         {
+          "box": {
+           "type": "panel",
+           "size": [
+            "100% - 10px",
+            "100% - 34px"
+           ],
+           "anchor_from": "top_middle",
+           "anchor_to": "top_middle",
+           "offset": [
+            0,
+            29
+           ],
+           "layer": 3,
            "controls": [
             {
-             "in": {
-              "type": "panel",
+             "scroll@common.scrolling_panel": {
+              "$show_background": false,
               "size": [
-               "100% - 4px",
+               "100%",
+               "100%"
+              ],
+              "$scrolling_content": "server_form.eth_sg_tz_text",
+              "$scroll_size": [
+               3,
                "100% - 4px"
               ],
-              "anchor_from": "center",
-              "anchor_to": "center",
-              "layer": 1,
-              "controls": [
-               {
-                "scroll@common.scrolling_panel": {
-                 "$show_background": false,
-                 "size": [
-                  "100%",
-                  "100%"
-                 ],
-                 "$scrolling_content": "server_form.eth_sg_tz_text",
-                 "$scroll_size": [
-                  3,
-                  "100% - 4px"
-                 ],
-                 "$scrolling_pane_size": [
-                  "100% - 4px",
-                  "100% - 2px"
-                 ],
-                 "$scrolling_pane_offset": [
-                  2,
-                  0
-                 ],
-                 "$scroll_bar_right_padding_size": [
-                  0,
-                  0
-                 ],
-                 "layer": 1
-                }
-               }
-              ]
+              "$scrolling_pane_size": [
+               "100% - 4px",
+               "100% - 2px"
+              ],
+              "$scrolling_pane_offset": [
+               2,
+               0
+              ],
+              "$scroll_bar_right_padding_size": [
+               0,
+               0
+              ],
+              "layer": 1
              }
             }
            ]

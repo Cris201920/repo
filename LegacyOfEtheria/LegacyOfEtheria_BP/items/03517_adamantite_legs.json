@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:adamantite_legs",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_adamantite_legs"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§6Leggings de Adamantita"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.legs",
+    "protection": 9
+   },
+   "minecraft:durability": {
+    "max_durability": 1078
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_legs",
+    "value": 18
+   }
+  }
+ }
+}

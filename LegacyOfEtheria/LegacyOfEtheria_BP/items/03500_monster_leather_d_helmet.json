@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:monster_leather_d_helmet",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_monster_leather_d_helmet"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§fCapacete de couro de monstro (D)"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.head",
+    "protection": 1
+   },
+   "minecraft:durability": {
+    "max_durability": 89
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_head",
+    "value": 10
+   }
+  }
+ }
+}

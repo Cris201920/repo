@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:mithril_legs",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_mithril_legs"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§dLeggings Mithril"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.legs",
+    "protection": 7
+   },
+   "minecraft:durability": {
+    "max_durability": 675
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_legs",
+    "value": 16
+   }
+  }
+ }
+}

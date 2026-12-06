@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:monster_leather_a_legs",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_monster_leather_a_legs"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§aCalças legging de couro Monster (A)"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.legs",
+    "protection": 4
+   },
+   "minecraft:durability": {
+    "max_durability": 291
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_legs",
+    "value": 10
+   }
+  }
+ }
+}

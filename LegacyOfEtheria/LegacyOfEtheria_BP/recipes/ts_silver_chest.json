@@ -1,0 +1,33 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:ts_silver_chest_recipe"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "M M",
+   "MXM",
+   "MMM"
+  ],
+  "key": {
+   "M": {
+    "item": "minecraft:iron_ingot"
+   },
+   "X": {
+    "item": "minecraft:quartz"
+   }
+  },
+  "unlock": [
+   {
+    "item": "minecraft:quartz"
+   }
+  ],
+  "result": {
+   "item": "etheria:silver_chest",
+   "count": 1
+  }
+ }
+}

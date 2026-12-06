@@ -1,0 +1,33 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:ts_knight_spider_carapace_chest_recipe"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "M M",
+   "MXM",
+   "MMM"
+  ],
+  "key": {
+   "M": {
+    "item": "etheria:taratect_silk"
+   },
+   "X": {
+    "item": "minecraft:iron_ingot"
+   }
+  },
+  "unlock": [
+   {
+    "item": "minecraft:iron_ingot"
+   }
+  ],
+  "result": {
+   "item": "etheria:knight_spider_carapace_chest",
+   "count": 1
+  }
+ }
+}

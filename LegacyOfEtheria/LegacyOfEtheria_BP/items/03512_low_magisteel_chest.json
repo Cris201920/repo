@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:low_magisteel_chest",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_low_magisteel_chest"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§aPeitoral de Magisteel Baixo"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.chest",
+    "protection": 6
+   },
+   "minecraft:durability": {
+    "max_durability": 320
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_torso",
+    "value": 16
+   }
+  }
+ }
+}

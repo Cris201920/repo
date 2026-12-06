@@ -167,7 +167,7 @@ function onHit(ev) {
   let elemBonus = 0;
   if (s.weapon) for (const el of ELEMENTS) if (el !== "physical" && s.weapon.stats?.[el]) elemBonus += s.weapon.stats[el];
   dmg *= 1 + elemBonus / 100;
-  if (s.weapon) { try { dmg *= weaponHit(a, t, s.weapon); } catch { /* efeitos nunca derrubam o combate */ } }
+  if (s.weapon) { try { dmg *= weaponHit(a, t, s.weapon, crit); } catch { /* efeitos nunca derrubam o combate */ } }
   if (dmg > 0) dealDamage(a, t, dmg);
   if (s.lifesteal > 0 && dmg > 0) heal(a, dmg * s.lifesteal / 100);
   if (s.weapon?.onHit) applyOnHit(a, t, s.weapon.onHit, dmg);

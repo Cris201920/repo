@@ -15,6 +15,7 @@ import { emitMany, after, snd } from "./fxlib.js";
 import { HQT as T, HQC } from "../data/spellhq.gen.js";
 import { FAMS, VARIANT, famOf, variantOf, styleOf, isHQ } from "../data/spellhq.js";
 import { tierOf } from "../data/tiers.js";
+import { accentCast, accentImpact, isSpellCine } from "./spellcine.js";
 
 const HQK = { extreme: 1.3, ultra: 1.15, high: 1, medium: 0.55, low: 0.25, off: 0 };
 const BUDGET = [560, 860, 1150, 1450];               // partículas estimadas por magia (nível alto), por tier: básica, avançada, única, ultimate
@@ -59,7 +60,7 @@ function basisOf(d) {   // vetores perpendiculares à direção (u horizontal, w
 /** h = contexto HQ de UMA conjuração: família, paleta, tamanho, densidade, orçamento e raio real. null quando a magia não é de ataque ou FX desligado. */
 export function hqCtx(c, sk, ml = 0) {
   if (!c || c.k <= 0 || !isHQ(sk)) return null;
-  const k = HQK[c.lv] ?? 1; if (k <= 0) return null;
+  const k = (HQK[c.lv] ?? 1) * (c.p && isSpellCine(c.p) ? 0.5 : 1); if (k <= 0) return null;   // 10.x: durante a cutscene a camada HQ cai pela metade
   const fam = famOf(sk), base = FAMS[fam] ?? FAMS.arcane, vr = VARIANT[variantOf(sk, fam)], F = vr ? { ...base, ...vr } : base;
   const tier = tierOf(sk), mlk = 1 + 0.035 * clamp(ml, 0, 10), ex = sk.exec;
   const S = SIZE[tier] * mlk;
@@ -97,6 +98,7 @@ export function hqCast(h, feet, hand, dur = 0.35, dir) {
   // brilho crescente na mão (pequeno: fica perto da câmera em primeira pessoa)
   E(h, "burst", hh, { ...cc(F.hot, F.main), life: dur + 0.15, dist: 0, size: Math.min(0.55, 0.32 * S), grow: 0.9, t1: T.glow, t2: T.core, mix: 0.5, a: 0.9, fo: 3 }, 3);
   castFx[h.fam]?.(h, feet, hh, dur, csz, dir);
+  try { accentCast(h, feet, hh, dur); } catch { /* 10.x: anéis/riscas cin_* (systems/spellcine.js) */ }
 }
 const castFx = {
   fire: (h, p, hand, dur, csz) => E(h, "swirl", p, { ...cc(h.F.hot, h.F.sec), life: dur + 0.8, r0: csz * 0.42, r1: csz * 0.46, h0: 0, h1: 2.2 * h.S, lin: 1, stag: dur + 0.2, sw: 40, size: 0.11 * h.S, t1: T.ember, t2: T.spark, mix: 0.3, fo: 1.5 }, 20),
@@ -236,8 +238,9 @@ export function hqImpact(h, at, x = {}) {
   if (F.smoke && !h.lo) E(h, "smoke", g, { ...cc(F.dark, F.dark), life: 1.7, r0: R * 0.2, r1: R * 0.55, h0: 0.3, h1: Math.min(8, 1.4 + R * 0.45) * (tier >= 2 ? 1.3 : 1), hv: 0.7, lin: 0.4, stag: 0.35, size: 0.9 * S, grow: 1.3, spin: 30, t1: F.smoke[0], t2: F.smoke[1], mix: 0.5, a: 0.5, fo: 1.6 }, 22);
   // 5) marca temporária no chão
   if (onGround && F.markT != null) E(h, F.mark ? "mark" : "flat", up(g, 0.015), { ...cc(F.mark ?? F.main, F.mark ?? F.sec), life: 3 + tier * 0.6, s0: R * 1.5, s1: R * 1.75, spin: 0, t1: F.markT, a: F.mark ? 0.72 : 0.6, fin: 8, fo: 1.5, hold: 0.55 });
-  // 6) fenômeno do elemento
+  // 6) fenômeno do elemento (+ 10.x: forma própria cin_* por elemento: anéis, riscas, colunas, espadas pequenas)
   try { IMP[h.fam]?.(h, at, g, R, onGround, x); } catch { /* ignore */ }
+  try { accentImpact(h, g, R); } catch { /* ignore */ }
   // 7) dissipação
   if (!h.lo) after(8, () => { try { DIS[h.fam]?.(h, g, R); } catch { /* ignore */ } });
   // 8) tremor leve só para magias fortes; som do elemento

@@ -1,0 +1,32 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:ts_monster_leather_c_helmet_recipe"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "MXM",
+   "M M"
+  ],
+  "key": {
+   "M": {
+    "item": "minecraft:leather"
+   },
+   "X": {
+    "item": "etheria:wolf_fang"
+   }
+  },
+  "unlock": [
+   {
+    "item": "etheria:wolf_fang"
+   }
+  ],
+  "result": {
+   "item": "etheria:monster_leather_c_helmet",
+   "count": 1
+  }
+ }
+}

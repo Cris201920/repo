@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:mithril_chest",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_mithril_chest"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§dPeitoral de Mithril"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.chest",
+    "protection": 9
+   },
+   "minecraft:durability": {
+    "max_durability": 720
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_torso",
+    "value": 16
+   }
+  }
+ }
+}

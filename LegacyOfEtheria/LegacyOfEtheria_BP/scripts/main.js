@@ -116,6 +116,7 @@ function giveSage(player, d) {
 }
 
 import { startCinematic } from "./systems/cinematic.js";
+import { startSpellCine } from "./systems/spellcine.js";
 import { dropAdapter } from "./systems/sageadapter.js";
 import { dropDebug } from "./systems/sagedebug.js";
 const dropAdapterAll = (id) => { try { dropAdapter(id); dropDebug(id); } catch { /* ignore */ } };
@@ -181,7 +182,7 @@ system.run(() => {
   startAntiSkill();
   startPowers();
   startCreator();
-  startCinematic(); startLordEvo();
+  startCinematic(); startSpellCine(); startLordEvo();
   startDomePassive(); startPopCap(); startBeastForms();
   startChronoa();
   startAngelGlide(); startLineage(); startOrigin(); startInfusion(); startBossAnims();

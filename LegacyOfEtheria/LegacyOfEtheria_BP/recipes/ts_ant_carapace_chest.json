@@ -1,0 +1,33 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:ts_ant_carapace_chest_recipe"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "M M",
+   "MXM",
+   "MMM"
+  ],
+  "key": {
+   "M": {
+    "item": "etheria:ancient_bone"
+   },
+   "X": {
+    "item": "minecraft:redstone"
+   }
+  },
+  "unlock": [
+   {
+    "item": "minecraft:redstone"
+   }
+  ],
+  "result": {
+   "item": "etheria:ant_carapace_chest",
+   "count": 1
+  }
+ }
+}

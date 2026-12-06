@@ -39,7 +39,7 @@ import { LINEAGE_LIST, LINEAGES, LINEAGE_FORMS, LINEAGE_RACE, lineageLock, tierS
 import { chooseLineage, setForm, endForm } from "../lineage.js";
 import { openWorld } from "../worldnpc.js";
 import { canBuild, canSpawnStructures } from "../../core/perm.js";
-import { openRaceV2, openRacePickV2, openRaceIntro, openLevelV2, openLordV2, sheetHead } from "./racemenus.js";
+import { openRaceV2, openRacePickV2, openRaceIntro, openLevelV2, openLordV2, sheetHead, sheetStats } from "./racemenus.js";
 import { openStructMenu } from "../structcmd.js";
 
 const R = (k) => RARITY[k];
@@ -50,7 +50,7 @@ const msg = (player, r) => say(player, `${r.ok ? "§a" : "§c"}${r.msg}`);
 export function openMain(player) {
   const d = getData(player);
   // 8.24: o painel direito vira a FICHA do Sábio (nome, raça/classe, nível/XP, Vida/Mana/Stamina com números)
-  const body = [...sheetHead(player, d), "", `§6${fmt(d.coins)} moedas`, `§aAtributos: §f${d.attributePoints} §7· §bHabilidades: §f${d.skillPoints}`].join("\n");
+  const body = (compact) => [...sheetHead(player, d, compact), "", `§6${fmt(d.coins)} moedas`, `§aAtributos: §f${d.attributePoints} §7· §bHabilidades: §f${d.skillPoints}`].join("\n");
   menu(player, "§l§6LEGACY OF ETHERIA", body, [
     { text: "§lStatus e Nível\n§r§7marcos e atributos", icon: "menu_status", run: () => openStatus(player) },
     { text: "§lHabilidades", icon: "menu_skills", run: () => openSkills(player) },
@@ -65,7 +65,7 @@ export function openMain(player) {
     { text: "§lRanking", icon: "menu_ranking", run: () => openRanking(player) },
     { text: "§lConfigurações", icon: "menu_settings", run: () => openSettings(player) },
     ...(canSpawnStructures(player) ? [{ text: "§lGerar Estrutura\n§r§7Tempest, Guy Crimson, reinos, arenas", icon: "menu_ranking", run: () => openStructMenu(player) }] : []),
-  ], sageTh(d));
+  ], sageTh(d), { stats: sheetStats(player, d) });   // 8.25: cartão de status (barras gráficas) na janela do Sábio
 }
 
 // ---------------------------------------------------------------- status / atributos
@@ -499,9 +499,11 @@ export function openSettings(player) {
     .toggle("Interface temática animada (desligue para a interface clássica)", st.classicUi !== true)
     .toggle("Cerimônias em tela cheia (Voz do Mundo)", st.cinematic !== false)
     .toggle("Textos da Voz do Mundo em inglês (como no anime)", st.voiceLang === "en")
-    .dropdown("Aura mágica (mostra sua classe de poder)", ["Automática (cor da raça)", "Brilho prateado (classe S+, habilidade Divina ou Ciel)", "Desligada"], Math.max(0, ["auto", "silver", "off"].indexOf(st.aura ?? "auto")));
+    .dropdown("Aura mágica (mostra sua classe de poder)", ["Automática (cor da raça)", "Brilho prateado (classe S+, habilidade Divina ou Ciel)", "Desligada"], Math.max(0, ["auto", "silver", "off"].indexOf(st.aura ?? "auto")))
+    .dropdown("Cutscene de magias (câmera + espetáculo; agache 2x para pular)", ["Só Ultimate (tier máximo)", "Única e Ultimate", "Desligada"], Math.max(0, ["max", "all", "off"].indexOf(st.cine ?? "max")));
   show(player, f, (r) => {
-    const [hud, compact, tracker, fx, announce, selSound, selInfo, strip, blockInteract, staged, themedUi, cine, en, aura] = r.formValues;
+    const [hud, compact, tracker, fx, announce, selSound, selInfo, strip, blockInteract, staged, themedUi, cine, en, aura, scine] = r.formValues;
+    st.cine = ["max", "all", "off"][scine] ?? "max";
     st.aura = ["auto", "silver", "off"][aura] ?? "auto";
     if (st.aura === "silver") { const pw = playerPower(player); if (!silverUnlocked(d, pw)) say(player, `§7Brilho prateado ainda bloqueado (sua classe: ${rankLabel(pw.rank)}§7). Requer classe S, uma habilidade Divina ou o Sábio Ciel; até lá a aura automática é usada.`); }
     st.classicUi = themedUi === false; st.cinematic = cine !== false; st.voiceLang = en ? "en" : "pt";

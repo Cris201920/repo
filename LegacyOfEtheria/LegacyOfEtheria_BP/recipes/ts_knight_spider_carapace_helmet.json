@@ -1,0 +1,32 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:ts_knight_spider_carapace_helmet_recipe"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "MXM",
+   "M M"
+  ],
+  "key": {
+   "M": {
+    "item": "etheria:taratect_silk"
+   },
+   "X": {
+    "item": "minecraft:iron_ingot"
+   }
+  },
+  "unlock": [
+   {
+    "item": "minecraft:iron_ingot"
+   }
+  ],
+  "result": {
+   "item": "etheria:knight_spider_carapace_helmet",
+   "count": 1
+  }
+ }
+}

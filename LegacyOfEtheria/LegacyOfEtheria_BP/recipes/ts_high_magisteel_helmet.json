@@ -1,0 +1,32 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:ts_high_magisteel_helmet_recipe"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "MXM",
+   "M M"
+  ],
+  "key": {
+   "M": {
+    "item": "etheria:arcane_ingot"
+   },
+   "X": {
+    "item": "etheria:mana_crystal"
+   }
+  },
+  "unlock": [
+   {
+    "item": "etheria:mana_crystal"
+   }
+  ],
+  "result": {
+   "item": "etheria:high_magisteel_helmet",
+   "count": 1
+  }
+ }
+}

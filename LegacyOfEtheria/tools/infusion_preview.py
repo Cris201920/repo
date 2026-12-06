@@ -2,7 +2,9 @@
 # Avalia o Molang dos próprios JSON RP/particles/inf_*.json (vida, posição paramétrica, tamanho, quadro do atlas, cor, direção) e desenha cada
 # partícula como quadro texturizado do atlas etheria_infusion.png (billboard "lookat_direction"; tamanho do Bedrock = meia largura),
 # material blend (mistura) ou add (aditivo). Jogador/alvo/espada são caixas simples. NÃO é o renderizador do jogo.
-# Uso: python3 tools/infusion_preview.py bench.json pasta_saida [--gif id,id,...]
+# Uso: python3 tools/infusion_preview.py bench.json pasta_saida [--gif id,id,...] [--v3]
+#   --v3: cenário de tools/sim/swordbench.mjs (aura 0-19 · combo de 3 golpes 20/30/40 · golpe final 56) - painéis aura/golpe/impacto/golpe final,
+#         arquivos *_v3 e MP4 (GIF -> ffmpeg) do combo + golpe final. Só os emissores inf_* são desenhados (os etheria:sl_*/disc ficam de fora).
 import json, math, os, sys, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -202,13 +204,18 @@ def render(recs, T, cam, scene=True, label=None):
 def cams(W=400, H=320):
     return {"blade": Cam((-2.1, 65.5, -0.3), (0.12, 65.1, 1.0), W, H, 50),
             "swing": Cam((-2.2, 67.6, -3.2), (0.4, 65.0, 1.9), W, H, 56),
-            "impact": Cam((-3.8, 66.2, 0.2), (0.45, 65.3, 2.2), W, H, 56)}
+            "impact": Cam((-3.8, 66.2, 0.2), (0.45, 65.3, 2.2), W, H, 56),
+            "final": Cam((-6.4, 67.4, -2.4), (0.45, 65.9, 2.4), W, H, 62)}
 PANELS = [("blade", 19, "a) aura na lâmina"), ("swing", 24.5, "b) rastro do golpe"), ("impact", 32, "c) impacto")]
+V3 = "--v3" in sys.argv
+if V3:
+    PANELS = [("blade", 19, "a) aura na lâmina"), ("swing", 23.5, "b) golpe 1 + anéis"), ("impact", 21.5, "c) impacto"), ("final", 59.5, "d) golpe final")]
 
 def main():
     bench, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
     gif = sys.argv[sys.argv.index("--gif") + 1].split(",") if "--gif" in sys.argv else []
-    data = json.load(open(bench))["styles"]; CM = cams(); sheet_rows = []
+    data = json.load(open(bench))["styles"]; CM = cams(); sheet_rows = []; tag = "v3" if V3 else "v2"
+    for S in data.values(): S["recs"] = [r for r in S["recs"] if r["id"].startswith("etheria:inf_")]
     for iid, S in data.items():
         recs = S["recs"]; ims = [render(recs, T, CM[k], label=lab) for k, T, lab in PANELS]
         W = sum(i.width for i in ims) + 8 * (len(ims) + 1); H = ims[0].height + 46
@@ -216,20 +223,31 @@ def main():
         d.text((10, 8), f"{S['name']}  ({iid} · estilo {S['vis']})", font=font(20), fill=(240, 220, 255))
         x = 8
         for im in ims: card.paste(im, (x, 38)); x += im.width + 8
-        p = os.path.join(out, f"inf_{iid}_v2.png"); card.save(p); sheet_rows.append(card); print(p)
+        p = os.path.join(out, f"inf_{iid}_{tag}.png"); card.save(p); sheet_rows.append(card); print(p)
     # folha com todas (2 colunas)
     cw, ch = sheet_rows[0].size; cols = 2; rows = (len(sheet_rows) + 1) // 2
     sheet = Image.new("RGB", (cw * cols, ch * rows), (8, 8, 12))
     for i, c in enumerate(sheet_rows): sheet.paste(c, ((i % cols) * cw, (i // cols) * ch))
-    p = os.path.join(out, "infusoes_todas_v2.png"); sheet.save(p); print(p)
-    small = sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS); small.save(os.path.join(out, "infusoes_todas_v2_reduzida.png"))
+    p = os.path.join(out, f"infusoes_todas_{tag}.png"); sheet.save(p); print(p)
+    small = sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS); small.save(os.path.join(out, f"infusoes_todas_{tag}_reduzida.png"))
     for iid in gif:
         if iid not in data: continue
-        recs = data[iid]["recs"]; cam = Cam((-4.2, 66.3, -0.4), (0.4, 65.0, 1.6), 480, 360, 52); fr = []
-        for k in range(0, 96):
-            T = 4 + k * 0.5   # meio tick por quadro (20 ticks = 2 s de idle, golpe no tick 20, golpe pesado no 60 sem mana)
-            fr.append(render(recs, T, cam, label=f"{data[iid]['name']}  t={T / 20:.2f}s").convert("P", palette=Image.ADAPTIVE, colors=255))
-        p = os.path.join(out, f"inf_{iid}_v2.gif"); fr[0].save(p, save_all=True, append_images=fr[1:], duration=50, loop=0); print(p)
+        recs = data[iid]["recs"]; fr = []
+        if V3:   # combo de 3 golpes (20/30/40) + golpe final (56): meio tick por quadro, câmera aberta
+            cam = Cam((-6.0, 67.2, -2.2), (0.45, 65.6, 2.0), 560, 400, 60)
+            for k in range(0, 150):
+                T = 14 + k * 0.5; ev = "golpe 1" if 20 <= T < 30 else "golpe 2 (crítico)" if 30 <= T < 40 else "golpe 3 (finalizador)" if 40 <= T < 56 else "GOLPE FINAL" if 56 <= T < 80 else "aura"
+                fr.append(render(recs, T, cam, label=f"{data[iid]['name']}  t={T / 20:.2f}s  {ev}").convert("P", palette=Image.ADAPTIVE, colors=255))
+        else:
+            cam = Cam((-4.2, 66.3, -0.4), (0.4, 65.0, 1.6), 480, 360, 52)
+            for k in range(0, 96):
+                T = 4 + k * 0.5   # meio tick por quadro (20 ticks = 2 s de idle, golpe no tick 20, golpe pesado no 60 sem mana)
+                fr.append(render(recs, T, cam, label=f"{data[iid]['name']}  t={T / 20:.2f}s").convert("P", palette=Image.ADAPTIVE, colors=255))
+        p = os.path.join(out, f"inf_{iid}_{tag}.gif"); fr[0].save(p, save_all=True, append_images=fr[1:], duration=50, loop=0); print(p)
+        if V3:
+            import subprocess
+            mp4 = p[:-4] + ".mp4"
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", p, "-movflags", "faststart", "-pix_fmt", "yuv420p", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", mp4], check=False); print(mp4)
 
 if __name__ == "__main__":
     main()

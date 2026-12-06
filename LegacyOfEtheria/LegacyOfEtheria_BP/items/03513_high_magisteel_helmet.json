@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:high_magisteel_helmet",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_high_magisteel_helmet"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§bCapacete de Alto Magistrado"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.head",
+    "protection": 3
+   },
+   "minecraft:durability": {
+    "max_durability": 323
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_head",
+    "value": 16
+   }
+  }
+ }
+}

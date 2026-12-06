@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:silver_helmet",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_silver_helmet"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§fCapacete Prateado"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.head",
+    "protection": 2
+   },
+   "minecraft:durability": {
+    "max_durability": 179
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_head",
+    "value": 14
+   }
+  }
+ }
+}

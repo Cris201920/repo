@@ -8,6 +8,7 @@ import { grandFx } from "../data/fxgrand.js";
 import { system } from "@minecraft/server";
 import { spellBody } from "./spellvfx.js";
 import { hqCtx, hqCast, hqRelease } from "./spellhq.js";
+import { beginSpellCine } from "./spellcine.js";
 import { SOUNDS } from "../config.js";
 import { ctx, snd, burst, mote, implode, T, partChoreo } from "./fxlib.js";
 import { recipeFor } from "../data/fxrecipes.js";
@@ -107,19 +108,25 @@ export function runStaged(player, sk, spec, io) {
   const c = ctx(player), ch = partChoreo(spec.ch, sk), ex = sk.exec;
   c.sz = TIER_FX[tierOf(sk)];   // 6.84: todo o visual maior conforme o tier   // + partículas portadas (fxlib.partChoreo) em formação/liberação/impacto/escudo
   const ml = masteryLevel(player, sk.id), tier = ml >= 7 ? 3 : ml >= 3 ? 2 : 1;
-  const n = Math.max(2, Math.round(spec.windup * (1 - 0.03 * ml)));   // maestria acelera a formação (até -30%)
+  let n = Math.max(2, Math.round(spec.windup * (1 - 0.03 * ml)));   // maestria acelera a formação (até -30%)
   const hq = hqCtx(c, sk, ml);   // 9.x: magias de ataque em alta qualidade (systems/spellhq.js) no lugar de elementfx/fxgrand
   let aimAt = -99, aimPt;
   const aim = (range) => { const now = system.currentTick; if (now - aimAt >= 2) { aimAt = now; try { aimPt = io.aimPoint(range); } catch { aimPt = undefined; } } return aimPt; };
   const mk = (i) => ({ i, n, t: (i + 1) / n, feet: player.location, ...basis(player), aim, ex, tier });
   const play = (list, at) => { for (const s of list ?? []) safe(() => snd(c, s.id, { vol: s.vol, pitch: s.pitch, at })); };
-  let stopped = false, timer;
+  let stopped = false, timer, i = 0;
   const stop = () => { stopped = true; if (timer !== undefined) { system.clearRun(timer); timer = undefined; } };
+  // 10.x: magias de tier alto ganham CUTSCENE (systems/spellcine.js): a formação dura até o clímax da cena e o dano sai na explosão. Sem cena: nada muda.
+  let cine = null;
+  try {
+    cine = beginSpellCine(player, sk, { staged: true, getAt: () => (spec.hand || spec.speed > 0 ? aim(ex.range ?? 24) : null) ?? player.location, onSkip: () => { if (!stopped) i = Math.max(i, n - 1); } });
+    if (cine) { n = Math.max(n, cine.rel); if (hq) { hq.left = Math.round(hq.left * 0.5); hq.D *= 0.6; } }   // a cena traz o espetáculo: camada HQ pela metade (celular)
+  } catch { cine = null; }
   const handle = {
     get active() { return !stopped; },
     cancel(reason) {
       if (stopped) return false;
-      stop(); stageMetrics.cancelled++;
+      stop(); stageMetrics.cancelled++; if (cine) safe(() => cine.abort("cancelada"));
       if (isValid(player)) safe(() => { burst(c, basis(player).hand, { col: "steel", tile: T.smoke, n: 5, spd: 1, size: 0.35, a: 0.6, life: 0.5 }); c.p.playSound("random.fizz", { volume: 0.5, pitch: 1.2 }); });
       io.onCancel(reason);
       return true;
@@ -129,7 +136,7 @@ export function runStaged(player, sk, spec, io) {
   function release() {
     let out;
     try { out = io.execute(); } catch (e) { console.warn(`[Etheria] liberar ${sk.id}: ${e}`); out = { ok: false, msg: "Erro ao lançar." }; }
-    if (!out || !out.ok) { stageMetrics.failed++; io.onFail(out?.msg ?? "Falhou."); return; }
+    if (!out || !out.ok) { stageMetrics.failed++; if (cine) safe(() => cine.abort("cancelada")); io.onFail(out?.msg ?? "Falhou."); return; }
     stageMetrics.released++;
     const fr = mk(n - 1), g = out.geo ?? {};
     const origin = g.from ?? fr.head, from = spec.hand ? fr.hand : origin;
@@ -137,6 +144,7 @@ export function runStaged(player, sk, spec, io) {
     const T_ = spec.speed > 0 ? clamp(Math.max(spec.minT ?? 1, Math.ceil(d / spec.speed)), 1, 24) : 0;
     const dir = spec.speed > 0 && d > 0.5 ? norm({ x: at.x - from.x, y: at.y - from.y, z: at.z - from.z }) : fr.dir;
     const v = { player, sk, ex, tier, pos: player.location, origin, from, to, at, dir, hand: fr.hand, dist: d, T: T_, hits: out.hits.length };
+    if (cine) safe(() => cine.release(v, T_));   // 10.x: clímax da cena no instante do impacto real
     play(ch.sfx?.release ?? [{ id: ex.snd ?? SOUNDS.cast, vol: 0.8, pitch: 1 }], player.location);
     safe(() => ch.release?.(c, v));
     if (hq) safe(() => hqRelease(hq, v, T_));   // 9.x: lançamento + corpo + impacto (no mesmo T_ do dano) + dissipação
@@ -152,7 +160,6 @@ export function runStaged(player, sk, spec, io) {
     if (ch.holdFx) hold(c, player, sk, ch, play);
   }
 
-  let i = 0;
   const step = () => {
     if (stopped) return;
     const bad = io.guard();

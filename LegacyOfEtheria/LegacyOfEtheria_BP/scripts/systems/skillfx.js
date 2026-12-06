@@ -11,8 +11,10 @@ import { norm } from "../core/utils.js";
 import { grandFx } from "../data/fxgrand.js";
 import { spellBody } from "./spellvfx.js";
 import { hqCtx, hqCast, hqRelease } from "./spellhq.js";
+import { cineInstant } from "./spellcine.js";
 
 export function playSkillFx(player, sk, geo) {
+  try { cineInstant(player, sk, geo ?? {}); } catch { /* 10.x: cutscene visual de magias de tier alto (systems/spellcine.js); nunca derruba a habilidade */ }
   if (sk?.exec?.kind === "ultimate" || sk?.exec?.kind === "grand" || sk?.exec?.kind === "colossal") return;   // 6.81: Skills Ultimate têm coreografia própria (systems/ultimates.js)
   const c = ctx(player); if (c.k <= 0) return;
   c.sz = TIER_FX[tierOf(sk)];   // 6.84: todo o visual maior conforme o tier

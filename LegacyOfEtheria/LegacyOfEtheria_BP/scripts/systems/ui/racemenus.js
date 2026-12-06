@@ -280,14 +280,16 @@ function milestones(player, d) {
   if (nextSp <= MAX_LEVEL) out.push([nextSp, "§bPonto de habilidade"]);
   return out.sort((a, b) => a[0] - b[0]).slice(0, 7);
 }
-/** 8.24: cabeçalho da FICHA do Sábio (painel direito da janela): nome, raça · classe, nível + XP e as 3 barras com números, uma por linha */
-export function sheetHead(player, d = getData(player)) {
+/** 8.24: cabeçalho da FICHA do Sábio (painel direito da janela): nome, raça · classe, nível + XP e as 3 barras com números, uma por linha
+ *  8.25: compact = o cartão de status gráfico (barras + números) está na janela -> só nome, raça · classe e nível */
+export function sheetHead(player, d = getData(player), compact = false) {
   const s = getStats(player), hp = getHealth(player), r = raceOf(d), st = stageOf(d);
   const top = d.level >= MAX_LEVEL, need = top ? 0 : xpToNext(d.level);
   const cls = d.class ? CLASSES[d.class]?.name ?? "—" : "sem classe";
+  const head = [`§f§l${player.name}`, `${r.color}${st.name} §7· §f${cls}`, `§e§lNível ${d.level}${top ? " §6(MÁX.)" : ""}`];
+  if (compact) return head;
   return [
-    `§f§l${player.name}`, `${r.color}${st.name} §7· §f${cls}`,
-    `§e§lNível ${d.level}${top ? " §6(MÁX.)" : ""}`,
+    ...head,
     top ? "§6Nível máximo alcançado" : `${bar(d.xp, need, 10, "§e")} §f${fmt(d.xp)}/${fmt(need)} XP`,
     "",
     `§cVida    ${bar(hp.cur, hp.max, 10, "§c")} §f${Math.ceil(hp.cur)}/${Math.ceil(hp.max)}`,
@@ -295,12 +297,17 @@ export function sheetHead(player, d = getData(player)) {
     `§aStamina ${bar(d.stamina, s.maxStamina, 10, "§a")} §f${Math.floor(d.stamina)}/${s.maxStamina}`,
   ];
 }
+/** 8.25: valores das barras do cartão de status (forms.js statBlock) */
+export function sheetStats(player, d = getData(player)) {
+  const s = getStats(player), hp = getHealth(player), top = d.level >= MAX_LEVEL;
+  return { hp: [Math.ceil(hp.cur), Math.ceil(hp.max)], mp: [d.mana, s.maxMana], st: [d.stamina, s.maxStamina], xp: top ? null : [d.xp, xpToNext(d.level)] };
+}
 
 export function openLevelV2(player, back) {
   const d = getData(player), s = getStats(player);
   const ms = milestones(player, d);
-  const body = [
-    ...sheetHead(player, d),
+  const body = (compact) => [
+    ...sheetHead(player, d, compact),
     d.level < MAX_LEVEL ? `§7Faltam §f${fmt(xpToNext(d.level) - d.xp)} XP §7para o Nv.${d.level + 1}` : "",
     "",
     "§l§fPONTOS", `§a${d.attributePoints} atributo §7· §b${d.skillPoints} habilidade`,
@@ -315,7 +322,7 @@ export function openLevelV2(player, back) {
     { text: "§l§5Poderes\n§r§8linhas e linhagens", icon: "menu_skills", run: () => openPowers(player, () => openLevelV2(player, back)) },
     { text: "§lTítulos\n§r§8trocar o título", icon: "menu_ranking", run: () => openTitles(player) },
     { text: "§7« Voltar", icon: "back", run: () => back?.() },
-  ], themeOf(d.race));
+  ], sgTheme(themeOf(d.race)), { stats: sheetStats(player, d) });   // 8.25: janela do Sábio com o cartão de status
 }
 
 /** 6.81: lista das Skills Ultimate com os requisitos reais (systems/ultimates.js ultReqs) */

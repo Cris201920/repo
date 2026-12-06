@@ -13,7 +13,10 @@
 // Orçamento: aura <= 1 chamada a cada 2 ticks; golpe <= 6 chamadas no mesmo tick (camadas escalonadas por atraso d); vida <= 1,5 s.
 import { system } from "@minecraft/server";
 import { ctx, after } from "./fxlib.js";
-import { layer, t, v3, slashPlane, bladeRings } from "./bladefx.js";
+import { layer, v3, slashPlane, bladeRings } from "./bladefx.js";
+/** textura: t(nome, cor, LARGURA aproximada em blocos, {v variantes, asp altura/largura, dm 0 em pé · 1 na direção do movimento · 2 girando, a})
+ *  (cópia local de bladefx.t: usada no carregamento do módulo, antes do ciclo de imports bladefx->particlewings terminar) */
+const t = (tile, c, s, o = {}) => ({ tile, c, s: s * 0.5, v: o.v ?? 1, asp: o.asp ?? 1, dm: o.dm ?? 0, a: o.a ?? 1 });
 import { bladeLine, basis, comboOf } from "./swordvfx.js";
 import { isValid } from "../core/utils.js";
 
@@ -204,24 +207,24 @@ const bolts = (d, o = {}) => ({ d, n: 5, life: 0.4, y: 0, A: t("bolt", K.white, 
 const FIN = {
   black_flame: [   // PILAR de fogo negro + ANEL de chamas negras que se abre no chão
     { k: "blade", y: 0, axis: [0, 5.2, 0], n: 60, life: 1.25, A: t("bflame", K.white, 1.3, { asp: 1.8 }), B: t("smoke", K.bsmoke, 1.5), mix: 0.28, fps: 14, tlo: 0, thi: 1, rad: 0.75, swl: 140, swr: 0.25, rise: 0.9, grow: 0.3, wb: 0.4 },
-    { k: "ring", g: 1, n: 1, life: 0.8, A: t("nova", K.purple, 7.5), szj: 0, fin: 40, fo: 1, oy: 0.12 },
-    { d: 2, n: 36, life: 1.0, y: 0.15, A: t("bflame", K.white, 0.9, { asp: 1.6 }), fps: 14, rad: 0.6, rj: 0.15, spd: 5.5, drag: 1.2, elo: 0, ehi: 0, ey: 0, rise: 0.8 },
+    { ...shock(K.purple, 7.5, { life: 0.7 }) },
+    { d: 2, n: 44, life: 1.1, y: 0.1, A: t("bflame", K.white, 1.0, { asp: 1.7 }), B: t("smoke", K.bsmoke, 1.0), mix: 0.15, fps: 14, rad: 0.8, rj: 0.1, spd: 6, drag: 1.3, elo: 0, ehi: 0, ey: 0, rise: 0.6 },
     { d: 3, g: 1, n: 40, life: 0.9, A: t("streak", K.lilac, 0.08, { asp: 6, dm: 1 }), B: t("bember", K.white, 0.16), mix: 0.4, spd: 12, drag: 1.4, str: 0.09, elo: 35, ehi: 89, gy: 3 },
     { d: 4, ...nova(K.purple, 5.5, { y: 1.4 }) }, { d: 6, ...mark("scorch", K.white, 4.6) }],
   hellfire: [   // PILAR de fogo + anel de chamas e brasas
     { k: "blade", g: 1, y: 0, axis: [0, 5.2, 0], n: 60, life: 1.2, A: t("fire", K.fireY, 1.2, { asp: 1.8 }), fps: 14, c3: K.ember, cl: 1, tlo: 0, thi: 1, rad: 0.7, swl: 140, swr: 0.25, rise: 0.9, grow: 0.25, wb: 0.4 },
-    { k: "ring", g: 1, n: 1, life: 0.8, A: t("nova", K.fire, 7.5), szj: 0, fin: 40, fo: 1, oy: 0.12 },
-    { d: 2, g: 1, n: 36, life: 0.9, y: 0.15, A: t("fire", K.fireY, 0.9, { asp: 1.6 }), fps: 14, c3: K.ember, cl: 1, rad: 0.6, rj: 0.15, spd: 5.5, drag: 1.2, elo: 0, ehi: 0, ey: 0, rise: 0.8 },
+    { ...shock(K.fire, 7.5, { life: 0.7 }) },
+    { d: 2, g: 1, n: 44, life: 1.0, y: 0.1, A: t("fire", K.fireY, 0.9, { asp: 1.6 }), fps: 14, c3: K.ember, cl: 1, rad: 0.6, rj: 0.15, spd: 5.5, drag: 1.2, elo: 0, ehi: 0, ey: 0, rise: 0.8 },
     { d: 3, n: 20, life: 1.2, A: t("smoke", K.smoke, 1.6, { a: 0.8 }), rad: 0.5, spd: 2, elo: 10, ehi: 80, rise: 1.4, grow: 0.5 },
     { d: 4, ...nova(K.fireY, 5.5, { y: 1.4 }) }, { d: 6, ...mark("scorch", [1, 0.6, 0.4], 4.4) }],
   barrier: [   // DOMO hexagonal em volta do jogador + selo no chão + anel de hexágonos subindo
-    { self: 1, y: 0, g: 1, n: 80, life: 1.35, A: t("hexpulse", K.cyan, 0.78, { a: 0.95 }), fps: 14, rad: 2.3, rj: 0, spd: 0.1, drag: 1, naz: 14, nel: 6, elo: 0, ehi: 84, ey: 1.15, flk: 6, szj: 0.05, fin: 14 },
+    { self: 1, y: 0, g: 1, n: 80, life: 1.35, A: t("hexpulse", K.cyan, 0.62, { a: 0.95 }), fps: 14, rad: 2.3, rj: 0, spd: 0.1, drag: 1, naz: 16, nel: 5, elo: 4, ehi: 64, ey: 1.15, flk: 6, szj: 0.05, fin: 14 },
     { self: 1, k: "ring", g: 1, n: 1, life: 1.4, A: t("hexring", K.cyan, 5.6), szj: 0, spin: 45, fin: 20, fo: 3, oy: 0.06 },
     { d: 2, self: 1, ...halo(K.cyan, 2.3, { rise: 1.8, drift: 0.1, tsw: 90, life: 1.0, n: 44, A: t("hex_cell", K.cyan, 0.3), B: t("star4", K.white, 0.2), mix: 0.3 }) },
     { d: 3, ...nova(K.cyan, 4.6) }, { d: 4, g: 1, n: 26, life: 0.6, A: t("hex_cell", K.cyan, 0.4), B: t("streak", K.white, 0.07, { asp: 5, dm: 1 }), mix: 0.5, spd: 7, str: 0.08, gy: 3 }],
   black_bolt: [   // TEMPESTADE: nuvem escura, raios caindo em volta do alvo em 4 levas, anel no chão
     { n: 14, life: 1.45, y: 0, oy: 4.3, A: t("smoke", [0.12, 0.06, 0.2], 2.4, { a: 0.9 }), rad: 1.4, spd: 0.4, elo: -5, ehi: 5, ey: 0.2, grow: 0.35 },
-    { k: "ring", g: 1, n: 1, life: 0.7, A: t("nova", K.violet, 6.8), szj: 0, fin: 40, fo: 1, oy: 0.1 },
+    { ...shock(K.violet, 6.8, { life: 0.6 }) },
     bolts(2), { d: 3, g: 1, n: 30, life: 0.45, A: t("boltw", K.boltW, 0.8, { asp: 1.8, dm: 1 }), B: t("streak", K.white, 0.06, { asp: 6, dm: 1 }), mix: 0.5, fps: 24, spd: 8, str: 0.08, elo: -10, ehi: 80, gy: 4 },
     bolts(5), bolts(8, { A: t("boltw", K.boltW, 1.2, { asp: 3.4 }), g: 1 }), { d: 9, ...nova(K.bolt, 5.6) }, bolts(11), { d: 12, ...shock(K.violet, 6.2) }],
   frost: [   // ANEL de espinhos de gelo + estrela de geada + névoa
@@ -341,7 +344,8 @@ export function infusionImpact(p, target, vis, light = false, fin = false) {
 function finisher(c, p, target, vis) {
   const H = HUE[vis] ?? HUE.barrier;
   run(c, p, target, FIN[vis] ?? []);
-  run(c, p, target, [{ d: 1, ...streaks(H, { n: 40, spd: 14, life: 0.5, str: 0.1, B: t(H[2], H[1], 0.2, { dm: 2 }) }) }, { g: 1, n: 1, life: 0.3, A: t("flash", K.white, 4.2), szj: 0, fin: 40, fo: 1 }]);
+  run(c, p, target, [{ d: 1, ...streaks(H, { n: 40, spd: 14, life: 0.5, str: 0.1, B: t(H[2], H[1], 0.2, { dm: 2 }) }) }, { g: 1, n: 1, life: 0.3, A: t("flash", K.white, 4.2), szj: 0, fin: 40, fo: 1 },
+    { d: 2, g: 1, n: 4, life: 0.7, y: 1.2, A: t("ring_e", H[0], 3.4), B: t("orb_g", H[1], 1.4), mix: 0.25, rad: 0, spd: 0, szj: 0.6, grow: 0.5, fin: 30, fo: 1.5 }]);   // anéis concêntricos + orbe (referência)
 }
 /** Raio em cadeia entre dois pontos numa chamada (raios ao longo da linha a->b). */
 export function infusionBolt(p, a, b, vis) {

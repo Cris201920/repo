@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:hihiirokane_boots",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_hihiirokane_boots"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§cBotas HihiIrokane"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.feet",
+    "protection": 6
+   },
+   "minecraft:durability": {
+    "max_durability": 1178
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_feet",
+    "value": 18
+   }
+  }
+ }
+}

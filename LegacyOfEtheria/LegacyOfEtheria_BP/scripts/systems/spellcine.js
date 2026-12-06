@@ -168,11 +168,14 @@ export function beginSpellCine(player, sk, o = {}) {
         if (!ok(player)) return finish(S, "jogador inválido");
         try { if (player.dimension.id !== S.dim0) return finish(S, "dimensão"); } catch { return finish(S, "dimensão"); }
         let sn = false; try { sn = !!player.isSneaking; } catch { /* ignore */ }
-        if (sn && !S.sneak) { S.taps++; if (S.taps >= 2) { try { S.onSkip?.(); } catch { /* ignore */ } if (!S.released) S.skipAt = S.t; else return finish(S, "pular"); } }
+        if (sn && !S.sneak && ++S.taps >= 2 && S.skipAt === undefined) {   // agachar 2x: pula (nas fases, a magia sai já e a cena fecha na liberação)
+          if (!S.staged || S.relT !== undefined) return finish(S, "pular");
+          S.skipAt = S.t; try { S.onSkip?.(); } catch { /* ignore */ }
+        }
         S.sneak = sn;
         script(S, S.t, target);
         S.t++;
-        if (S.t > len) finish(S, "fim");
+        if (S.t > Math.max(len, (S.ext ?? 0) + 40)) finish(S, "fim");
       } catch (e) { console.warn(`[Etheria] cena de magia: ${e}`); finish(S, "erro"); }
     }, 1);
     S.to = system.runTimeout(() => finish(S, "tempo limite"), len + 40);   // rede de segurança: câmera e controle nunca ficam presos
@@ -180,7 +183,7 @@ export function beginSpellCine(player, sk, o = {}) {
       rel, theme,
       get skipped() { return S.skipAt !== undefined; },
       /** clímax: chamado quando a magia (em fases) é liberada; T = ticks até o impacto real */
-      release(v, T = 0) { if (S.done) return; S.at = v?.at ?? S.at; S.relT = S.t + Math.max(0, T); if (S.skipAt !== undefined) finish(S, "pular"); },
+      release(v, T = 0) { if (S.done) return; S.at = v?.at ?? S.at; S.relT = S.t + Math.max(0, Math.round(T)); if (S.skipAt !== undefined) finish(S, "pular"); },
       abort(why = "cancelada") { finish(S, why); },
     };
   } catch (e) { console.warn(`[Etheria] beginSpellCine: ${e}`); const S = active.get(player?.id); if (S) finish(S, "erro ao iniciar"); return null; }
@@ -195,7 +198,9 @@ function script(S, t, target) {
   const { rel: R, len: L, P, Sz } = S, b = S.base, chest = up(b, 1.3);
   const at = target(), g = V(at.x, Math.floor(at.y + 0.01) + 0.05, at.z);
   const mid = V((b.x + at.x) / 2, (b.y + at.y) / 2, (b.z + at.z) / 2), D = Math.hypot(at.x - b.x, at.z - b.z);
-  const ex = S.relT ?? R;   // clímax: liberação real (fases) ou o tick planejado (instantânea)
+  // clímax: impacto real (fases: liberação + trajeto) ou o tick planejado (instantânea: "final" depois do impacto real)
+  if (S.ext === undefined && (S.staged ? S.relT !== undefined && t >= S.relT : t >= R)) { S.ext = t; explode(S, g, at); }
+  const ex = S.ext ?? -999;
   // ---------------- CÂMERA: abertura -> aproximação -> órbita -> plano aberto do clímax -> órbita lenta -> sobre o ombro -> volta
   if (t === 0) camTo(S, orbitPos(S, b, 150, 12, 6), chest, 0.6);
   else if (t === Math.round(R * 0.3)) camTo(S, orbitPos(S, b, 32, 3.3, 1.8), up(b, 1.5), (R * 0.3) / 20);
@@ -226,7 +231,6 @@ function script(S, t, target) {
   if (S.theme === "circle" && t === Math.round(R * 0.75)) emit(S, "beam", g, { ...COLV(P.hot, P.main, 0.7), life: 0.7, h: 16, w: 0.35, gin: 0.5, jit: 0.1 }, 2);
   if (t === R - 6) emit(S, "flash", chest, { ...COLV(P.hot, P.main), life: 0.4, size: 0.9, grow: 1.5, t1: 6 }, 2);
   // ---------------- EXPLOSÃO (no impacto real das magias em fases)
-  if (t === ex) explode(S, g, at);
   if (t === ex + 10) {
     emit(S, "shock", g, { ...COLV(P.main, P.sec, 0.8), life: 0.9, stag: 0.2, s0: 2, s1: 11 * Sz, t1: 9 }, 2);
     emit(S, "orbs", g, { ...COLV(P.hot, P.main), life: 1.9, stag: 0.7, r0: 1, r1: 6 * Sz, b0: 0, b1: 85, rise: 1.6, rj: 0.4, lin: 0.4, size: 0.13, t0: 11, nf: 1, fo: 1.2 }, 90);
@@ -237,7 +241,7 @@ function script(S, t, target) {
 }
 function explode(S, g, at) {
   const { P, Sz } = S;
-  if (S.cam) fadeWhite(S, 0.04, 0.08, 0.45);
+  if (S.cam) fadeWhite(S, 0.03, 0.05, 0.35);   // transição branca curta (clarão)
   try { S.player.playSound("random.explode", { volume: 1, pitch: 0.7 }); S.player.playSound("ambient.weather.thunder", { volume: 0.7, pitch: 1.2 }); } catch { /* ignore */ }
   emit(S, "flash", up(g, 1.2), { ...COLV(P.hot, P.main), life: 0.55, size: 4.5 * Sz, grow: 0.8, rad: 0.6, t1: 8, spin: 40 }, 3);
   emit(S, "shock", g, { ...COLV(P.hot, P.main), life: 1.2, stag: 0.45, s0: 0.8, s1: 14 * Sz, t1: 10 }, 4);

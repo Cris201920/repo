@@ -113,6 +113,12 @@ function run(p, cmd, args, trusted = false) {
       if (v === "on" || v === "off") { d.settings ??= {}; d.settings.cinematic = v === "on"; markDirty(p); }
       return say(p, `§6[Etheria] §7Cinemática de evolução: §f${d.settings?.cinematic === false ? "desligada" : "ligada"}§7 (!cinematica on|off).`);
     }
+    case "cinemagia": case "cutscene": {   // 10.x: cutscene de magias (systems/spellcine.js)
+      const d = getData(p), v = (args[0] ?? "").toLowerCase(), M = { on: "max", max: "max", ultimate: "max", all: "all", todas: "all", off: "off" };
+      if (M[v]) { d.settings ??= {}; d.settings.cine = M[v]; markDirty(p); }
+      const cur = d.settings?.cine ?? "max";
+      return say(p, `§6[Etheria] §7Cutscene de magias: §f${cur === "off" ? "desligada" : cur === "all" ? "Única e Ultimate" : "só Ultimate"}§7 (!cinemagia max|all|off; agache 2x para pular).`);
+    }
     case "dragao": case "dragonform": {   // admin: alterna o Dragão Verdadeiro mais próximo entre estágio 1 (humano) e estágio 2 (dragão)
       if (!p.hasTag(ADMIN_TAG)) return say(p, "§cSem permissão.");
       const es = p.dimension.getEntities({ location: p.location, maxDistance: 48 }).filter((e) => FORMS[e.typeId]);
