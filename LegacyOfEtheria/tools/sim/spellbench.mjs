@@ -13,6 +13,9 @@ const MAXF = Number(arg("--max", 0));
 
 rmSync(join(here, "scripts"), { recursive: true, force: true });
 cpSync(join(here, "../../LegacyOfEtheria_BP/scripts"), join(here, "scripts"), { recursive: true });
+// --old <commit>: mede o "antes" trocando o pipeline de efeitos (skillfx/spellstage/tiers) pela versão daquele commit
+const OLD = arg("--old");
+if (OLD) { const { execSync } = await import("node:child_process"); for (const f of ["systems/skillfx.js", "systems/spellstage.js", "data/tiers.js"]) writeFileSync(join(here, "scripts", f), execSync(`git show ${OLD}:LegacyOfEtheria/LegacyOfEtheria_BP/scripts/${f}`, { cwd: here })); }
 const { SIM } = await import("./mock.js");
 
 // ------------------------------------------------------------ emissores (RP/particles): contagem e vida por variável

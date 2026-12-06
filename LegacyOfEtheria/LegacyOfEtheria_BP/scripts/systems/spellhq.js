@@ -17,9 +17,9 @@ import { FAMS, VARIANT, famOf, variantOf, styleOf, isHQ } from "../data/spellhq.
 import { tierOf } from "../data/tiers.js";
 
 const HQK = { extreme: 1.3, ultra: 1.15, high: 1, medium: 0.55, low: 0.25, off: 0 };
-const BUDGET = [480, 760, 1050, 1350];               // partículas estimadas por magia (nível alto), por tier: básica, avançada, única, ultimate
+const BUDGET = [560, 860, 1150, 1450];               // partículas estimadas por magia (nível alto), por tier: básica, avançada, única, ultimate
 const SIZE = [1.0, 1.3, 1.75, 2.3];                  // escala visual por tier (antes: TIER_FX 0.85 / 1.15 / 1.55 / 2.1)
-const RAR = { common: 0.62, uncommon: 0.75, rare: 0.92, epic: 1.1, legendary: 1.3, mythic: 1.45, divine: 1.6 };
+const RAR = { common: 0.85, uncommon: 0.95, rare: 1.1, epic: 1.3, legendary: 1.6, mythic: 1.8, divine: 2.0 };
 const MAXC = { burst: 160, debris: 160, sparks: 160, swirl: 160, smoke: 160, line: 160, linesmoke: 160, bolt: 160, flight: 200, wake: 120, rain: 160 };
 export const hqStats = { casts: 0, calls: 0, parts: 0 };
 

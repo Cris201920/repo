@@ -262,6 +262,14 @@ def _resample(pts, m=120):
         s_ = L[-1] * i / m; j = max(0, min(len(pts) - 2, next((q for q in range(len(L) - 1) if L[q + 1] >= s_), len(pts) - 2)))
         f = 0 if L[j + 1] == L[j] else (s_ - L[j]) / (L[j + 1] - L[j]); out.append((pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f))
     return out
+GRID_SEGS = [(a, b) for a in range(1, 10) for b in range(a + 1, 10)
+             if not any(((a - 1) % 3 + (b - 1) % 3) == 2 * ((n - 1) % 3) and ((a - 1) // 3 + (b - 1) // 3) == 2 * ((n - 1) // 3) for n in range(1, 10) if n not in (a, b))]
+DRAW_JS = os.path.join(ROOT, "LegacyOfEtheria_BP/scripts/data/drawshapes.js")
+def draw_shapes():
+    """desenho-base de cada forma (mesma ordem de SHAPES em data/drawshapes.js), lido do próprio JS com o node"""
+    import subprocess
+    js = "import('" + DRAW_JS.replace("\\", "/") + "').then(m=>console.log(JSON.stringify(m.SHAPES.map(s=>m.BASE[s.id]().map(p=>[p.x,p.y])))))"
+    return json.loads(subprocess.check_output(["node", "--input-type=module", "-e", js], text=True))
 def gen_intro_textures(save):
     from PIL import Image, ImageDraw, ImageFilter
     import random
@@ -302,17 +310,24 @@ def gen_intro_textures(save):
         save(_aa(ring, S, S), f"sg_runes_{k}")
     ld = Image.new("RGBA", (16, 16), (172, 172, 176, 255)); ImageDraw.Draw(ld).rectangle([6, 6, 9, 9], fill=(92, 200, 80, 255)); ImageDraw.Draw(ld).line([(15, 2), (15, 15), (2, 15)], fill=(120, 120, 124, 255))
     save(ld, "sg_load")   # quadradinho cinza do carregamento (2-3 s)
-    # assinaturas: traço cinza-claro grosso + ponto branco grande na ponta da caneta (como no vídeo), SIG_N quadros por rodada
+    # 9.x: DESENHO DA REENCARNAÇÃO: forma reconhecida (traço cinza-claro + ponto branco na ponta, o mesmo estilo da antiga assinatura)
     SW_, SH_ = 256, 128
-    for r_, path in enumerate(sig_paths()):
-        pts = _resample(path)
-        for k in range(SIG_N):
-            n_ = max(2, int(len(pts) * (k + 1) / SIG_N))
-            def sig(d, m, big, pts=pts, n_=n_):
-                P_ = [(x * SW_ * m, y * SH_ * m) for x, y in pts[:n_]]
-                d.line(P_, fill=(150, 156, 160, 255), width=int(4.2 * m), joint="curve"); d.line(P_, fill=(214, 220, 224, 255), width=int(2.2 * m), joint="curve")
-                x, y = P_[-1]; R = 5.5 * m; d.ellipse([x - R, y - R, x + R, y + R], fill=(255, 255, 255, 255))
-            save(_aa(sig, SW_, SH_), f"sg_sig{r_}_{k}")
+    for i, pts in enumerate(draw_shapes()):
+        def shp(d, m, big, pts=pts):
+            xs = [x for x, _ in pts]; ys = [y for _, y in pts]; w_ = max(xs) - min(xs) or 1; h_ = max(ys) - min(ys) or 1; sc = min(0.86 * SW_ / w_, 0.82 * SH_ / h_)
+            P_ = [((SW_ / 2 + (x - (min(xs) + max(xs)) / 2) * sc) * m, (SH_ / 2 + (y - (min(ys) + max(ys)) / 2) * sc) * m) for x, y in pts]
+            d.line(P_, fill=(150, 156, 160, 255), width=int(4.2 * m), joint="curve"); d.line(P_, fill=(214, 220, 224, 255), width=int(2.2 * m), joint="curve")
+            x, y = P_[-1]; R = 5.5 * m; d.ellipse([x - R, y - R, x + R, y + R], fill=(255, 255, 255, 255))
+        save(_aa(shp, SW_, SH_), f"sg_shape_{i}")
+    # grade 3x3 (formulário reserva): ponto, ponto aceso e um segmento por par vizinho (centros em 14% / 50% / 86%)
+    G_ = 128; cxy = lambda n: (G_ * (0.14 + 0.36 * ((n - 1) % 3)), G_ * (0.14 + 0.36 * ((n - 1) // 3)))
+    for a_, b_ in GRID_SEGS:
+        def sg_(d, m, big, a_=a_, b_=b_):
+            (x1, y1), (x2, y2) = cxy(a_), cxy(b_); d.line([(x1 * m, y1 * m), (x2 * m, y2 * m)], fill=(120, 230, 255, 235), width=int(3 * m))
+        save(_aa(sg_, G_, G_), f"sg_seg_{a_}{b_}")
+    for nm, fill, ring in (("sg_dot", (20, 30, 50, 200), (190, 205, 225, 255)), ("sg_dot_h", (40, 70, 110, 220), (230, 240, 255, 255)), ("sg_dot_p", (70, 140, 200, 230), (255, 255, 255, 255)), ("sg_dot_on", (110, 225, 255, 255), (255, 255, 255, 255))):
+        def dt(d, m, big, fill=fill, ring=ring): d.ellipse([3 * m, 3 * m, 29 * m, 29 * m], fill=fill, outline=ring, width=int(2 * m))
+        save(_aa(dt, 32, 32), nm)
     # triângulo invertido marfim (21-23 s): linha grossa (1% da altura da tela), cantos vivos
     TW, TH = 512, 464
     def tri(d, m, big):

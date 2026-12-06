@@ -213,19 +213,21 @@ function leash(player, born, sec) {
 
 // ------------------------------------------------------------ executores
 let LAST = null;
+// 9.x: raio de dano cresce +1% por nível de maestria (máx. +10%), junto com o visual (systems/spellhq.js usa o mesmo fator)
+const areaK = (player, sk) => 1 + 0.01 * Math.min(10, masteryLevel(player, sk.id) || 0);
 const mark = (from, to, at) => { LAST = { from, to, at: at ?? to }; };
 const EXEC = {
   projectile(player, sk, s) {
     const ex = sk.exec, a = aim(player, ex.range);
     mark(a.head, a.point);
-    const list = ex.radius > 0 ? around(player.dimension, a.point, ex.radius, player) : (a.target ? [a.target] : []);
+    const list = ex.radius > 0 ? around(player.dimension, a.point, ex.radius * areaK(player, sk), player) : (a.target ? [a.target] : []);
     for (const e of list) hitOne(player, e, sk, s);
     return true;
   },
   target_aoe(player, sk, s) {
     const ex = sk.exec, a = aim(player, ex.range);
     mark(a.head, a.point);
-    for (const e of around(player.dimension, a.point, ex.radius, player)) { hitOne(player, e, sk, s); if (ex.pull) push(e, a.point, ex.pull, 0.2, true); }
+    for (const e of around(player.dimension, a.point, ex.radius * areaK(player, sk), player)) { hitOne(player, e, sk, s); if (ex.pull) push(e, a.point, ex.pull, 0.2, true); }
     if (ex.heal) {
       for (const p of player.dimension.getPlayers({ location: a.point, maxDistance: ex.radius })) { heal(p, ex.heal); fx(p.dimension, p.location, "heal", player); }
     }
@@ -234,7 +236,7 @@ const EXEC = {
   aoe_self(player, sk, s) {
     const ex = sk.exec, c = player.location;
     mark(c, c, c);
-    for (const e of around(player.dimension, c, ex.radius, player)) { hitOne(player, e, sk, s); if (ex.knock) push(e, c, ex.knock); }
+    for (const e of around(player.dimension, c, ex.radius * areaK(player, sk), player)) { hitOne(player, e, sk, s); if (ex.knock) push(e, c, ex.knock); }
     return true;
   },
   cone(player, sk, s) {
@@ -261,7 +263,7 @@ const EXEC = {
       const t = dot(v, dir);
       if (t < 0 || t > ex.range) continue;
       const perp = Math.hypot(v.x - dir.x * t, v.y - dir.y * t, v.z - dir.z * t);
-      if (perp <= ex.width + 0.6) hits.push({ e, t });
+      if (perp <= ex.width * areaK(player, sk) + 0.6) hits.push({ e, t });
     }
     hits.sort((a, b) => a.t - b.t);
     for (const h of ex.pierce ? hits : hits.slice(0, 1)) hitOne(player, h.e, sk, s);

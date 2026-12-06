@@ -12,23 +12,23 @@ export const leanCode = (pi, ri) => pi * 11 + ri;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 export function newCtl() {
-  return { hx: [0, 0, 0, 0], hz: [0, 0, 0, 0], k: 1, mv: false, offT: 0, dirx: 0, dirz: 0, acc: 0,
+  return { hx: [0, 0, 0, 0, 0, 0], hz: [0, 0, 0, 0, 0, 0], k: 2, mv: false, offT: 0, dirx: 0, dirz: 0, acc: 0,
     vy: 0, holdY: null, ff: null, lift: 0, mode: -1, cand: -1, candT: 0, lp: 2, lr: 5, lean: -1, head: null, hsPrev: 0 };
 }
 /** guarda a velocidade horizontal ESCRITA neste tick (histórico para o estimador) */
-export function pushCmd(c, x, z) { c.hx.unshift(x); c.hx.length = 4; c.hz.unshift(z); c.hz.length = 4; }
+export function pushCmd(c, x, z) { c.hx.unshift(x); c.hx.length = 6; c.hz.unshift(z); c.hz.length = 6; }
 /** reinicia o histórico com a velocidade atual (decolagem / volta do super voo) */
-export function resetCmd(c, x, z) { c.hx = [x, x, x, x]; c.hz = [z, z, z, z]; }
+export function resetCmd(c, x, z) { c.hx = Array(6).fill(x); c.hz = Array(6).fill(z); }
 
 /**
  * ATRASO DE REDE aprendido pelo canal VERTICAL (no ar o jogador não tem entrada vertical física: tudo o que muda na velocidade vertical
- * medida veio dos nossos comandos). vm = vy medida; sent = vy enviada no tick anterior. Escolhe k em 1..3 ticks.
+ * medida veio dos nossos comandos). vm = vy medida; sent = vy enviada no tick anterior. Escolhe k em 1..5 ticks (ida + volta).
  */
 export function learnLag(c, vm, sent) {
-  c.vs = c.vs ?? [0, 0, 0, 0, 0]; c.vs.unshift(sent); c.vs.length = 5;
-  c.sk = c.sk ?? [0, 0.02, 0.04];                                       // leve preferência inicial por 1 tick
+  c.vs = c.vs ?? Array(7).fill(0); c.vs.unshift(sent); c.vs.length = 7;
+  c.sk = c.sk ?? [0.03, 0, 0.02, 0.04, 0.06];                           // leve preferência inicial por 2 ticks (ida + volta)
   const dm = vm - (c.vmPrev ?? vm); c.vmPrev = vm;
-  for (let k = 1; k <= 3; k++) {
+  for (let k = 1; k <= 5; k++) {
     const dc = c.vs[k - 1] - c.vs[k];
     if (Math.abs(dc) < 0.004 && Math.abs(dm) < 0.004) continue;         // sem informação
     c.sk[k - 1] = c.sk[k - 1] * 0.97 + Math.min(0.2, Math.abs(dm - dc * 0.98));
@@ -42,11 +42,13 @@ export function learnLag(c, vm, sent) {
  * sobra de tamanho plausível que se REPETE na mesma direção (2 de 3 ticks). Devolve { moving, dx, dz, bump }.
  */
 export function readInput(c, v, cfg, mvHint = null) {
-  const k = c.k ?? 1, px = c.hx[k - 1], pz = c.hz[k - 1];
+  const k = c.k ?? 2, px = c.hx[k - 1], pz = c.hz[k - 1];
   c.sa = c.sa ?? [0, 0.01];                                             // arrasto 0,91 (padrão) | 1
   const res = [0.91, 1].map((a) => { const rx = v.x - px * a, rz = v.z - pz * a; return { rx, rz, r: Math.hypot(rx, rz) }; });
   if (!c.mv && Math.hypot(px, pz) > 0.1) for (let i = 0; i < 2; i++) c.sa[i] = c.sa[i] * 0.97 + Math.min(0.1, res[i].r);
-  const ai = c.sa[0] <= c.sa[1] ? 0 : 1, plaus = (q) => q.r > cfg.inputMin && q.r <= cfg.inputMax;
+  // parado/freando: a sobra precisa superar a própria mudança do comando (a freada com atraso não vira "entrada" ao contrário)
+  const thr = cfg.inputMin + (c.mv ? 0 : Math.hypot(c.hx[0] - c.hx[1], c.hz[0] - c.hz[1]) * 1.5);
+  const ai = c.sa[0] <= c.sa[1] ? 0 : 1, plaus = (q) => q.r > thr && q.r <= cfg.inputMax;
   let q = res[ai];
   if (!plaus(q) && plaus(res[1 - ai]) && c.mv) q = res[1 - ai];         // arrasto ainda não aprendido: aceita a outra hipótese plausível
   const { rx, rz, r } = q;

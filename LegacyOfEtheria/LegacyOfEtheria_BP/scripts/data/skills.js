@@ -136,6 +136,16 @@ def(A("berserk_rage", { name: "Fúria Berserker", cat: "Classe", element: "blood
 import { PACK } from "./skillpack.gen.js";
 import { ULTIMATES, GRANDS } from "./ultimates.js";
 for (const s of PACK) def(s);
+// 9.x: ÚNICAS DO DESENHO DA REENCARNAÇÃO (data/drawshapes.js: círculo, raio, espiral). Executor padrão (buff / chain / target_aoe).
+def(A("absolute_barrier", { name: "Barreira Absoluta", cat: "Única", element: "arcane", rarity: "epic", mana: 28, cd: 32, level: 1, sp: 0,
+  desc: "Habilidade Única. Um círculo perfeito de proteção: grande absorção, defesa e resistências por 15s.",
+  exec: { kind: "buff", sec: 15, absorb: 6, buff: { id: "absolute_barrier", stats: { defense: 10, res_physical: 20, res_magic: 20 } }, snd: "beacon.activate" } }));
+def(A("swift_thunder", { name: "Trovão Veloz", cat: "Única", element: "lightning", rarity: "epic", mana: 24, cd: 9, level: 1, sp: 0,
+  desc: "Habilidade Única. Relâmpago que salta entre até 5 inimigos na velocidade do raio.",
+  exec: { kind: "chain", range: 26, jumps: 5, jumpRange: 7, power: 2.0, stat: "agility", snd: "ambient.weather.lightning.impact" } }));
+def(A("vortex", { name: "Vórtice", cat: "Única", element: "void", rarity: "epic", mana: 30, cd: 14, level: 1, sp: 0,
+  desc: "Habilidade Única. Espiral de gravidade que puxa e esmaga os inimigos na área.",
+  exec: { kind: "target_aoe", range: 22, radius: 6, power: 2.4, stat: "intelligence", pull: 1.5, snd: "mob.endermen.portal" } }));
 // 7.x/9.x: DOMO DE PROTEÇÃO = ATIVA + PASSIVA (pedido do jogador). Mesmo id "range_barrier" (saves antigos continuam com ela).
 // A ativa é a do PACK (exec buff, lançada pela hotbar). A passiva (trigger "auto") dispara sozinha em systems/domepassive.js,
 // com a MESMA recarga (20 s, compartilhada via systems/skills.js) e o mesmo custo (22 de mana). Ficha: "Ativa/Passiva" (data/skillfmt.js).

@@ -3,7 +3,7 @@
 // AREA: multiplica a área REAL de efeito (raio/largura/alcance de corte) — aplicado uma vez no carregamento (data/skills.js).
 // FX:   multiplica o tamanho de TODO o visual da magia (partículas, rastros, círculos, corpos 3D) — aplicado no contexto de efeitos.
 export const TIER_NAMES = ["Básica", "Avançada", "Única", "Ultimate"];
-export const TIER_AREA = [1.0, 1.2, 1.45, 1.75];
+export const TIER_AREA = [1.1, 1.25, 1.5, 1.75];   // 9.x: +10% básicas, +4% avançadas, +3% únicas (acompanha o visual maior)
 export const TIER_FX = [0.85, 1.15, 1.55, 2.1];
 const RANK = { common: 0, uncommon: 0, rare: 1, epic: 1, legendary: 2, mythic: 2, divine: 3 };
 export function tierOf(sk) {
