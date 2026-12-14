@@ -26,8 +26,11 @@ def frame_box(R, A, poses):
         a, b = R.bounds(p); lo = np.minimum(lo, a); hi = np.maximum(hi, b)
     return lo, hi
 
+from PIL import ImageFont
+try: FONT = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 13)
+except Exception: FONT = None
 def label(im, txt):
-    d = ImageDraw.Draw(im); d.rectangle((0, 0, im.width, 22), fill=(20, 22, 28)); d.text((8, 5), txt, fill=(235, 235, 235)); return im
+    d = ImageDraw.Draw(im); d.rectangle((0, 0, im.width, 22), fill=(20, 22, 28)); d.text((8, 4), txt, fill=(235, 235, 235), font=FONT); return im
 
 def gif(R, A, seq, out, yaw, pitch, size, fps=12, title=""):
     """seq: lista de (lista de (anim, t, peso), ctx)"""
@@ -55,7 +58,7 @@ def run(n, outdir, refdir, fast):
             im = Image.open(f).convert("RGB"); im.thumbnail((size, size)); bg = Image.new("RGB", (size, size), (46, 50, 58)); bg.paste(im, ((size - im.width) // 2, (size - im.height) // 2)); refs.append(bg)
     sheet = Image.new("RGB", (size * (3 + len(refs)), size + 24), (30, 32, 38))
     for i, v in enumerate(refs + views): sheet.paste(v, (i * size, 24))
-    d = ImageDraw.Draw(sheet); d.text((8, 6), f"{n}: referência(s) | modelo remodelado (simulador, 3 ângulos, idle)", fill=(235, 235, 235))
+    d = ImageDraw.Draw(sheet); d.text((8, 5), f"{n}: referência(s) | modelo remodelado (simulador, 3 ângulos, idle)", fill=(235, 235, 235), font=FONT)
     sheet.save(os.path.join(outdir, f"{n}_angulos.png"))
     fps = 12; st = 1 / fps
     # idle (2,5 s) + andar

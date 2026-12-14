@@ -213,13 +213,15 @@ class Shader:
         ins, dist = poly_inside_dist(q, z["poly"])
         if part == "membrane":
             root = z["root2"]; d = q - root; rr = np.hypot(d[:, 0], d[:, 1]); ph = np.arctan2(d[:, 1], d[:, 0])
-            veins = np.zeros(len(P))
-            for a0 in z.get("veins", []):
-                da = np.angle(np.exp(1j * (ph - a0 - 0.05 * np.sin(rr * 0.12))))
-                veins = np.maximum(veins, np.exp(-((da * rr) / (0.55 + rr * 0.006)) ** 2) * smooth(4, 14, rr))
+            veins = np.zeros(len(P)); va = z.get("veins", [])
+            if va:   # veias radiais finas entre as principais
+                ang = np.unwrap(np.array(sorted(va)))
+                nmain = len(va); va = list(va) + list(np.linspace(ang.min(), ang.max(), 9))
+            for k_, a0 in enumerate(va):
+                da = np.angle(np.exp(1j * (ph - a0 - 0.02 * np.sin(rr * 0.08 + k_))))
+                veins = np.maximum(veins, np.exp(-((da * rr) / (0.6 + rr * 0.006)) ** 2) * smooth(4, 14, rr) * (1.0 if k_ < nmain else 0.45))
             fine = fbm(q[:, 0] * 0.12, q[:, 1] * 0.12, 31)
-            ed, _ = voronoi(rr / 26.0, ph * np.maximum(rr, 8) / 9.0, 43)
-            capil = smooth(0.09, 0.0, ed) * smooth(6, 20, rr) * 0.75                                   # veias finas (rede alongada a partir do pulso)
+            capil = 0.25 * smooth(0.62, 0.7, fbm(q[:, 0] * 0.05, q[:, 1] * 0.05, 43, 3)) * smooth(0.78, 0.7, fbm(q[:, 0] * 0.05, q[:, 1] * 0.05, 43, 3))
             col = lerpc(p["mem0"], p["mem1"], np.clip(rr / max(1.0, z.get("span", 100.0)), 0, 1))
             col = col * (0.9 + 0.2 * fine)[:, None]
             vm = np.clip(veins + capil * 0.6, 0, 1)
@@ -292,7 +294,7 @@ def wing(g, side, parent, S, dih, pts, r_arm, claw_len, n_scallop=4, sag=0.16, z
         for i in range(1, n):
             tt = i / n; q = lerp(a, b, tt); out.append(q + (root - q) * sg_ * math.sin(math.pi * tt) * (1 if np.linalg.norm(b - a) > 30 else 0.5))
         return out
-    mz = {"part": "membrane", "dens": 0.55}
+    mz = {"part": "membrane", "dens": 0.7}
     span = float(np.linalg.norm(tips[0] - W))
     def mem(name, par, poly, root, veins):
         b = g.bone(name, par, g.bones[par]["pivot"])
@@ -394,7 +396,7 @@ PAL_VELDANAVA = dict(
     dorsal=C("#1f5584"), flank=C("#3f93bd"), belly=C("#f3d6c6"), belly2=C("#dcb0a0"), bseam=C("#8c5c58"), rim=C("#355f82"), edgec=C("#10263e"),
     scale=3.4, bplate=6.5, belly_from=0.6, var=0.16, edge=0.62, shine=0.16, ridge=0.25,
     claw0=C("#3a3640"), claw1=C("#15131a"), horn0=C("#2d6c9a"), horn1=C("#b9e2f2"), tooth0=C("#ece6d4"), tooth1=C("#fffdf6"), spike0=C("#1f4f7a"), spike1=C("#9fd6ee"),
-    mem0=C("#8fbfdf"), mem1=C("#c2dcf0"), vein=C("#3d6f9c"), mem_a=0.55, eye0=C("#e8f6ff"), eye1=C("#7fd8ff"), mouth=C("#5c1f2a"),
+    mem0=C("#a6cdea"), mem1=C("#d4e8f6"), vein=C("#4a7cab"), mem_a=0.48, eye0=C("#e8f6ff"), eye1=C("#7fd8ff"), mouth=C("#5c1f2a"),
     crest0=C("#174a78"), crest1=C("#7ccbe8"), fea0=C("#1d5a8a"), fea1=C("#8ad3ef"), plume0=C("#ffffff"), plume1=C("#ffffff"),
     fin0=C("#1f5584"), fin1=C("#8ad3ef"), spk0=C("#1a4670"), spk1=C("#9adcf2"), hair0=C("#1b4f7e"), hair1=C("#8ad3ef"), blade0=C("#1f5584"), blade1=C("#bfe8f6"),
     gem0=C("#ffd34d"), gem1=C("#fff3b0"), plate=10, seam=C("#10263e"))
@@ -404,14 +406,14 @@ def build_veldanava():
     g.bone("rb_root", None, (0, 56, 0)); g.bone("rb_body", "rb_root", (0, 56, 0)); info["ground_drop"] = 30
     g.bone("rb_chest", "rb_body", (0, 58, -14)); g.bone("rb_hips", "rb_body", (0, 58, 16))
     # tronco: peito fundo, barriga pendente, quadril
-    body_tubes(g, "rb_hips", [(0, 60, 40), (0, 58, 24), (0, 55, 8)], [(15, 17), (19, 22), (22, 26)], s0=0)
-    body_tubes(g, "rb_chest", [(0, 55, 8), (0, 55, -10), (0, 58, -28), (0, 64, -40)], [(22, 26), (22, 28), (19, 25), (14, 18)], s0=32)
+    body_tubes(g, "rb_hips", [(0, 60, 40), (0, 58, 24), (0, 55, 8)], [(17, 19), (22, 25), (25, 29)], s0=0)
+    body_tubes(g, "rb_chest", [(0, 55, 8), (0, 55, -10), (0, 58, -28), (0, 64, -40)], [(25, 29), (25, 31), (22, 28), (16, 20)], s0=32)
     for sx in (1, -1):   # musculatura: ombros e coxas
-        g.tube("rb_chest", V(sx * 13, 62, -24), V(sx * 16, 46, -30), 9, 10, {"part": "body", "s0": 0}, dorsal=V(sx, 0.4, 0))
-        g.tube("rb_hips", V(sx * 13, 62, 26), V(sx * 17, 44, 20), 11, 12, {"part": "body", "s0": 0}, dorsal=V(sx, 0.4, 0))
+        g.tube("rb_chest", V(sx * 15, 62, -24), V(sx * 18, 44, -30), 11, 12, {"part": "body", "s0": 0}, dorsal=V(sx, 0.4, 0))
+        g.tube("rb_hips", V(sx * 15, 62, 26), V(sx * 19, 42, 20), 13, 14, {"part": "body", "s0": 0}, dorsal=V(sx, 0.4, 0))
     # pescoço em arco (6 ossos), pendendo para a cabeça
     neck_ctrl = [(0, 64, -38), (0, 84, -46), (0, 108, -44), (0, 130, -48), (0, 145, -60), (0, 147, -76), (0, 138, -90), (0, 122, -98), (0, 106, -104)]
-    nk, npts, nups, nrr, nrh, s = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 6, [(14, 16), (12.5, 14), (11, 12), (10, 10.5), (9, 9.5), (8, 8.5)], "neck", up0=V(0, 0.3, 1), sub=3)
+    nk, npts, nups, nrr, nrh, s = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 6, [(15, 17), (13.5, 15), (12, 13), (10.5, 11), (9.5, 10), (8.5, 9)], "neck", up0=V(0, 0.3, 1), sub=4, ext=0.5)
     # cabeça apontando para baixo e para a frente
     hd = npts[-1]; fwd = nz(npts[-1] - npts[-3]); fwd = nz(fwd + V(0, 0, -0.35))
     g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
@@ -437,10 +439,10 @@ def build_veldanava():
     for k in range(3):
         g.blade("rb_head", hf.p(0, 6.5, 10 - k * 6), hf.p(0, 13 - k, -14 - k * 6), 6.5, {"part": "crest"}, up=-hf.f)
     for i, nb in enumerate(nk):
-        for j in range(3):
-            k = i * 3 + j; p = npts[k]; d = nz(npts[k] - npts[min(k + 1, len(npts) - 1)]) if k < len(npts) - 1 else nz(npts[k - 1] - npts[k])
+        for j in range(4):
+            k = i * 4 + j; p = npts[k]; d = nz(npts[k] - npts[min(k + 1, len(npts) - 1)]) if k < len(npts) - 1 else nz(npts[k - 1] - npts[k])
             up = nups[k]; r = nrh[k]
-            crest_row(nb, p + up * (r * 0.75), nz(d * 0.75 + up * 0.1), up, 21 - i * 1.0, 7.0, 0.6, n_side=2 if j != 1 else 1)
+            crest_row(nb, p + up * (r * 0.7), nz(d * 0.8 + up * 0.1), up, 30 - i * 1.6, 8.5, 0.75, n_side=3 if j % 2 == 0 else 2)
     for z0 in (-30, -16, -2, 12, 26):   # espinhos baixos no dorso
         y = 82 if z0 < 0 else 80
         g.blade("rb_chest" if z0 < 8 else "rb_hips", V(0, y - 4, z0), V(0, y + 6, z0 + 10), 6, {"part": "spike"}, up=V(0, 0, 1), shape="spike")
@@ -454,15 +456,15 @@ def build_veldanava():
             crest_row(tb, p + up * r * 0.8, nz(d + up * 0.1), up, Lc, 4.2, 0.6, n_side=1 if i < 7 else 2)
     # pernas
     for sx, sd in ((1, "l"), (-1, "r")):
-        leg(g, sd, "rb_chest", [V(sx * 17, 54, -28), V(sx * 22, 30, -22), V(sx * 21, 10, -27)], [(8.5, 9), (6.5, 7), (5, 5.2)], 4, 11, 5.5, pre="rb_a", spread=20)
-        leg(g, sd, "rb_hips", [V(sx * 18, 56, 22), V(sx * 24, 32, 10), V(sx * 22, 16, 30), V(sx * 22, 5, 26)], [(10, 11), (7, 7.5), (5.2, 5.5), (4.6, 4.8)], 4, 12, 6, pre="rb_g", spread=20)
+        leg(g, sd, "rb_chest", [V(sx * 19, 54, -28), V(sx * 24, 30, -22), V(sx * 23, 10, -27)], [(10.5, 11), (8, 8.5), (6, 6.2)], 4, 13, 6.5, pre="rb_a", spread=20, digit_r=2.0)
+        leg(g, sd, "rb_hips", [V(sx * 20, 56, 22), V(sx * 26, 32, 10), V(sx * 24, 16, 30), V(sx * 24, 5, 26)], [(12.5, 13.5), (8.5, 9), (6.2, 6.5), (5.4, 5.6)], 4, 14, 7, pre="rb_g", spread=20, digit_r=2.1)
     # asas grandes
     W2 = {"E": (52, -6), "W": (118, 4), "tips": [(222, 40), (205, 112), (156, 150), (100, 148)], "X": (52, 108), "B": (4, 66)}
     wings = {}
     for sd in ("l", "r"):
         sx = 1 if sd == "l" else -1
         wings[sd] = wing(g, sd, "rb_chest", V(sx * 14, 78, -18), 14, W2, 5.2, 12)
-    info.update(neck=nk, neck_pts=npts[::3], head_fwd=fwd, head_up=nups[-1], tail=tk, tail_pts=tpts[::2], wings=wings, quad=True)
+    info.update(neck=nk, neck_pts=npts[::4], head_fwd=fwd, head_up=nups[-1], tail=tk, tail_pts=tpts[::2], wings=wings, quad=True)
     return g, info
 
 # ==================================================================== animações (Molang: só anim_time / is_on_ground / modified_move_speed / property + math)
@@ -551,8 +553,8 @@ def wing_folded(w, lift=1.0):
 def wing_tucked(w):
     """asa recolhida junto ao corpo (mergulho)"""
     sg = w["sg"]
-    he = nz(V(sg * 0.6, 0.35, 0.75)); fe = nz(V(sg * 0.25, 0.15, -1.0)); hae = nz(V(sg * 0.15, -0.1, 1.0))
-    m = nz(V(sg * 0.3, 1, 0))
+    he = nz(V(sg * 0.8, 0.25, 0.55)); fe = nz(V(sg * 0.3, 0.05, -1.0)); hae = nz(V(sg * 0.3, -0.05, 1.0))
+    m = V(0, -1, 0)
     return wing_pose(w, he, m, fe, m, hae, m)
 
 def add_wing(ab, w, eul, k=1.0):
