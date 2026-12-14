@@ -17,7 +17,7 @@ import { FAMS, famOf } from "../data/spellhq.js";
 import { tierOf } from "../data/tiers.js";
 
 export const tsmStats = { casts: 0, calls: 0, parts: 0, dropped: 0, peak: 0 };
-const LCAP = { extreme: 450, ultra: 450, high: 450, medium: 250, low: 115, off: 0 };
+const LCAP = { extreme: 430, ultra: 430, high: 430, medium: 240, low: 110, off: 0 };   // ~450 medidos no spellbench (folga para a vida estimada)
 const LK = { extreme: 1, ultra: 1, high: 1, medium: 0.55, low: 0.25, off: 0 };
 const SIZE = [1.0, 1.3, 1.75, 2.3];
 
@@ -87,8 +87,9 @@ const FIRE = { t0: T.fire0, nf: 2, fps: 10, rr: 0 };
 /** pilar de chama negra: miolo preto (mistura normal) + borda roxa brilhante (aditiva) que sobe e gira */
 function blackPillar(h, g, rad, H, n = 40, life = 1.3) {
   const P = h.F, S = h.S;
-  tE(h, "shelld", g, { ...C2(P.sec, P.dark, 0.95), life, stag: 0.35, r0: rad, r1: rad * 0.45, b0: 90, b1: 90, sw: 120, rj: 0.35, rise: H / life, hj: 0.6, size: 0.75 * S, ys: 1.7, grow: -0.25, ...BF, fin: 12, fo: 1.6 }, n);
-  tE(h, "shell", g, { ...C2(P.hot, P.main, 0.9), life: life * 0.9, stag: 0.35, r0: rad * 1.1, r1: rad * 0.5, b0: 90, b1: 90, sw: 140, rj: 0.3, rise: (H * 1.1) / life, hj: 0.5, size: 0.6 * S, ys: 1.7, grow: -0.3, ...BF, fo: 1.4 }, Math.round(n * 0.6));
+  tE(h, "shelld", g, { ...C2(P.sec, P.dark, 0.95), life, stag: 0.35, r0: rad, r1: rad * 0.45, b0: 90, b1: 90, sw: 120, rj: 0.35, rise: H / life, hj: 0.6, size: 1.0 * S, ys: 1.7, grow: -0.25, ...BF, fin: 12, fo: 1.6 }, n);
+  tE(h, "shell", g, { ...C2(P.hot, P.main, 1), life: life * 0.9, stag: 0.35, r0: rad * 1.1, r1: rad * 0.5, b0: 90, b1: 90, sw: 140, rj: 0.3, rise: (H * 1.1) / life, hj: 0.5, size: 0.95 * S, ys: 1.7, grow: -0.3, ...BF, fo: 1.4 }, Math.round(n * 0.6));
+  tE(h, "shell", g, { ...C2(P.main, P.sec, 0.55), life: life * 0.8, stag: 0.3, r0: rad * 0.6, r1: rad * 0.3, b0: 90, b1: 90, sw: 100, rise: (H * 0.8) / life, hj: 0.4, size: 0.8 * S, ys: 1.6, ...FIRE, fo: 1.3 }, Math.round(n * 0.25));   // brilho roxo por dentro (bloom)
 }
 function shockRing(h, g, R, col, t1 = T.ringsoft, life = 0.7, n = 2) {
   tE(h, "ring", up(g, 0.06), { ...C2(col[0], col[1], 0.9), life, stag: 0.18, s0: 0.6, s1: R * 2.2, t1, rj: 0.05, fo: 1.3 }, n);
@@ -210,8 +211,9 @@ const dimensionCut = {
     tE(h, "streak", x.from, { ...C2(h.F.hot, h.F.hot), ...line, life: 0.35, src: 0.02, w: 0.18 * h.S, len: 1.4, shrink: 0, t1: T.streak, fo: 3 }, n);
     after(2, () => {
       tE(h, "streakd", x.from, { ...C2([0.01, 0.01, 0.03], [0.01, 0.01, 0.03], 1), ...line, life: 0.9, src: 0.05, w: 0.55 * h.S, len: 1.6, shrink: 0, t1: T.rift, fin: 8, fo: 3 }, Math.round(n * 0.7));
-      tE(h, "streak", x.from, { ...C2(h.F.hot, h.F.main), ...line, life: 0.9, src: 0.25, w: 0.2, len: 0.2, shrink: 0, t1: T.star, fo: 2 }, Math.round(n * 0.6));
-      tE(h, "streak", x.from, { ...C2(h.F.main, h.F.sec, 0.9), ...line, life: 0.9, src: 0.08, w: 0.09 * h.S, len: 1.0, shrink: 0, t1: T.crack, fo: 2 }, Math.round(n * 0.5));
+      tE(h, "streak", x.from, { ...C2(h.F.hot, h.F.main), ...line, life: 1.0, src: 0.35, w: 0.38, len: 0.38, shrink: 0, t1: T.star, fo: 2 }, Math.round(n * 0.7));
+      tE(h, "streak", x.from, { ...C2(h.F.hot, h.F.sec, 1), ...line, life: 1.0, src: 0.1, w: 0.3 * h.S, len: 1.3, shrink: 0, t1: T.crack, fo: 2 }, Math.round(n * 0.6));
+      tE(h, "streak", x.from, { ...C2(h.F.main, h.F.sec, 0.5), ...line, life: 0.8, src: 0.05, w: 1.0 * h.S, len: 1.6, shrink: 0, t1: T.glow, fo: 2 }, Math.round(n * 0.4));   // halo da fenda
     });
     after(14, () => { S_(h, "random.glass", x.at, 0.8, 0.7); tE(h, "streak", lerpP(x.from, x.at, 0.5), { ...C2(h.F.hot, h.F.sec), life: 0.7, dist: Math.min(6, x.len * 0.3), fy: 0.8, w: 0.22, len: 0.3, t1: T.shard, fo: 1.2 }, 26); });
   },
@@ -403,7 +405,7 @@ const multiBarrier = {
   act(h, v) {             // Barreira Múltipla: 3 camadas hexagonais CONCÊNTRICAS se fecham em sequência ao redor do usuário; pulsa de novo depois
     const p = v.pos;
     S_(h, "beacon.activate", p, 1, 1.3);
-    const layer = (k, i) => tE(h, "shell", up(p, 0.9), { ...C2(i ? h.F.main : h.F.hot, h.F.sec, 0.75 - i * 0.12), life: 2, r0: 2.8 + i * 0.5, r1: 1.4 + i * 0.4, b0: 0, b1: 100, sw: 12 * (i % 2 ? -1 : 1), rj: 0.02, size: 0.6 - i * 0.05, t0: T.hex, rr: 0, fo: 3 }, Math.round((34 + i * 6) * k));
+    const layer = (k, i) => tE(h, "shell", up(p, 0.9), { ...C2(i ? h.F.main : h.F.hot, h.F.sec, 0.75 - i * 0.12), life: 2, r0: 3.2 + i * 0.6, r1: 1.5 + i * 0.55, b0: 0, b1: 92, sw: 12 * (i % 2 ? -1 : 1), rj: 0.01, size: 0.34, t0: T.hex, rr: 0, fo: 3 }, Math.round((26 + i * 8) * k));
     for (let i = 0; i < 3; i++) after(i * 3, () => { layer(1, i); S_(h, "block.amethyst_block.chime", p, 0.7, 1 + i * 0.2); });
     for (const t of [60, 140]) after(t, () => { layer(0.4, 0); layer(0.4, 2); });
     tE(h, "ring", up(p, 0.07), { ...C2(h.F.hot, h.F.main, 0.8), life: 1.1, stag: 0.4, s0: 4, s1: 1.8, t1: T.hex, rr: 0 }, 3);
@@ -454,7 +456,7 @@ const summonDemons = {
   },
 };
 const spatial = (long) => ({
-  pal: P_SPACE,
+  pal: P_SPACE, keepChoreo: true,   // mantém o círculo espacial da coreografia de teleporte (spellstages.makeTeleport) e soma estilhaços/fenda
   cast(h, feet) { tE(h, "streak", up(feet, 1), { ...C2(h.F.hot, h.F.main), life: 0.5, rad0: long ? 2.6 : 1.6, dist: long ? -2.6 : -1.6, lin: 1, w: 0.05, len: 0.5, t1: T.shard, fo: 0.8 }, long ? 22 : 12); },
   act(h, v) {             // Movimento Espacial: o corpo se desfaz em estilhaços/estrelas e reaparece num lampejo com uma fissura do espaço
     const a = up(v.from ?? v.pos, 0.2), b = up(v.at ?? v.to ?? v.pos, 0.2);
@@ -478,6 +480,8 @@ export const SIG = {
 };
 export const sigOf = (sk) => SIG[sk?.id] ?? null;
 export const hasSig = (sk) => !!SIG[sk?.id];
+/** a coreografia antiga (partículas avulsas) sai? (as de teleporte ficam: o círculo espacial delas é a conjuração) */
+export const leanOf = (sk) => !!SIG[sk?.id] && !SIG[sk.id].keepChoreo;
 
 // ------------------------------------------------------------------ ligação com a camada HQ (spellhq.js) e com as magias sem dano
 /** prende a assinatura ao contexto HQ: paleta da magia, teto de vivas e contagem pelo nível de FX */

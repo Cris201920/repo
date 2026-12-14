@@ -9,6 +9,7 @@ import { system } from "@minecraft/server";
 import { spellBody } from "./spellvfx.js";
 import { hqCtx, hqCast, hqRelease } from "./spellhq.js";
 import { beginSpellCine } from "./spellcine.js";
+import { hasSig, leanOf, tsmCtx, tsmCast, tsmAct } from "./tensuramagic.js";
 import { SOUNDS } from "../config.js";
 import { ctx, snd, burst, mote, implode, T, partChoreo } from "./fxlib.js";
 import { recipeFor } from "../data/fxrecipes.js";
@@ -59,6 +60,12 @@ export function stageSpec(sk) {
   return { windup: own?.windup ?? rule?.windup ?? 6, speed: own?.speed ?? rule?.speed ?? 0, minT: own?.minT ?? 1, timing: own?.timing ?? rule?.timing ?? "arrive", ch: own ?? derive(sk), kind: ex.kind, hand: own ? !!own.hand : HANDED.has(ex.kind) };
 }
 
+/** coreografia "enxuta" para as magias com assinatura: mantém sons, golpes e pulsos de escudo; tira as partículas avulsas antigas */
+function leanChoreo(ch) {
+  if (!ch) return ch;
+  return { sfx: ch.sfx, onHit: ch.onHit, holdFx: ch.holdFx, end: ch.end, endSfx: ch.endSfx, hold: ch.hold };
+}
+
 // ------------------------------------------------------------------ geometria do conjurador
 function basis(player) {
   const head = player.getHeadLocation(), dir = norm(player.getViewDirection()), hdir = hnorm(dir), right = { x: -hdir.z, y: 0, z: hdir.x };
@@ -105,11 +112,13 @@ function hold(c, player, sk, ch, play) {
  */
 export function runStaged(player, sk, spec, io) {
   stageMetrics.started++;
-  const c = ctx(player), ch = partChoreo(spec.ch, sk), ex = sk.exec;
+  // 10.x: magias do anime com assinatura própria (tensuramagic.js): as camadas antigas de partícula avulsa saem (só os sons da coreografia ficam)
+  const sig = hasSig(sk), c = ctx(player), ch = leanOf(sk) ? leanChoreo(spec.ch) : partChoreo(spec.ch, sk), ex = sk.exec;
   c.sz = TIER_FX[tierOf(sk)];   // 6.84: todo o visual maior conforme o tier   // + partículas portadas (fxlib.partChoreo) em formação/liberação/impacto/escudo
   const ml = masteryLevel(player, sk.id), tier = ml >= 7 ? 3 : ml >= 3 ? 2 : 1;
   let n = Math.max(2, Math.round(spec.windup * (1 - 0.03 * ml)));   // maestria acelera a formação (até -30%)
-  const hq = hqCtx(c, sk, ml);   // 9.x: magias de ataque em alta qualidade (systems/spellhq.js) no lugar de elementfx/fxgrand
+  const hq = hqCtx(c, sk, ml), tq = !hq && sig ? tsmCtx(c, sk, ml) : null;   // 10.x: tq = magia do anime sem camada HQ (barreira, invocação, teleporte)
+  // 9.x: magias de ataque em alta qualidade (systems/spellhq.js) no lugar de elementfx/fxgrand
   let aimAt = -99, aimPt;
   const aim = (range) => { const now = system.currentTick; if (now - aimAt >= 2) { aimAt = now; try { aimPt = io.aimPoint(range); } catch { aimPt = undefined; } } return aimPt; };
   const mk = (i) => ({ i, n, t: (i + 1) / n, feet: player.location, ...basis(player), aim, ex, tier });
@@ -148,6 +157,7 @@ export function runStaged(player, sk, spec, io) {
     play(ch.sfx?.release ?? [{ id: ex.snd ?? SOUNDS.cast, vol: 0.8, pitch: 1 }], player.location);
     safe(() => ch.release?.(c, v));
     if (hq) safe(() => hqRelease(hq, v, T_));   // 9.x: lançamento + corpo + impacto (no mesmo T_ do dano) + dissipação
+    else if (tq) safe(() => tsmAct(tq, v));
     else {
       safe(() => releaseFx(c, v, sk, T_));   // 6.82: identidade do elemento (lançamento + rastro)
       safe(() => grandFx(c, v, sk, (fn) => system.runTimeout(() => safe(() => fn(v.at)), Math.max(1, T_)), Math.max(1, T_)));   // 6.82: camada de grandeza também no caminho em fases
@@ -155,7 +165,7 @@ export function runStaged(player, sk, spec, io) {
     safe(() => spellBody(c, v, sk, Math.max(1, T_)));   // 6.65: corpo 3D da magia, chega junto com o dano (mesmo T_)
     io.onRelease(out, v);
     const delayOf = (e) => (spec.timing === "pass" ? clamp(Math.ceil(dist(from, e.location) / Math.max(0.5, spec.speed)), 0, T_) : T_);
-    flight(c, ch, v, T_, () => { safe(() => ch.impact?.(c, v)); if (!hq) safe(() => impactFx(c, v, sk)); play(ch.sfx?.impact, at); });
+    flight(c, ch, v, T_, () => { safe(() => ch.impact?.(c, v)); if (!hq && !tq) safe(() => impactFx(c, v, sk)); play(ch.sfx?.impact, at); });
     io.flush(out.hits, delayOf, (e) => safe(() => ch.onHit?.(c, e, v)));
     if (ch.holdFx) hold(c, player, sk, ch, play);
   }
@@ -169,7 +179,8 @@ export function runStaged(player, sk, spec, io) {
       const f = mk(i);
       if (i === 0) f.v0 = { pos: f.feet, from: f.head, to: add(f.head, f.dir, 6), at: add(f.head, f.dir, 6), dir: f.dir, tier, sk };
       ch.form?.(c, f);
-      if (!hq) chargeFrame(c, sk, f);   // 6.82: carga com a identidade do elemento
+      if (tq) { if (i === 0) tsmCast(tq, f.feet, spec.hand ? f.hand : undefined, n / 20, f.dir); }
+      else if (!hq) chargeFrame(c, sk, f);   // 6.82: carga com a identidade do elemento
       else if (i === 0) hqCast(hq, f.feet, spec.hand ? f.hand : { x: f.feet.x, y: f.feet.y + 1.2, z: f.feet.z }, n / 20, f.dir);   // 9.x: círculo + convergência numa só vez
     } catch { /* efeito de formação nunca derruba a habilidade */ }
     i++;

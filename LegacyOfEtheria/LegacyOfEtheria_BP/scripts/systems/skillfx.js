@@ -12,6 +12,7 @@ import { grandFx } from "../data/fxgrand.js";
 import { spellBody } from "./spellvfx.js";
 import { hqCtx, hqCast, hqRelease } from "./spellhq.js";
 import { cineInstant } from "./spellcine.js";
+import { hasSig, tsmCtx, tsmCast, tsmAct } from "./tensuramagic.js";
 
 export function playSkillFx(player, sk, geo) {
   try { cineInstant(player, sk, geo ?? {}); } catch { /* 10.x: cutscene visual de magias de tier alto (systems/spellcine.js); nunca derruba a habilidade */ }
@@ -22,6 +23,14 @@ export function playSkillFx(player, sk, geo) {
   const dir = geo.dir ?? norm(player.getViewDirection());
   const v = { pos: geo.pos ?? player.location, from: geo.from ?? player.getHeadLocation(), to: geo.to ?? geo.at ?? player.location, at: geo.at ?? geo.to ?? player.location, dir, tier, sk };
   const run = (fn) => { try { fn?.(c, v); } catch { /* efeitos nunca derrubam a habilidade */ } };
+  // 10.x: magias do anime com assinatura própria (tensuramagic.js): camada HQ + assinatura, sem as camadas antigas de partícula avulsa
+  if (hasSig(sk)) {
+    const h = hqCtx(c, sk, ml);
+    if (h) { run((cx, vv) => hqCast(h, vv.pos, handOf(vv), 0.3, vv.dir)); after(2, () => run((cx, vv) => hqRelease(h, { ...vv, from: handOf(vv) }, hitT0(v) - 2))); }
+    else { const q = tsmCtx(c, sk, ml); if (q) { tsmCast(q, v.pos, handOf(v), 0.3, v.dir); after(3, () => tsmAct(q, v)); } }
+    run((cx, vv) => spellBody(cx, vv, sk, hitT0(v)));
+    return;
+  }
   // partículas portadas dos mods de referência (flipbooks de RP/particles/fx_*.json) somam-se ao visual de cada fase
   const part = (ph) => run((cx, vv) => skillPart(cx, sk, ph, vv));
   // 6.36: camadas do elemento (preparação -> ativação -> trajetória -> impacto -> resíduo) somadas à coreografia própria
@@ -46,6 +55,7 @@ export function playSkillFx(player, sk, geo) {
   // 6.65: corpo 3D da magia (modelo + textura animada do mod) na mesma trajetória e no mesmo impacto
   run((cx, vv) => spellBody(cx, vv, sk, hitT));
 }
+const hitT0 = (v) => 2 + Math.min(10, Math.ceil(Math.hypot(v.to.x - v.from.x, v.to.y - v.from.y, v.to.z - v.from.z) / 3));
 /** mão direita aproximada a partir da cabeça e da direção (conjuração instantânea não tem o quadro da formação) */
 function handOf(v) {
   const f = v.from, d = v.dir ?? { x: 0, y: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1, hx = d.x / l, hz = d.z / l;

@@ -13,6 +13,7 @@
 import { system, world } from "@minecraft/server";
 import { ctx, emitMany } from "./fxlib.js";
 import { liveBudget } from "./particlewings.js";
+import { tsmTake } from "./tensuramagic.js";
 import { FAMS, famOf, isHQ } from "../data/spellhq.js";
 import { tierOf } from "../data/tiers.js";
 import { getData } from "../core/db.js";
@@ -49,6 +50,7 @@ export function cineWanted(player, sk) {
 }
 export function themeOf(sk) {
   const id = sk.id ?? "", fam = famOf(sk), k = sk.exec.kind;
+  if (/megiddo/.test(id)) return "circle";   // 10.x: Megiddo do anime = luz do céu concentrada (selo + coluna), não espadas
   if (/sword|blade|megiddo|sever|sovereign|judg|lance|spear|uriel|michael|justice/.test(id) || fam === "light" || fam === "physical") return "swords";
   if (k === "aoe_self" || k === "field" || k === "storm" || k === "wave" || ["water", "wind", "ice", "space", "gravity"].includes(fam)) return "dome";
   return "circle";
@@ -285,6 +287,7 @@ function hE(h, pid, pos, vars, n) {
   if (!h || h.left <= 0 || !pos) return false;
   let count = 1;
   if (AMAX[pid] > 1) { count = Math.min(AMAX[pid], Math.round(n * h.D), h.left); if (count < 2) return false; }
+  if (h.live) { count = tsmTake(h, count, Math.min(2, (vars.life ?? DEF[pid].life) + (vars.stag ?? 0)), AMAX[pid] > 1 ? 2 : 1); if (!count) return false; }   // teto de vivas das magias Tensura
   h.left -= count;
   return emitMany(h.c, "etheria:cin_" + pid, pos, { ...DEF[pid], ...vars, count });
 }
