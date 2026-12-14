@@ -50,7 +50,7 @@ export function openDome(p, c = cfg()) {
   try { p.addEffect("absorption", ticks, { amplifier: Math.max(0, c.absorb - 1), showParticles: false }); } catch { /* ignore */ }
   try { addBuff(p, "protection_dome", c.sec, { name: "Domo", stats: c.stats, vanilla: [["resistance", 1]] }); } catch { /* ignore */ }
   shells.set(p.id, system.currentTick + ticks);
-  let real = null; try { real = openBarrier(p, { shape: "dome", radius: 3.5, follow: true, sec: c.sec, id: DOME_ID }); } catch { /* ignore */ }
+  let real = null; try { real = openBarrier(p, { shape: "dome", radius: 3.5, follow: true, sec: c.sec, id: DOME_ID, onClose: (why) => { if (why === "break") shells.delete(p.id); } }); } catch { /* ignore */ }   // quebrou: some a casca antiga e o "Domo Xs" do HUD
   if (real && typeof real === "object") real.dome = true; else real = null;
   try { dome(p.dimension, "aura_blue", { x: p.location.x, y: p.location.y + 1, z: p.location.z }, 2.4, 14); } catch { /* ignore */ }   // flash 3D (mesmo modelo das magias)
   const k = ctx(p, 1.2), L = p.location;

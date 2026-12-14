@@ -16,7 +16,8 @@ import { isValid, heal, healthComp, bar, say, playSound } from "../core/utils.js
 import { ctx, emitMany, burst } from "./fxlib.js";
 import { liveBudget } from "./particlewings.js";
 import { TT } from "../data/tsm.gen.js";
-import { isValidTarget, hitBox, setDamageHook } from "./combat.js";
+import { isValidTarget, hitBox, setDamageHook, hurtReduction } from "./combat.js";
+import { barrierUp } from "./barriercharges.js";
 import { registerExec } from "./skills.js";
 import { addBuff } from "./effects.js";
 import { applyDerivedStats, getStats } from "./stats.js";
@@ -34,6 +35,7 @@ const HIT = new Set(["entityAttack", "projectile", "entityExplosion", "blockExpl
 const PAL = { arcane: [[0.78, 0.92, 1], [0.32, 0.62, 1]], holy: [[1, 0.96, 0.72], [1, 0.78, 0.3]], lunar: [[0.96, 0.97, 1], [0.66, 0.74, 1]],
   storm: [[0.86, 1, 0.96], [0.45, 0.85, 1]], steel: [[0.95, 0.95, 1], [0.7, 0.76, 0.86]] };
 const PAL_OF = { holy_wall: "holy", divine_shield: "holy", lunar_barrier: "lunar", storm_wall: "storm", parry_stance: "steel", holy_barrier: "holy" };
+const PAL_EL = { light: "holy", wind: "storm", lightning: "storm", ice: "lunar", water: "lunar", physical: "steel", earth: "steel" };
 
 const V = (x, y, z) => ({ x, y, z });
 const isPl = (e) => { try { return e?.typeId === "minecraft:player"; } catch { return false; } };
@@ -50,6 +52,7 @@ export function hostileTo(b, e) {
   try { if (e.id === b.ownerId) return false; } catch { return false; }
   if (!b.isP) return isPl(e) && mode(e) !== "spectator" && mode(e) !== "creative";
   if (!isValid(b.owner) || !isValidTarget(e, b.owner)) return false;
+  try { if (e.hasTag("etheria_resident")) return false; } catch { /* ignore */ }   // moradores das cidades passam
   return isPl(e) || monster(e);
 }
 const projOwner = (e) => { try { return e.getComponent("minecraft:projectile")?.owner; } catch { return undefined; } };
@@ -60,7 +63,7 @@ const bodyY = (e) => { try { return e.location.y + Math.min(1, hitBox(e).h / 2);
 /** posição relativa: dome -> { d: distância ao centro (chão conta como horizontal) } | wall -> { s: lado (+ frente inimiga), l: lateral, y } */
 function rel(b, p, py = p.y) {
   const dx = p.x - b.c.x, dz = p.z - b.c.z;
-  if (b.shape === "dome") { const dy = Math.max(0, py - b.c.y); return { d: Math.hypot(dx, dy, dz), hx: dx, hz: dz }; }
+  if (b.shape === "dome") { const dy = py >= b.c.y ? py - b.c.y : (b.c.y - py > 1.5 ? b.c.y - py - 1.5 : 0); return { d: Math.hypot(dx, dy, dz), hx: dx, hz: dz }; }
   return { s: dx * b.n.x + dz * b.n.z, l: dx * b.t.x + dz * b.t.z, y: py - b.c.y };
 }
 const inWall = (b, r, pad = 0.4) => Math.abs(r.l) <= b.W / 2 + pad && r.y >= -0.6 && r.y <= b.H + 0.6;
@@ -138,6 +141,7 @@ function close(b, why) {
     barrierStats.expired++;
     try { drawShell(b, 0.6, TT.hexcell, 0.3, 0.35, 0.6); } catch { /* ignore */ }
   }
+  if (b.onClose) { try { b.onClose(why, b); } catch { /* ignore */ } }
   if (!REG.size && loop !== null) { system.clearRun(loop); loop = null; }
 }
 function damage(b, n, at, big) {
@@ -159,7 +163,7 @@ export function openBarrier(owner, o = {}) {
     else max = Math.max(CFG.hpBase * 2, (healthComp(owner)?.effectiveMax ?? 100) * CFG.hpMobFrac) * (o.hp ?? 1);
   }
   const b = { id: NEXT++, owner, ownerId: owner.id, isP, dim: owner.dimension, shape, hp: max, max, born: system.currentTick, end: system.currentTick + Math.round((o.sec ?? 10) * 20),
-    follow: !!o.follow && shape === "dome", skill: o.id ?? "", pal: PAL[o.pal ?? PAL_OF[o.id]] ?? PAL.arcane, seen: new Map(), cd: new Map(), lastHit: 0, projMul: o.projMul ?? 1 };
+    follow: !!o.follow && shape === "dome", skill: o.id ?? "", pal: PAL[o.pal ?? PAL_OF[o.id] ?? PAL_EL[o.element]] ?? PAL.arcane, onClose: typeof o.onClose === "function" ? o.onClose : null, seen: new Map(), cd: new Map(), lastHit: 0, projMul: o.projMul ?? 1 };
   if (shape === "dome") { b.R = o.radius ?? 5; b.c = V(L.x, L.y, L.z); }
   else {
     let v = { x: 0, z: 1 }; try { const d = owner.getViewDirection(); const l = Math.hypot(d.x, d.z); if (l > 0.05) v = { x: d.x / l, z: d.z / l }; } catch { /* ignore */ }
@@ -178,7 +182,7 @@ export function clearBarriers() { for (const b of [...REG.values()]) close(b, "r
 // ------------------------------------------------------------------ física (por tick)
 function pushOut(b, e, dir, deep, contactAt) {
   if (deep) {
-    try { e.teleport(deep, { keepVelocity: false }); } catch { /* ignore */ }
+    try { e.teleport(deep, { keepVelocity: false, checkForBlocks: true }); } catch { /* ignore */ }   // bloco no caminho: só o empurrão
   }
   try { e.applyKnockback(dir.x, dir.z, CFG.push, CFG.pushUp); } catch { /* ignore */ }
   barrierStats.pushed++;
@@ -193,7 +197,7 @@ function stepDome(b, e) {
   const p = e.location, r = rel(b, p, bodyY(e));
   if (r.d >= b.R + 0.35) return;
   let hl = Math.hypot(r.hx, r.hz), dir = hl > 0.05 ? { x: r.hx / hl, z: r.hz / hl } : { x: Math.cos(e.id.length * 1.7), z: Math.sin(e.id.length * 1.7) };
-  const out = b.R + 0.8, deep = r.d < b.R - 1 ? V(b.c.x + dir.x * out, Math.max(p.y, b.c.y), b.c.z + dir.z * out) : null;
+  const out = b.R + 0.8, deep = r.d < b.R - 1 ? V(b.c.x + dir.x * out, p.y, b.c.z + dir.z * out) : null;
   pushOut(b, e, dir, deep, V(b.c.x + dir.x * b.R, bodyY(e), b.c.z + dir.z * b.R));
 }
 function stepWall(b, e) {
@@ -269,18 +273,20 @@ function onHurt(ev) {
   if (!(dmg > 0) || !HIT.has(src?.cause)) return;
   const att = src.damagingEntity ?? src.damagingProjectile;
   if (src.cause === "magic" && !att) return;
+  try { if (isPl(p) && barrierUp(getData(p))) return; } catch { /* ignore */ }   // a Barreira passiva (cargas) já anula este golpe
   for (const b of [...REG.values()]) {
     if (!covers(b, p, att)) continue;
     const h = healthComp(p); if (!h || h.currentValue <= 0) return;
     const took = damage(b, dmg, V(p.location.x, bodyY(p), p.location.z), dmg >= b.max * 0.25);
-    if (took > 0) { heal(p, took); barrierStats.absorbed += took; }
+    let red = 0; try { red = Math.max(0, Math.min(1, hurtReduction(p, src.cause))); } catch { /* ignore */ }
+    if (took > 0) { heal(p, took * (1 - red)); barrierStats.absorbed += took; }   // combat.js já devolveu a parte da defesa: total = o golpe, sem sobra
     return;
   }
 }
 
 // ------------------------------------------------------------------ executor "barrier" e início
 function execBarrier(player, sk, s, d, H) {
-  const ex = sk.exec, b = openBarrier(player, { ...ex, id: sk.id });
+  const ex = sk.exec, b = openBarrier(player, { ...ex, id: sk.id, element: sk.element });
   if (typeof b === "string") return b;
   try { H?.mark?.(player.location, b.c, b.c); } catch { /* ignore */ }
   if (ex.buff) { addBuff(player, ex.buff.id, ex.sec, { stats: ex.buff.stats, name: sk.name }); applyDerivedStats(player); }

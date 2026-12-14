@@ -125,7 +125,7 @@ def(A("arcane_surge", { name: "Surto Arcano", cat: "Classe", element: "arcane", 
 def(A("shadow_step", { name: "Passo Sombrio", cat: "Classe", element: "shadow", rarity: "rare", mana: 14, cd: 6, level: 1, sp: 0, stamina: 12,
   desc: "Avança entre os inimigos cortando tudo no caminho.", exec: { kind: "dash", power: 7, damage: 1.6, stat: "agility", snd: "mob.endermen.teleport" } }));
 def(A("divine_shield", { name: "Escudo Divino", cat: "Classe", element: "light", rarity: "rare", mana: 25, cd: 20, level: 1, sp: 0,
-  desc: "Ergue um DOMO REAL de luz (raio 4,5) por 12s: inimigos são empurrados para fora, projéteis são bloqueados e o dano em quem está dentro vai para a vida da barreira até ela quebrar. Bônus: absorção e resistências.", exec: { kind: "barrier", shape: "dome", radius: 4.5, hp: 1, sec: 12, absorb: 5, buff: { id: "divine_shield", stats: { defense: 10, res_magic: 20, res_physical: 10 } }, snd: "beacon.activate" } }));
+  desc: "Ergue um DOMO REAL de luz (raio 4,5) por 12s, com vida própria: inimigos são empurrados para fora, projéteis são bloqueados e o dano em quem está dentro (você e aliados) vai para a vida da barreira. Racha com o dano e QUEBRA quando a vida zera. Bônus: absorção e resistências.", exec: { kind: "barrier", shape: "dome", radius: 4.5, hp: 1, sec: 12, absorb: 5, buff: { id: "divine_shield", stats: { defense: 10, res_magic: 20, res_physical: 10 } }, snd: "beacon.activate" } }));
 def(A("piercing_shot", { name: "Disparo Perfurante", cat: "Classe", element: "physical", rarity: "rare", mana: 14, cd: 4, level: 1, sp: 0,
   desc: "Flecha de energia que atravessa inimigos.", exec: { kind: "beam", range: 36, width: 1.0, power: 1.9, stat: "agility", pierce: true, snd: "random.bow" } }));
 def(A("shield_bash", { name: "Escudada", cat: "Classe", element: "physical", rarity: "uncommon", mana: 12, cd: 6, level: 1, sp: 0,
@@ -138,7 +138,7 @@ import { ULTIMATES, GRANDS } from "./ultimates.js";
 for (const s of PACK) def(s);
 // 9.x: ÚNICAS DO DESENHO DA REENCARNAÇÃO (data/drawshapes.js: círculo, raio, espiral). Executor padrão (buff / chain / target_aoe).
 def(A("absolute_barrier", { name: "Barreira Absoluta", cat: "Única", element: "arcane", rarity: "epic", mana: 28, cd: 32, level: 1, sp: 0,
-  desc: "Habilidade Única. Um círculo perfeito de proteção: DOMO REAL (raio 5,5) com vida própria por 15s que bloqueia inimigos e projéteis e absorve o dano de quem está dentro. Bônus: absorção, defesa e resistências.",
+  desc: "Habilidade Única. Um círculo perfeito de proteção: DOMO REAL (raio 5,5) com muita vida por 15s que bloqueia inimigos e projéteis e recebe no lugar o dano de quem está dentro; racha e QUEBRA quando a vida zera. Bônus: absorção, defesa e resistências.",
   exec: { kind: "barrier", shape: "dome", radius: 5.5, hp: 1.4, sec: 15, absorb: 6, buff: { id: "absolute_barrier", stats: { defense: 10, res_physical: 20, res_magic: 20 } }, snd: "beacon.activate" } }));
 def(A("swift_thunder", { name: "Trovão Veloz", cat: "Única", element: "lightning", rarity: "epic", mana: 24, cd: 9, level: 1, sp: 0,
   desc: "Habilidade Única. Relâmpago que salta entre até 5 inimigos na velocidade do raio.",
@@ -154,7 +154,7 @@ def(A("vortex", { name: "Vórtice", cat: "Única", element: "void", rarity: "epi
   rb.exec = { ...(rb.exec ?? {}), kind: "barrier", shape: "dome", radius: 3.5, follow: true, hp: 1, sec: rb.exec?.sec ?? 15 };   // 10.x: barreira real
   SKILLS.range_barrier = { ...rb, name: "Domo de Proteção", cat: "Intrínseca", element: rb.element ?? "arcane", rarity: "rare",
     mana: 22, cd: 20, level: 12, sp: 2, req: rb.req ?? [], trigger: "auto",
-    desc: "Domo de proteção REAL (raio 3,5, acompanha você) com vida própria por 15s: empurra inimigos, bloqueia projéteis e absorve o dano até quebrar; bônus de absorção e resistência. PASSIVA: abre sozinho quando você leva um golpe forte (25% da vida) ou fica com a vida baixa (40%). Gasta 22 de mana no disparo.",
+    desc: "Domo de proteção REAL (raio 3,5, acompanha você) com vida própria por 15s: empurra inimigos, bloqueia projéteis e recebe o dano no seu lugar até QUEBRAR; bônus de absorção e resistência. PASSIVA: abre sozinho quando você leva um golpe forte (25% da vida) ou fica com a vida baixa (40%). Gasta 22 de mana no disparo.",
     passive: { sec: 15, absorb: rb.exec?.absorb ?? 6, hpBelow: 0.4, bigHit: 0.25, stats: buff } };
 } }
 for (const s of ULTIMATES) def(s);
@@ -194,7 +194,7 @@ def(A("dragon_transform", { name: "Transformação Dracônica", cat: "Racial", e
 // Veldora (tempestade)
 // 6.28.0 - etapas tardias da linhagem (ver data/lineages.js tiers com `bosses`). "Rei do Caos" = etapa superior pedida; o nome/detalhes canônicos não puderam ser confirmados na referência consultada (ver docs).
 def(A("storm_wall", { name: "Muralha da Tempestade", cat: "Racial", element: "wind", rarity: "epic", mana: 38, cd: 26, level: 1, sp: 0,
-  desc: "Ergue uma MURALHA REAL de vento e relâmpagos à sua frente (7 x 4 blocos) por 12s: barra inimigos e projéteis e tem vida própria. Bônus: absorção, defesa e resistência a raios.", exec: { kind: "barrier", shape: "wall", width: 7, height: 4, dist: 3, hp: 1.2, sec: 12, absorb: 8, buff: { id: "storm_wall", stats: { defense: 10, res_lightning: 40, res_magic: 15 } }, snd: "ambient.weather.thunder" } }));
+  desc: "Ergue uma MURALHA REAL de vento e relâmpagos à sua frente (7 x 4 blocos) por 12s: barra inimigos e projéteis e protege quem está atrás dela. Tem vida própria, racha com os golpes e QUEBRA quando a vida zera. Bônus: absorção, defesa e resistência a raios.", exec: { kind: "barrier", shape: "wall", width: 7, height: 4, dist: 3, hp: 1.2, sec: 12, absorb: 8, buff: { id: "storm_wall", stats: { defense: 10, res_lightning: 40, res_magic: 15 } }, snd: "ambient.weather.thunder" } }));
 // Anti-Skill (Yuuki Kagurazaka): regras em config ANTISKILL e systems/antiskill.js. Obtida ao derrotar Yuuki (nível 60) pela Árvore de Poderes.
 def(A("anti_skill", { name: "Anti-Skill", cat: "Única", element: "void", rarity: "mythic", mana: 45, cd: 24, level: 1, sp: 0,
   desc: "Aura de 8s: anula seus efeitos negativos simples (veneno, lentidão, fraqueza...), resiste em parte a atordoamento e paralisia e remove os efeitos positivos de inimigos num raio de 8 (chefes só perdem parte; Dragões Verdadeiros e Únicas são imunes).",
@@ -267,7 +267,7 @@ def(A("spear_dive", { name: "Mergulho da Lança", cat: "Lança", element: "wind"
   desc: "Investida veloz com a lança à frente.", exec: { kind: "dash", power: 8, damage: 1.9, stat: "agility", snd: "mob.horse.gallop" } }));
 // Combate
 def(A("parry_stance", { name: "Postura de Defesa", cat: "Combate", element: "physical", rarity: "uncommon", mana: 14, cd: 14, level: 1, sp: 0,
-  desc: "Bloqueio perfeito: um escudo REAL (3,5 x 2,6) surge à sua frente por 8s, segura inimigos e projéteis até quebrar. Bônus: absorção e defesa.", exec: { kind: "barrier", shape: "wall", width: 3.5, height: 2.6, dist: 1.6, hp: 0.6, sec: 8, absorb: 4, buff: { id: "parry_stance", stats: { defense: 8 } }, snd: "random.anvil_land" } }));
+  desc: "Bloqueio perfeito: um escudo REAL (3,5 x 2,6) surge à sua frente por 8s, com pouca vida própria: segura inimigos e projéteis até QUEBRAR. Bônus: absorção e defesa.", exec: { kind: "barrier", shape: "wall", width: 3.5, height: 2.6, dist: 1.6, hp: 0.6, sec: 8, absorb: 4, buff: { id: "parry_stance", stats: { defense: 8 } }, snd: "random.anvil_land" } }));
 def(A("counter_strike", { name: "Contra-ataque", cat: "Combate", element: "physical", rarity: "rare", mana: 16, cd: 8, level: 1, sp: 0,
   desc: "Golpe seco que arremessa o inimigo.", exec: { kind: "cone", range: 3.4, angle: 60, power: 2.0, stat: "strength", knock: 2.4, snd: "random.anvil_land" } }));
 def(A("evasion_step", { name: "Passo de Esquiva", cat: "Combate", element: "wind", rarity: "uncommon", mana: 8, cd: 5, level: 1, sp: 0, stamina: 10,

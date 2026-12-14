@@ -11,12 +11,13 @@ import { setAct, formOf, FORMS } from "./truedragon.js";
 import { CHR, CHR_A, chronoAbilities } from "./chronoa.js";
 import { BA } from "./bossabilities.js";
 import { bossAbilities, dmgMul, gcdMul, profileOf } from "./bossfight.js";
-import { openBarrier } from "./barrier.js";   // 10.x: Parede de Ar vira barreira real (domo curto)
+import { openBarrier, barrierAbsorb } from "./barrier.js";   // 10.x: Parede de Ar vira barreira real (domo curto)
+import { hitBox } from "./combat.js";
 
 const STEP = 10, MAX_PER_PLAYER = 5, RANGE = 26;
 const st = new Map(); // entityId -> { next, last }
 
-const hurtP = (pl, e, amt) => { try { pl.applyDamage(amt, { cause: "entityAttack", damagingEntity: isValid(e) ? e : undefined }); } catch { /* ignore */ } };
+const hurtP = (pl, e, amt) => { try { amt = barrierAbsorb(pl, amt, e); if (!(amt > 0)) return; pl.applyDamage(amt, { cause: "entityAttack", damagingEntity: isValid(e) ? e : undefined }); } catch { /* ignore */ } };
 const eff = (en, id, sec, amp = 0) => { try { en.addEffect(id, Math.round(sec * 20), { amplifier: amp, showParticles: true }); } catch { /* ignore */ } };
 const push = (pl, from, s, up = 0.3, inward = false) => {
   try { let dx = pl.location.x - from.x, dz = pl.location.z - from.z; if (inward) { dx = -dx; dz = -dz; } const l = Math.hypot(dx, dz) || 1; pl.applyKnockback(dx / l, dz / l, s, up); } catch { /* ignore */ }
@@ -137,7 +138,7 @@ const A = {
   snow_crystal: { min: 0, max: 30, cd: 24, wind: 6, cond: (e) => { try { const h = e.getComponent("minecraft:health"); return h.currentValue < h.effectiveMax * 0.7; } catch { return false; } },
     tele: () => {}, run(e, t, c) { announce(e, "Cristal de Neve"); eff(e, "resistance", 6, 3); for (let i = 0; i < 6; i++) after(i * 10, () => { if (isValid(e)) ringFlat(c, eye(e), { col: "ice", n: 14, radius: 3, life: 0.5, tile: T.shard }); }); sound(e, "ambient", 1, 1.5); } },
   air_wall: { min: 0, max: 7, cd: 12, wind: 8, tele: (e, t, c) => ringFlat(c, e.location, { col: "white", n: 12, radius: 3 }),
-    run(e, t, c) { announce(e, "Parede de Ar"); try { openBarrier(e, { shape: "dome", radius: 6.5, sec: 5, hp: 0.6, follow: true, id: "air_wall", pal: "lunar" }); } catch { /* ignore */ } ringFlat(c, e.location, { col: "frost", n: 30, radius: 7, life: 0.5, tile: T.ring }); for (const pl of near(e, e.location, 7)) { push(pl, e.location, 2.2, 0.5); hurtP(pl, e, H(e, 0.4)); } sound(e, "attack", 1.1, 1.3); } },
+    run(e, t, c) { announce(e, "Parede de Ar"); try { openBarrier(e, { shape: "dome", radius: Math.max(6.5, hitBox(e).w / 2 + 2.5), sec: 5, hp: 0.6, follow: true, id: "air_wall", pal: "lunar" }); } catch { /* ignore */ } ringFlat(c, e.location, { col: "frost", n: 30, radius: 7, life: 0.5, tile: T.ring }); for (const pl of near(e, e.location, 7)) { push(pl, e.location, 2.2, 0.5); hurtP(pl, e, H(e, 0.4)); } sound(e, "attack", 1.1, 1.3); } },
   whiteout_absorb: { act: "ability", min: 0, max: 14, cd: 20, wind: 14, tele: (e, t, c) => implode(c, eye(e), { col: "white", n: 20, radius: 6 }),
     run(e, t, c) { announce(e, "Whiteout Absorb"); implode(c, e.location, { col: "frost", n: 40, radius: 12, life: 0.8 }); let got = 0;
       for (const pl of near(e, e.location, 12)) { hurtP(pl, e, H(e, 0.6)); eff(pl, "hunger", 6, 2); eff(pl, "weakness", 6, 1); got++; }

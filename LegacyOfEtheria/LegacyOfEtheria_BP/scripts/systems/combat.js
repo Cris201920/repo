@@ -200,16 +200,20 @@ function resKeyFor(cause) {
   }
 }
 
-function onHurt(ev) {
-  const v = ev.hurtEntity;
-  if (!(v instanceof Player)) return;
+/** fração do dano vanilla que o jogador recupera na hora (defesa + resistências). 10.x: exportada para a barreira real não curar a mais. */
+export function hurtReduction(v, cause) {
   const s = getStats(v);
-  const src = ev.damageSource; const cause = src?.cause;
   const rk = resKeyFor(cause);
   const rv = Math.max(0, s.res[rk] ?? 0) + (rk === "projectile" ? Math.max(0, s.res.physical ?? 0) : 0);
   let red = 1 - (1 - s.reduction) * (1 - Math.min(90, rv) / 100);
   if (rk !== "physical" && rk !== "magic" && rk !== "projectile") red = 1 - (1 - red) * (1 - Math.max(0, s.res.magic ?? 0) / 100);
-  red = Math.min(red, COMBAT.max_reduction + 0.1);
+  return Math.min(red, COMBAT.max_reduction + 0.1);
+}
+function onHurt(ev) {
+  const v = ev.hurtEntity;
+  if (!(v instanceof Player)) return;
+  const src = ev.damageSource; const cause = src?.cause;
+  const red = hurtReduction(v, cause);
   const dmg = ev.damage;
   const h = healthComp(v);
   markCombat(v);

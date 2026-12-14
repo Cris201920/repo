@@ -53,7 +53,7 @@ const d = getData(caster); d.mana = 1e6; d.level = 30; d.settings.fx = "high";
 const { execFor } = await import("./scripts/systems/skills.js");
 await import("./scripts/systems/skillkinds.js");
 const { SKILLS } = await import("./scripts/data/skills.js");
-const { dealDamage } = await import("./scripts/systems/combat.js");
+const { dealDamage, hurtReduction } = await import("./scripts/systems/combat.js");
 const { getStats } = await import("./scripts/systems/stats.js");
 const B = await import("./scripts/systems/barrier.js");
 B.startBarrierWorld();
@@ -112,7 +112,13 @@ const t0 = performance.now();
   const zomb = ent("minecraft:zombie", 0.5, 7); ENTS.push(zomb);
   const h = ally.getComponent("minecraft:health"); h.currentValue = 14;
   for (const cb of SUBS.entityHurt ?? []) cb({ hurtEntity: ally, damage: 6, damageSource: { cause: "entityAttack", damagingEntity: zomb } });
-  ok("golpe vanilla de fora é devolvido (entityHurt)", h.currentValue === 20 && b2.hp < b2.max, `vida jogador=${h.currentValue} barreira=${b2.hp.toFixed(1)}`);
+  h.currentValue += 6 * hurtReduction(ally, "entityAttack");   // a parte que o onHurt de combat.js devolve no jogo
+  ok("golpe vanilla de fora é devolvido sem curar a mais (entityHurt + defesa)", Math.abs(h.currentValue - 20) < 1e-6 && b2.hp < b2.max, `vida jogador=${h.currentValue.toFixed(3)} barreira=${b2.hp.toFixed(1)}`);
+  // com a Barreira passiva (cargas) ativa, as cargas anulam o golpe: a barreira real não cura de novo nem perde vida
+  const dA = getData(ally); dA.unlockedSkills = [...(dA.unlockedSkills ?? []), "barrier"]; dA.barrier = { charges: 7, brokenAt: 0, regenAt: 0 };
+  const hp2 = b2.hp; h.currentValue = 14;
+  for (const cb of SUBS.entityHurt ?? []) cb({ hurtEntity: ally, damage: 6, damageSource: { cause: "entityAttack", damagingEntity: zomb } });
+  ok("não soma com as cargas da Barreira passiva", b2.hp === hp2 && h.currentValue === 14, `barreira ${hp2.toFixed(1)} -> ${b2.hp.toFixed(1)}`);
 }
 // 4) MURALHA: zumbi na frente que tenta cruzar volta; zumbi atrás (do lado do dono) e fora da largura não é afetado
 {
@@ -130,6 +136,26 @@ const t0 = performance.now();
   ok("flecha atravessando a muralha some", !arrow.isValid);
   const ally = ent("minecraft:player", 0.5, 1, { tags: ["etheria_team_azul"] }); ENTS.push(ally);
   ok("dano de fora em quem está atrás da muralha é absorvido", dealDamage(z, ally, 4) === 0);
+}
+// 4b) domo no ar (chefe voando): quem está bem abaixo da base não é puxado para cima; morador da cidade não é empurrado
+{
+  const drag = ent("etheria:michael", 0.5, 0.5), pl = ent("minecraft:player", 2, 1.5, { label: "embaixo" }), res = ent("minecraft:zombie", -1.5, 0.5, { tags: ["etheria_resident"] });
+  reset([drag, pl, res]); drag.location = { x: 0.5, y: 72, z: 0.5 };
+  B.openBarrier(drag, { shape: "dome", radius: 6.5, sec: 5, follow: true, id: "air_wall" });
+  SIM.step(6);
+  ok("domo voando não teleporta quem está 8 blocos abaixo", pl.tp === 0 && pl.location.y === 64, `tp=${pl.tp} y=${pl.location.y}`);
+  B.clearBarriers(); reset([res]);
+  cast("divine_shield"); SIM.step(6);
+  ok("morador (etheria_resident) não é empurrado", res.kb === 0 && res.tp === 0);
+}
+// 4c) Domo de Proteção passivo: quando a barreira real quebra, a casca antiga e o contador do HUD somem
+{
+  reset([]);
+  const DP = await import("./scripts/systems/domepassive.js");
+  DP.openDome(caster); const b = own()[0];
+  ok("domo passivo abre barreira real que acompanha", b?.follow === true && b.dome === true && DP.domeActive(caster));
+  dealDamage(ent("minecraft:zombie", 0.5, 9), caster, b.max + 5);
+  ok("domo passivo quebrado limpa a casca/HUD", !own().length && !DP.domeActive(caster));
 }
 // 5) DURAÇÃO, LIMITE POR JOGADOR E GLOBAL
 {

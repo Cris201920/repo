@@ -18,7 +18,7 @@ export const FORMS = {
   cone: { name: "Cone", desc: "Rajada em arco à frente, com repulsão.", build: (t, p) => ({ kind: "cone", range: 7 + t, angle: 80, power: p, stat: "intelligence", knock: 1.4 }) },
   blast: { name: "Explosão", desc: "Detonação no ponto mirado, em área.", build: (t, p) => ({ kind: "target_aoe", range: 24, radius: 3.5 + t, power: p, stat: "intelligence" }) },
   wave: { name: "Onda", desc: "Onda ao seu redor que empurra os inimigos.", build: (t, p) => ({ kind: "aoe_self", radius: 4.5 + t, power: p * 0.9, stat: "intelligence", knock: 1.8 }) },
-  barrier: { name: "Barreira", desc: "Domo real com vida própria (bloqueia inimigos e projéteis) + absorção, defesa e resistência ao elemento escolhido.", defensive: true },
+  barrier: { name: "Barreira", desc: "Domo real com vida própria (bloqueia inimigos e projéteis e quebra quando a vida zera) + absorção, defesa e resistência ao elemento escolhido.", defensive: true },
 };
 // elemento -> nome e efeito secundário (só formas ofensivas). Efeitos curtos: sem ciclos de atordoamento (stun só no porte 2+, 1 s).
 export const ELEM = {
