@@ -19,10 +19,15 @@ const ratio = (e) => { const h = healthComp(e); return h && h.effectiveMax > 0 ?
 const st = new Map();   // entityId -> { state: "human"|"charging"|"dragon"|"reverting", last, nxt }
 
 export const formOf = (e) => { try { return e.getProperty("etheria:form"); } catch { return undefined; } };
+// ação também como número (etheria:dact, só nos dragões remodelados por tools/dragons_ref.py): 0 nada · 1 mordida · 2 garra · 3 cauda ·
+// 4 rugido · 5 sopro/habilidade · 6 decolar · 7 pousar · 8 dano · 9 transformar · 10 conjurar — o RP escolhe a animação por esse número
+const DACT = { none: 0, bite: 1, claw: 2, tail: 3, roar: 4, ability: 5, takeoff: 6, land: 7, hurt: 8, transform: 9, cast: 10 };
+const setDact = (e, act) => { const n = DACT[act]; if (n === undefined) return; try { e.setProperty("etheria:dact", n); } catch { /* sem a propriedade */ } };
 export function setAct(e, act, ticks = 20) {
   try { e.setProperty("etheria:act", act); } catch { return; }
+  setDact(e, act);
   if (act === "none") return;
-  system.runTimeout(() => { try { if (isValid(e) && e.getProperty("etheria:act") === act) e.setProperty("etheria:act", "none"); } catch { /* ignore */ } }, ticks);
+  system.runTimeout(() => { try { if (isValid(e) && e.getProperty("etheria:act") === act) { e.setProperty("etheria:act", "none"); setDact(e, "none"); } } catch { /* ignore */ } }, ticks);
 }
 const eff = (e, id, ticks, amp = 0) => { try { e.addEffect(id, ticks, { amplifier: amp, showParticles: false }); } catch { /* ignore */ } };
 const drop = (e, id) => { try { e.removeEffect(id); } catch { /* ignore */ } };
@@ -106,4 +111,12 @@ export function startTrueDragons() {
     else if (f === "dragon" && e.getProperty("etheria:act") === "none") setAct(e, "hurt", 8);
   } catch { /* ignore */ } };
   try { world.afterEvents.entityHurt.subscribe(onTdHurt, { entityTypes: Object.keys(FORMS) }); } catch { world.afterEvents.entityHurt.subscribe(onTdHurt); }   // 9.2: só os Dragões Verdadeiros
+  // golpe corpo a corpo comum na forma de Dragão: mordida, garra ou cauda (animação por etheria:dact)
+  const MELEE = ["bite", "claw", "bite", "tail"];
+  try {
+    world.afterEvents.entityHitEntity.subscribe((ev) => { try {
+      const e = ev.damagingEntity; if (!FORMS[e?.typeId] || formOf(e) !== "dragon" || e.getProperty("etheria:act") !== "none") return;
+      setAct(e, MELEE[Math.floor(Math.random() * MELEE.length)], 14);
+    } catch { /* ignore */ } });
+  } catch { /* ignore */ }
 }

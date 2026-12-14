@@ -857,18 +857,18 @@ def build_serpent(name, pal, head_kind):
         p = spts[i]; d = nz(spts[i + 1] - spts[i]); up = sups[i]; r = srh[i]; side = nz(np.cross(d, up))
         u = i / NB
         if head_kind == "velgrynd":
-            L = (9 if u < 0.7 else 7) * (1 - 0.5 * u) + 2
-            g.blade(b, p + up * r * 0.75, p + up * (r + L) + d * L * 0.7, 3 + 3 * (1 - u), {"part": "spike"}, up=d, shape="spike")
+            L = 13 * (1 - 0.55 * u) + 3
+            g.blade(b, p + up * r * 0.6, p + up * (r + L) + d * L * 0.75, 4 + 5 * (1 - u), {"part": "spike"}, up=d, shape="spike")
             if i % 3 == 0 and u < 0.8:
                 for sx in (1, -1):
                     g.blade(b, p + side * sx * r * 0.85 + up * r * 0.2, p + side * sx * (r + 6) + up * 2 + d * 8, 3.2, {"part": "spike"}, up=side * sx, shape="spike")
         else:
             if i % 2 == 0:
                 for sx in (1, -1):    # lâminas laterais da armadura apontando para trás e para fora
-                    Lb = 18 * (1 - 0.6 * u) + 4
-                    g.blade(b, p + side * sx * r * 0.7 + up * r * 0.3, p + side * sx * (r + Lb * 0.55) + up * (r * 0.4 + Lb * 0.25) + d * Lb, 7 * (1 - 0.5 * u) + 2,
+                    Lb = 28 * (1 - 0.55 * u) + 6
+                    g.blade(b, p + side * sx * r * 0.6 + up * r * 0.3, p + side * sx * (r + Lb * 0.5) + up * (r * 0.5 + Lb * 0.3) + d * Lb, 10 * (1 - 0.5 * u) + 3,
                             {"part": "blade"}, up=side * sx, shape="spike")
-            g.blade(b, p + up * r * 0.8, p + up * (r + 8 * (1 - 0.6 * u) + 2) + d * 9, 4.5 * (1 - 0.5 * u) + 1.5, {"part": "blade"}, up=d, shape="spike")
+            g.blade(b, p + up * r * 0.7, p + up * (r + 13 * (1 - 0.6 * u) + 3) + d * 12, 6.5 * (1 - 0.5 * u) + 2, {"part": "blade"}, up=d, shape="spike")
     for k, i in enumerate((NB - 6, NB - 4, NB - 2, NB - 1)):   # barbatanas na ponta da cauda
         p = spts[i]; d = nz(spts[i + 1] - spts[i]); up = sups[i]; side = nz(np.cross(d, up))
         for sx in (1, -1):
@@ -905,3 +905,193 @@ PAL_VELZARD = dict(
 
 def build_velgrynd(): return build_serpent("velgrynd", PAL_VELGRYND, "velgrynd")
 def build_velzard(): return build_serpent("velzard", PAL_VELZARD, "velzard")
+
+def serpent_stretch(info, amp=0.55, lam=9.0, drop=0.05, phase=0.0):
+    """direções de um 'S' esticado para trás do peito (voo/rastejar)"""
+    NB = info["NB"]; out = []
+    for i in range(NB):
+        a = 2 * math.pi * i / lam + phase
+        d = nz(V(amp * math.cos(a), -drop - (0.9 if i == 0 else 0.35 if i == 1 else 0), 1))
+        out.append(d)
+    return out
+
+def anims_serpent(name, info):
+    A = {}; sk, nk = info["body"], info["neck"]; NB = info["NB"]; tail = sk[-12:]
+    arms = [("rb_al", 1), ("rb_ar", -1)]; legs = [("rb_kl", 1), ("rb_kr", -1)]
+    def wave(ab, f, amp, ph_step=24, ax=(0.35, 1.0, 0.3), grow=0.8):
+        for i, b in enumerate(sk):
+            u = i / NB; k = amp * (0.5 + grow * u)
+            ab.add(b, rot=(S_(f * 0.7, -i * ph_step * 0.8, k * ax[0]), S_(f, -i * ph_step, k * ax[1]), S_(f, -i * ph_step + 90, k * ax[2])))
+    def head_life(ab, k=1.0):
+        for j, b in enumerate(nk): ab.add(b, rot=(S_(70, 30 + j * 25, 1.5 * k), S_(29, j * 30, 3 * k), 0))
+        ab.add("rb_head", rot=(S_(37, 80, 4 * k), S_(19, 0, 12 * k) + " + " + S_(47, 40, 3 * k), S_(31, 0, 3 * k)))
+        ab.add("rb_jaw", rot=(f"6 + math.pow(math.max(0, math.sin({T} * 41)), 5) * 18", 0, 0))
+    def limbs_paddle(ab, f, k=1.0, tuck=0.0):
+        for (b, sg), ph in zip(arms + legs, (0, 180, 90, 270)):
+            ab.add(b + "0", rot=(f"{round(50 * tuck, 1)} + " + S_(f, ph, 16 * k), 0, S_(f, ph + 60, -sg * 6 * k)))
+            ab.add(b + "1", rot=(f"{round(-40 * tuck, 1)} + " + S_(f, ph + 60, 14 * k), 0, 0)); ab.add(b + "f", rot=(f"{round(30 * tuck, 1)} + " + S_(f * 1.3, ph + 30, 16 * k), 0, 0))
+    # idle: espiral pairando, onda lenta, cabeça viva
+    ab = AB(); ab.add("rb_root", pos=(0, S_(62, 0, 3), 0), rot=(S_(44, 0, 2), S_(23, 0, 4), S_(31, 0, 2)))
+    wave(ab, 140, 2.6); head_life(ab); limbs_paddle(ab, 110, 0.8)
+    A["idle"] = ab.json()
+    # rastejar/nadar no chão: 'S' esticado com onda viajante
+    def stretched(ab, amp, lam, drop, k_wave, f):
+        eul, _ = chain_targets(info["body_pts"], serpent_stretch(info, amp, lam, drop))
+        for b, e in zip(sk, eul): ab.add(b, rot=e)
+        wave(ab, f, k_wave, ph_step=34, ax=(0.15, 1.0, 0.2), grow=0.6)
+    ab = AB(); stretched(ab, 0.45, 10, 0.03, 7, 260); head_life(ab, 0.6); limbs_paddle(ab, 260, 1.0, 0.3)
+    ab.add("rb_root", pos=(0, -22, 0)); ab.add("rb_neck0", rot=(-10, 0, 0))
+    A["walk"] = ab.json()
+    # voo: corpo esticado em 'S' nadando no ar; inclinação por propriedade (subir/descer/curva)
+    def fly(pitch, amp, lam, kw, f, tuck=1.0, neck_up=0.2):
+        ab = AB(); stretched(ab, amp, lam, 0.04, kw, f)
+        ab.add("rb_root", pos=(0, S_(70, 0, 3), 0), rot=(pitch, f"8 * {BANK}", f"-18 * {BANK} + " + S_(f * 0.5, 0, 3)))
+        eul, he = neck_pose(info, [nz(V(0, neck_up + 0.15 - 0.12 * i, -1)) for i in range(len(nk))], nz(V(0, -0.1, -1)))
+        for b, e in zip(nk, eul): ab.add(b, rot=e)
+        ab.add("rb_head", rot=he); head_life(ab, 0.5); limbs_paddle(ab, f * 0.6, 0.4, tuck)
+        return ab.json()
+    A["fly_hover"] = fly(-8, 0.5, 9, 6, 200, 0.6, 0.35)
+    A["fly_rise"] = fly(-24, 0.4, 10, 7, 280, 1.0, 0.45)
+    A["fly_glide"] = fly(4, 0.35, 12, 4, 150, 1.0, 0.2)
+    A["fly_dive"] = fly(30, 0.25, 12, 3, 320, 1.0, 0.0)
+    ab = AB(); ab.add("rb_root", pos=(0, f"-6 * {bell(0, 0.3)} + 8 * {bell(0.25, 0.8)}", 0))
+    for i, b in enumerate(sk): ab.add(b, rot=(S_(700, -i * 35, 4) + f" * {bell(0, 0.8)}", 0, 0))
+    A["lift"] = ab.json(0.8, loop=False)
+    ab = AB(); ab.add("rb_root", pos=(0, f"-7 * {bell(0, 0.6)}", 0), rot=(f"6 * {bell(0, 0.6)}", 0, 0))
+    for i, b in enumerate(sk): ab.add(b, rot=(S_(700, -i * 35, 3) + f" * {bell(0, 0.6)}", 0, 0))
+    A["land"] = ab.json(0.8, loop=False)
+    # ataques
+    ab = AB()
+    for j, b in enumerate(nk): ab.add(b, rot=(f"-14 * {bell(0, 0.28)} + 22 * {bell(0.22, 0.55)}", f"{(1, -1, 1)[j % 3] * 4} * {bell(0, 0.3)}", 0))
+    ab.add("rb_head", rot=(f"-12 * {bell(0, 0.28)} + 10 * {bell(0.25, 0.55)}", 0, 0)); ab.add("rb_jaw", rot=(f"46 * {bell(0.05, 0.42)}", 0, 0))
+    ab.add("rb_root", pos=(0, 0, f"6 * {bell(0, 0.3)} - 10 * {bell(0.22, 0.55)}"))
+    A["bite"] = ab.json(0.7, loop=False)
+    ab = AB()
+    for (b, sg), d in zip(arms, (0, 0.1)):
+        ab.add(b + "0", rot=(f"-80 * {bell(d, d + 0.28)} + 50 * {bell(d + 0.22, d + 0.5)}", 0, f"{-sg * 20} * {bell(d, d + 0.5)}")); ab.add(b + "f", rot=(f"40 * {bell(d + 0.2, d + 0.45)}", 0, 0))
+    ab.add("rb_head", rot=(f"-10 * {bell(0, 0.5)}", 0, 0)); ab.add("rb_jaw", rot=(f"24 * {bell(0, 0.5)}", 0, 0))
+    for j, b in enumerate(nk): ab.add(b, rot=(f"-6 * {bell(0, 0.3)} + 8 * {bell(0.25, 0.55)}", 0, 0))
+    A["claw"] = ab.json(0.7, loop=False)
+    ab = AB(); ab.add("rb_root", rot=(0, f"-35 * {bell(0, 1.0)}", 0))
+    for i, b in enumerate(tail): ab.add(b, rot=(0, f"18 * math.sin(math.clamp({T} * 540 - {i * 20}, 0, 360)) * (1 - {T})", 0))
+    ab.add("rb_head", rot=(0, f"20 * {bell(0, 1.0)}", 0))
+    A["tail"] = ab.json(1.0, loop=False)
+    ab = AB()
+    for j, b in enumerate(nk): ab.add(b, rot=(f"-12 * {bell(0, 1.3)}", 0, 0))
+    ab.add("rb_head", rot=(f"-26 * {bell(0, 1.3)}", 0, f"math.sin({T} * 1400) * 2.5 * {bell(0.2, 1.2)}")); ab.add("rb_jaw", rot=(f"52 * {bell(0.1, 1.25)}", 0, 0))
+    ab.add("rb_root", pos=(0, f"6 * {bell(0, 1.4)}", 0))
+    for i, b in enumerate(sk): ab.add(b, rot=(f"{round(3 * math.sin(i * 0.9), 2)} * {bell(0, 1.4)}", f"math.sin({T} * 900 - {i * 30}) * 2.5 * {bell(0.2, 1.3)}", 0))
+    for b, sg in arms: ab.add(b + "0", rot=(f"-45 * {bell(0.1, 1.2)}", 0, f"{-sg * 25} * {bell(0.1, 1.2)}")); ab.add(b + "f", rot=(f"30 * {bell(0.1, 1.2)}", 0, 0))
+    A["roar"] = ab.json(1.4, loop=False)
+    ab = AB()
+    for j, b in enumerate(nk): ab.add(b, rot=(f"-14 * {bell(0, 0.6)} + 16 * {sm(0.45, 0.65)} * (1 - {sm(1.3, 1.6)})", 0, 0))
+    ab.add("rb_head", rot=(f"-30 * {bell(0, 0.6)} + 8 * {sm(0.45, 0.65)} * (1 - {sm(1.3, 1.6)})", 0, f"math.sin({T} * 1500) * 1.5 * {sm(0.6, 0.7)} * (1 - {sm(1.3, 1.6)})"))
+    ab.add("rb_jaw", rot=(f"18 * {bell(0, 0.5)} + 50 * {sm(0.45, 0.6)} * (1 - {sm(1.35, 1.6)})", 0, 0))
+    ab.add("rb_root", pos=(0, f"5 * {bell(0, 0.6)}", f"6 * {bell(0, 0.6)} - 6 * {bell(0.5, 1.6)}"))
+    A["breath"] = ab.json(1.6, loop=False)
+    ab = AB(); ab.add("rb_head", rot=(f"-22 * {bell(0, 0.4)}", f"10 * {bell(0, 0.4)}", 0)); ab.add("rb_jaw", rot=(f"30 * {bell(0, 0.3)}", 0, 0))
+    ab.add("rb_root", rot=(f"-4 * {bell(0, 0.4)}", 0, f"6 * {bell(0, 0.4)}"), pos=(0, f"3 * {bell(0, 0.4)}", 0))
+    for i, b in enumerate(sk): ab.add(b, rot=(0, f"math.sin({T} * 1800 - {i * 30}) * 5 * (1 - {ease(0, 0.4)})", 0))
+    A["hurt"] = ab.json(0.4, loop=False)
+    ab = AB(); ab.add("rb_root", rot=(f"10 * {sm(0.3, 1.2)}", 0, f"75 * {sm(0.6, 2.2)}"), pos=(0, f"-36 * {sm(0.8, 2.3)}", 0))
+    ab.add("rb_jaw", rot=(f"35 * {sm(0.2, 1.4)}", 0, 0)); ab.add("rb_head", rot=(f"25 * {sm(0.4, 1.8)}", 0, 0))
+    for j, b in enumerate(nk): ab.add(b, rot=(f"14 * {sm(0.4, 1.8)}", 0, 0))
+    for i, b in enumerate(sk): ab.add(b, rot=(f"{0.9 if i % 3 else -0.6} * {sm(0.2, 2.0)} + math.sin({T} * 1200 - {i * 40}) * 4 * {bell(0, 0.9)}", f"{(i % 5 - 2) * 1.2} * {sm(0.4, 2.0)}", 0))
+    for b, sg in arms + legs: ab.add(b + "0", rot=(f"40 * {sm(0.4, 1.6)}", 0, 0))
+    A["death"] = ab.json(2.4, loop=False, hold=True)
+    return A
+
+# ==================================================================== controladores e entidades
+DRAGONS = {"veldora": build_veldora, "velgrynd": build_velgrynd, "velzard": build_velzard, "veldanava": build_veldanava}
+PALS = {"veldora": PAL_VELDORA, "velgrynd": PAL_VELGRYND, "velzard": PAL_VELZARD, "veldanava": PAL_VELDANAVA}
+ANIM_KEYS = ["idle", "walk", "fly_hover", "fly_rise", "fly_glide", "fly_dive", "lift", "land", "bite", "claw", "tail", "roar", "breath", "hurt", "death"]
+DACT = [(1, "bite"), (2, "claw"), (3, "tail"), (4, "roar"), (5, "breath"), (6, "lift"), (7, "land"), (8, "hurt"), (9, "roar"), (10, "roar")]
+P_FLY = "query.property('etheria:fly')"; P_ACT = "query.property('etheria:dact')"
+AIR = {"hover": 1, "rise": 2, "glide": 3, "dive": 4}
+
+def controllers():
+    C_ = {}
+    for kind, ground_mv in (("w", ["r_idle", "r_walk"]), ("s", ["r_walk"])):
+        st = {}
+        to_air = [{a: f"!query.is_on_ground && {P_FLY} == {n}"} for a, n in AIR.items()]
+        dead = {"dead": "!query.is_alive"}
+        st["ground"] = {"animations": ["r_idle"], "blend_transition": 0.4, "transitions": [dead, {"move": "query.modified_move_speed > 0.08"}] + to_air}
+        st["move"] = {"animations": ground_mv, "blend_transition": 0.4, "transitions": [dead, {"ground": "query.modified_move_speed < 0.04"}] + to_air}
+        for a, n in AIR.items():
+            st[a] = {"animations": [f"r_fly_{a}"], "blend_transition": 0.45,
+                     "transitions": [dead, {"ground": "query.is_on_ground"}] + [{b: f"{P_FLY} == {m}"} for b, m in AIR.items() if b != a]}
+        st["dead"] = {"animations": [], "blend_transition": 0.3}
+        C_[f"controller.animation.etheria_ref.loco_{kind}"] = {"initial_state": "ground", "states": st}
+    C_["controller.animation.etheria_ref.lift"] = {"initial_state": "ground", "states": {
+        "ground": {"animations": ["r_land"], "transitions": [{"air": f"!query.is_on_ground && {P_FLY} > 0"}]},
+        "air": {"animations": ["r_lift"], "transitions": [{"ground": "query.is_on_ground"}]}}}
+    st = {"default": {"transitions": [{"dead": "!query.is_alive"}] + [{f"a{n}": f"{P_ACT} == {n}"} for n, _ in DACT]}}
+    for n, an in DACT:
+        st[f"a{n}"] = {"animations": [f"r_{an}"], "blend_transition": 0.15, "transitions": [{"dead": "!query.is_alive"}, {"default": f"{P_ACT} != {n}"}]}
+    st["dead"] = {"animations": ["r_death"], "blend_transition": 0.2}
+    C_["controller.animation.etheria_ref.act"] = {"initial_state": "default", "states": st}
+    return {"format_version": "1.10.0", "animation_controllers": C_}
+
+RENDER = {"format_version": "1.8.0", "render_controllers": {"controller.render.etheria_ref_dragon": {
+    "arrays": {"geometries": {"Array.geo": ["Geometry.human", "Geometry.dragon"]}, "textures": {"Array.tex": ["Texture.human", "Texture.dragon"]}},
+    "geometry": "Array.geo[query.property('etheria:form') == 'dragon' ? 1 : 0]",
+    "materials": [{"*": "Material.default"}, {"mem_*": "Material.mem"}],
+    "textures": ["Array.tex[query.property('etheria:form') == 'dragon' ? 1 : 0]"]}}}
+
+OLD_DRAGON_ANIMS = {"idle", "walk", "run", "fly", "attack", "bite", "claw", "tail", "roar", "ability", "takeoff", "landing", "hurt", "death",
+                    "ctl_dragon", "serpent", "sf_rise", "sf_dive", "ambient", "rf_hover", "rf_rise", "rf_glide", "rf_dive", "gait"}
+
+def wire_rp(name, kind):
+    p = os.path.join(RP, "entity", f"{name}.entity.json"); E = json.load(open(p)); D = E["minecraft:client_entity"]["description"]
+    D["materials"] = {"default": "entity_alphatest", "mem": "entity_alphablend"}
+    D["textures"]["dragon"] = f"textures/entity/etheria_ref_{name}"
+    D["geometry"]["dragon"] = f"geometry.etheria_ref_{name}"
+    an = {k: v for k, v in D["animations"].items() if k not in OLD_DRAGON_ANIMS and not k.startswith("r_") and not k.startswith("c_")}
+    for k in ANIM_KEYS: an[f"r_{k}"] = f"animation.etheria_ref_{name}.{k}"
+    an["c_loco"] = f"controller.animation.etheria_ref.loco_{'s' if kind == 'serpent' else 'w'}"
+    an["c_lift"] = "controller.animation.etheria_ref.lift"; an["c_act"] = "controller.animation.etheria_ref.act"
+    D["animations"] = an
+    DR = "query.property('etheria:form') == 'dragon'"
+    keep = [x for x in D["scripts"]["animate"] if isinstance(x, dict) and list(x)[0] in an and not list(x)[0].startswith(("r_", "c_"))]
+    D["scripts"]["animate"] = [{"c_loco": DR}, {"c_lift": DR}, {"c_act": DR}] + keep
+    D["render_controllers"] = ["controller.render.etheria_ref_dragon"]
+    open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
+
+def wire_bp(name):
+    p = os.path.join(BP, "entities", f"{name}.json"); E = json.load(open(p)); e = E["minecraft:entity"]
+    pr = e["description"].setdefault("properties", {})
+    pr.setdefault("etheria:fly", {"type": "int", "range": [0, 4], "default": 0, "client_sync": True})
+    pr["etheria:dact"] = {"type": "int", "range": [0, 10], "default": 0, "client_sync": True}
+    pr["etheria:bank"] = {"type": "int", "range": [-2, 2], "default": 0, "client_sync": True}
+    fams = [e["components"].get("minecraft:type_family")] + [g.get("minecraft:type_family") for g in e.get("component_groups", {}).values()]
+    for f in fams:
+        if f and "etheria_flyer" not in f["family"]: f["family"].append("etheria_flyer")
+    open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
+
+def build(name, tex=True):
+    g, info = DRAGONS[name]()
+    A = (anims_western if info["kind"] == "western" else anims_serpent)(name, info)
+    pngp = os.path.join(RP, "textures", "entity", f"etheria_ref_{name}.png")
+    pack(g, TEX, TEX, 2.0)
+    if tex:
+        paint(g, TEX, TEX, Shader(PALS[name])).save(pngp, optimize=True)
+    geo = g.to_json(TEX, TEX, visible=(48, 30, 6))
+    open(os.path.join(RP, "models", "entity", f"etheria_ref_{name}.geo.json"), "w").write(json.dumps(geo, separators=(",", ":")) + "\n")
+    anim = {"format_version": "1.8.0", "animations": {f"animation.etheria_ref_{name}.{k}": A[k] for k in ANIM_KEYS}}
+    open(os.path.join(RP, "animations", f"etheria_ref_{name}.animation.json"), "w").write(json.dumps(anim, separators=(",", ":")) + "\n")
+    return g, info, geo, A
+
+def main():
+    args = sys.argv[1:]
+    only = args[args.index("--only") + 1] if "--only" in args else None
+    tex = "--no-tex" not in args
+    for n in DRAGONS:
+        if only and n != only: continue
+        g, info, geo, A = build(n, tex)
+        wire_rp(n, info["kind"]); wire_bp(n)
+        print(f"{n}: {len(g.cubes)} cubos, {len(g.order)} ossos")
+    open(os.path.join(RP, "animation_controllers", "etheria_ref_dragons.animation_controllers.json"), "w").write(json.dumps(controllers(), indent=1) + "\n")
+    open(os.path.join(RP, "render_controllers", "etheria_ref_dragon.render_controllers.json"), "w").write(json.dumps(RENDER, indent=1) + "\n")
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,525 @@
+{
+ "format_version": "1.10.0",
+ "animation_controllers": {
+  "controller.animation.etheria_ref.loco_w": {
+   "initial_state": "ground",
+   "states": {
+    "ground": {
+     "animations": [
+      "r_idle"
+     ],
+     "blend_transition": 0.4,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "move": "query.modified_move_speed > 0.08"
+      },
+      {
+       "hover": "!query.is_on_ground && query.property('etheria:fly') == 1"
+      },
+      {
+       "rise": "!query.is_on_ground && query.property('etheria:fly') == 2"
+      },
+      {
+       "glide": "!query.is_on_ground && query.property('etheria:fly') == 3"
+      },
+      {
+       "dive": "!query.is_on_ground && query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "move": {
+     "animations": [
+      "r_idle",
+      "r_walk"
+     ],
+     "blend_transition": 0.4,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.modified_move_speed < 0.04"
+      },
+      {
+       "hover": "!query.is_on_ground && query.property('etheria:fly') == 1"
+      },
+      {
+       "rise": "!query.is_on_ground && query.property('etheria:fly') == 2"
+      },
+      {
+       "glide": "!query.is_on_ground && query.property('etheria:fly') == 3"
+      },
+      {
+       "dive": "!query.is_on_ground && query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "hover": {
+     "animations": [
+      "r_fly_hover"
+     ],
+     "blend_transition": 0.45,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.is_on_ground"
+      },
+      {
+       "rise": "query.property('etheria:fly') == 2"
+      },
+      {
+       "glide": "query.property('etheria:fly') == 3"
+      },
+      {
+       "dive": "query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "rise": {
+     "animations": [
+      "r_fly_rise"
+     ],
+     "blend_transition": 0.45,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.is_on_ground"
+      },
+      {
+       "hover": "query.property('etheria:fly') == 1"
+      },
+      {
+       "glide": "query.property('etheria:fly') == 3"
+      },
+      {
+       "dive": "query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "glide": {
+     "animations": [
+      "r_fly_glide"
+     ],
+     "blend_transition": 0.45,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.is_on_ground"
+      },
+      {
+       "hover": "query.property('etheria:fly') == 1"
+      },
+      {
+       "rise": "query.property('etheria:fly') == 2"
+      },
+      {
+       "dive": "query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "dive": {
+     "animations": [
+      "r_fly_dive"
+     ],
+     "blend_transition": 0.45,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.is_on_ground"
+      },
+      {
+       "hover": "query.property('etheria:fly') == 1"
+      },
+      {
+       "rise": "query.property('etheria:fly') == 2"
+      },
+      {
+       "glide": "query.property('etheria:fly') == 3"
+      }
+     ]
+    },
+    "dead": {
+     "animations": [],
+     "blend_transition": 0.3
+    }
+   }
+  },
+  "controller.animation.etheria_ref.loco_s": {
+   "initial_state": "ground",
+   "states": {
+    "ground": {
+     "animations": [
+      "r_idle"
+     ],
+     "blend_transition": 0.4,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "move": "query.modified_move_speed > 0.08"
+      },
+      {
+       "hover": "!query.is_on_ground && query.property('etheria:fly') == 1"
+      },
+      {
+       "rise": "!query.is_on_ground && query.property('etheria:fly') == 2"
+      },
+      {
+       "glide": "!query.is_on_ground && query.property('etheria:fly') == 3"
+      },
+      {
+       "dive": "!query.is_on_ground && query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "move": {
+     "animations": [
+      "r_walk"
+     ],
+     "blend_transition": 0.4,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.modified_move_speed < 0.04"
+      },
+      {
+       "hover": "!query.is_on_ground && query.property('etheria:fly') == 1"
+      },
+      {
+       "rise": "!query.is_on_ground && query.property('etheria:fly') == 2"
+      },
+      {
+       "glide": "!query.is_on_ground && query.property('etheria:fly') == 3"
+      },
+      {
+       "dive": "!query.is_on_ground && query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "hover": {
+     "animations": [
+      "r_fly_hover"
+     ],
+     "blend_transition": 0.45,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.is_on_ground"
+      },
+      {
+       "rise": "query.property('etheria:fly') == 2"
+      },
+      {
+       "glide": "query.property('etheria:fly') == 3"
+      },
+      {
+       "dive": "query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "rise": {
+     "animations": [
+      "r_fly_rise"
+     ],
+     "blend_transition": 0.45,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.is_on_ground"
+      },
+      {
+       "hover": "query.property('etheria:fly') == 1"
+      },
+      {
+       "glide": "query.property('etheria:fly') == 3"
+      },
+      {
+       "dive": "query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "glide": {
+     "animations": [
+      "r_fly_glide"
+     ],
+     "blend_transition": 0.45,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.is_on_ground"
+      },
+      {
+       "hover": "query.property('etheria:fly') == 1"
+      },
+      {
+       "rise": "query.property('etheria:fly') == 2"
+      },
+      {
+       "dive": "query.property('etheria:fly') == 4"
+      }
+     ]
+    },
+    "dive": {
+     "animations": [
+      "r_fly_dive"
+     ],
+     "blend_transition": 0.45,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "ground": "query.is_on_ground"
+      },
+      {
+       "hover": "query.property('etheria:fly') == 1"
+      },
+      {
+       "rise": "query.property('etheria:fly') == 2"
+      },
+      {
+       "glide": "query.property('etheria:fly') == 3"
+      }
+     ]
+    },
+    "dead": {
+     "animations": [],
+     "blend_transition": 0.3
+    }
+   }
+  },
+  "controller.animation.etheria_ref.lift": {
+   "initial_state": "ground",
+   "states": {
+    "ground": {
+     "animations": [
+      "r_land"
+     ],
+     "transitions": [
+      {
+       "air": "!query.is_on_ground && query.property('etheria:fly') > 0"
+      }
+     ]
+    },
+    "air": {
+     "animations": [
+      "r_lift"
+     ],
+     "transitions": [
+      {
+       "ground": "query.is_on_ground"
+      }
+     ]
+    }
+   }
+  },
+  "controller.animation.etheria_ref.act": {
+   "initial_state": "default",
+   "states": {
+    "default": {
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "a1": "query.property('etheria:dact') == 1"
+      },
+      {
+       "a2": "query.property('etheria:dact') == 2"
+      },
+      {
+       "a3": "query.property('etheria:dact') == 3"
+      },
+      {
+       "a4": "query.property('etheria:dact') == 4"
+      },
+      {
+       "a5": "query.property('etheria:dact') == 5"
+      },
+      {
+       "a6": "query.property('etheria:dact') == 6"
+      },
+      {
+       "a7": "query.property('etheria:dact') == 7"
+      },
+      {
+       "a8": "query.property('etheria:dact') == 8"
+      },
+      {
+       "a9": "query.property('etheria:dact') == 9"
+      },
+      {
+       "a10": "query.property('etheria:dact') == 10"
+      }
+     ]
+    },
+    "a1": {
+     "animations": [
+      "r_bite"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 1"
+      }
+     ]
+    },
+    "a2": {
+     "animations": [
+      "r_claw"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 2"
+      }
+     ]
+    },
+    "a3": {
+     "animations": [
+      "r_tail"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 3"
+      }
+     ]
+    },
+    "a4": {
+     "animations": [
+      "r_roar"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 4"
+      }
+     ]
+    },
+    "a5": {
+     "animations": [
+      "r_breath"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 5"
+      }
+     ]
+    },
+    "a6": {
+     "animations": [
+      "r_lift"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 6"
+      }
+     ]
+    },
+    "a7": {
+     "animations": [
+      "r_land"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 7"
+      }
+     ]
+    },
+    "a8": {
+     "animations": [
+      "r_hurt"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 8"
+      }
+     ]
+    },
+    "a9": {
+     "animations": [
+      "r_roar"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 9"
+      }
+     ]
+    },
+    "a10": {
+     "animations": [
+      "r_roar"
+     ],
+     "blend_transition": 0.15,
+     "transitions": [
+      {
+       "dead": "!query.is_alive"
+      },
+      {
+       "default": "query.property('etheria:dact') != 10"
+      }
+     ]
+    },
+    "dead": {
+     "animations": [
+      "r_death"
+     ],
+     "blend_transition": 0.2
+    }
+   }
+  }
+ }
+}

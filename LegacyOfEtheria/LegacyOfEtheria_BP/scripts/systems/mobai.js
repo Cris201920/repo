@@ -212,6 +212,7 @@ function think(e, tick) {
     s.busy = true; s.used = tick; s.cds[id] = tick + a.cd * 20; s.gcd = tick + ((GCD[m.rar] ?? 5) * 20 + Math.floor(rand(0, 30))) * (e.hasTag("chr_accel") ? 0.45 : 1) * gcdMul(e);
     if (a.act && FORMS[e.typeId]) setAct(e, formOf(e) === "dragon" ? a.act : "cast", a.wind + 14);
     else if (a.act && e.typeId === CHR) setAct(e, a.act, a.wind + 16);
+    else if (FORMS[e.typeId] && formOf(e) === "dragon") { const k = kindFor(id); setAct(e, k === "swing" || k === "lunge" ? "claw" : k === "spin" || k === "slam" ? "tail" : k === "breath" ? "ability" : "roar", a.wind + 10); }   // dragões remodelados (tools/dragons_ref.py): toda habilidade anima por etheria:dact
     else playBossAnim(e, kindFor(id), a.wind + 10);   // 6.37: animação de combate do chefe, sincronizada com a preparação
     try { a.tele(e, t, c); } catch { /* ignore */ }
     after(a.wind, () => { s.busy = false; try { if (isValid(e) && isValid(t)) { const c2 = ctx(t, 1); a.run(e, t, c2); try { bossImpact(c2, id, t.location, boss); } catch { /* ignore */ } } } catch { /* ignore */ } });   // 6.82: identidade do elemento no golpe
