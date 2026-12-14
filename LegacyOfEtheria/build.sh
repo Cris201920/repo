@@ -9,6 +9,8 @@ python3 tools/tensura_armor_sets.py || echo "AVISO: tools/tensura_armor_sets.py 
 # texturas/modelos de reserva desenhados por código para o que o RP referencia e não existe (eram derivados de jars, fora do git);
 # só cria o que falta — se os originais estiverem na pasta, eles ganham
 python3 tools/fill_missing_textures.py || true
+# dragões verdadeiros (Veldora, Velgrynd, Velzard, Veldanava): modelos/texturas/animações desenhados por código (prefixo etheria_ref_)
+python3 tools/dragons_ref.py || echo "AVISO: tools/dragons_ref.py falhou - dragões verdadeiros ficam como estavam"
 SAGEUI=""
 if false && [ -d LegacyOfEtheria_SageUI ]; then   # 8.12: o visual do Sábio agora está DENTRO do pacote principal (RP/ui/server_form.json + textures/ui/etheria_sg); o pacote opcional não é mais gerado
   if python3 tools/gen_sage_ui.py --sync; then SAGEUI=LegacyOfEtheria_SageUI; else echo "AVISO: Sábio UI não passou na validação — fora do pacote."; fi

@@ -26,7 +26,8 @@ import { startLordEvolution, lordEvolving } from "./lordevo.js";
 export function refreshName(player) {
   try {
     const d = getData(player), r = raceOf(d), st = stageOf(d);
-    player.nameTag = `${r.color}[${st.name}] §f${player.name}\n§7Nv.${d.level}${d.class ? " " + CLASSES[d.class].name : ""}`;
+    const given = d.givenName ? `§e「${d.givenName}」 ` : "";   // 10.x: nome recebido na Nomeação (systems/naming.js)
+    player.nameTag = `${r.color}[${st.name}] ${given}§f${player.name}\n§7Nv.${d.level}${d.class ? " " + CLASSES[d.class].name : ""}`;
   } catch { /* ignore */ }
 }
 

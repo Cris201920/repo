@@ -265,3 +265,51 @@ export const SPAWN = {
   barRange: 24,                // alcance da mira para mostrar a barra
   barHold: 160,                // depois do último golpe, a barra fica 8 s
 };
+
+// ---------------------------------------------------------------- 10.x: NOMEAÇÃO, CORREDOR DA ALMA E DEMÔNIOS (Tensura)
+// PROVISÓRIO: as regras vieram de docs/tensura_pesquisa.md, onde quase tudo está marcado "(memória)"/"[incerto]" (a wiki não pôde ser lida).
+// Nenhum número abaixo é canônico: são escolhas de jogo para ajustar à vontade.
+export const NAMING = {
+  minLevel: 20,                 // provisório: nível mínimo de quem nomeia
+  races: null,                  // provisório: null = qualquer raça; ou lista, ex.: ["slime", "demon"]
+  lordFree: true,               // provisório: Lord Demônio (estágio *_ld / demon_4) e Slime nomeiam sem o nível mínimo
+  minMana: 40,                  // provisório: mana mínima para tentar
+  costBase: 30,                 // provisório: custo = max(costBase + nívelDoAlvo x costPerLevel, manaAtual x costFrac)
+  costPerLevel: 2,
+  costFrac: 0.5,
+  maxBase: 3, maxPerLevels: 20, // provisório: limite de nomeados ativos = maxBase + floor(nível / maxPerLevels)
+  cooldownSec: 600,             // provisório: recarga entre nomeações (10 min)
+  exhaustBaseSec: 60,           // provisório: esgotamento = base + nívelDoAlvo x perLevel (limitado a max)
+  exhaustPerLevelSec: 4,
+  exhaustMaxSec: 600,
+  requestSec: 30,               // provisório: tempo para o amigo aceitar
+  range: 16,                    // alcance para escolher o alvo
+  nameMax: 20,
+  bonusAttr: 5, bonusSkill: 2,  // provisório: pontos dados ao jogador nomeado (só na 1ª nomeação)
+  bonusLevels: 1,               // provisório: níveis extras ao nomeado (nunca passa do nível do nomeador)
+  raceStep: true,               // provisório: tenta 1 passo de evolução de raça (paga o custo em moedas; exige o nível do estágio; nunca Lord Demônio)
+  mobCostMult: 0.6,             // provisório: criatura custa menos (nível equivalente = vida máx / 10)
+  mobSubmit: 0.5,               // provisório: monstro do addon precisa estar com <= 50% de vida (submissão)
+  mobBoost: { health_boost: 4, strength: 1, resistance: 0, regeneration: 0 },   // provisório: amplificadores da evolução da criatura
+  mobFollow: 28,                // criatura nomeada longe mais que isso é trazida para perto do dono
+  breakWeakSec: 30,             // provisório: fraqueza de quem rompe o vínculo
+  primordialMinLevel: 80,       // provisório: nível para nomear um Primordial
+};
+export const SOUL = {
+  every: 40,                    // laço do Corredor da Alma (ticks)
+  maxDist: 64,                  // provisório: distância máx. para o fluxo (0 = qualquer distância na mesma dimensão)
+  shareMana: 0.10,              // provisório: fração da regeneração de mana do parceiro que você recebe
+  hpFlow: 1,                    // provisório: vida recuperada a cada laço quando o parceiro está acima de 50%
+  blessPer20: 1, blessMax: 5,   // provisório: bônus de atributos do nomeado = floor(nívelDoNomeador / 20) x blessPer20 (máx. blessMax)
+  tpCooldownSec: 300, tpMana: 20,   // provisório
+  breakOnDeath: false,          // provisório: morrer rompe o vínculo?
+  hud: true,
+};
+export const DEMONS = {
+  moveTol: 1.6,                 // sair do círculo mais que isso cancela o ritual
+  stayAfterSec: 40,             // demônio que não fechou contrato vai embora depois disso
+  markSec: 300,                 // provisório: "marca do demônio" quando o ritual falha
+  failHurt: 6,                  // provisório: dano da explosão de falha
+  intFailCut: 0.002,            // provisório: cada ponto de Inteligência reduz a chance de falha (até metade)
+  primordialFailBoss: true,     // falha no ritual primordial chama o PRÓPRIO Primordial como chefe
+};

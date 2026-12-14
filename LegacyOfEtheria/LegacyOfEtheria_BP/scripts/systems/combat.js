@@ -43,11 +43,17 @@ export function setTeam(p, name) {
 }
 const isPlayer = (e) => { try { return e instanceof Player || e?.typeId === "minecraft:player"; } catch { return false; } };
 const sameTeam = (a, b) => { const t = teamOf(a); return !!t && t === teamOf(b); };
+// 10.x: VÍNCULO DE NOMEAÇÃO (systems/naming.js): nomeador e nomeado nunca se atingem com habilidades (pares de ids, sem depender de equipe)
+const BOND = new Map();   // id -> Set(ids)
+export function linkPair(a, b) { if (!a || !b || a === b) return; for (const [x, y] of [[a, b], [b, a]]) { let s = BOND.get(x); if (!s) BOND.set(x, (s = new Set())); s.add(y); } }
+export function unlinkPair(a, b) { BOND.get(a)?.delete(b); BOND.get(b)?.delete(a); }
+export const bonded = (a, b) => !!BOND.get(a)?.has(b);
 function pvpTarget(e, caster) {
   if (!pvpOn() || !isPlayer(caster)) return false;
   try {
     if (String(e.getGameMode?.() ?? "").toLowerCase() === "spectator") return false;
     if (e.hasTag("etheria_nopvp")) return false;
+    if (bonded(caster.id, e.id)) return false;
     return !sameTeam(caster, e);
   } catch { return false; }
 }
