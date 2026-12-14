@@ -794,16 +794,17 @@ def build_veldora():
 COIL = [(0, 86, -40), (0, 70, -42), (8, 52, -36), (20, 38, -20), (26, 30, 4), (20, 30, 30), (2, 38, 46), (-20, 52, 46), (-30, 70, 30),
         (-26, 88, 6), (-10, 98, -8), (12, 98, -6), (30, 86, 10), (40, 66, 30), (40, 46, 56), (32, 30, 84), (18, 20, 112), (0, 14, 138),
         (-18, 12, 160), (-34, 14, 180)]
+COIL = [(x * 1.3, 8 + (y - 8) * 1.22, z * 1.3) for x, y, z in COIL]
 
 def build_serpent(name, pal, head_kind):
     g = Geo(f"geometry.etheria_ref_{name}"); info = {"kind": "serpent", "ground_drop": 0}
-    g.bone("rb_root", None, (0, 60, 20)); g.bone("rb_chest", "rb_root", COIL[0])
+    g.bone("rb_root", None, (0, 70, 24)); g.bone("rb_chest", "rb_root", COIL[0])
     NB = 40
-    radii = [(13, 13.5), (15, 15.5), (16, 16.5), (16, 16.5), (15.5, 16), (14, 14.5), (12, 12.5), (9.5, 10), (7, 7.5), (4.5, 5), (2.5, 2.8)]
-    sk, spts, sups, srr, srh, slen = spine_chain(g, "rb_s", "rb_chest", COIL, NB, radii, "body", up0=V(0, 0, 1), sub=1, ext=1.6)
+    radii = [(9, 9.5), (10.5, 11), (11.5, 12), (11.5, 12), (11, 11.5), (10, 10.5), (9, 9.5), (7.5, 8), (6, 6.3), (4.2, 4.4), (2.4, 2.6)]
+    sk, spts, sups, srr, srh, slen = spine_chain(g, "rb_s", "rb_chest", COIL, NB, radii, "body", up0=V(0, 0, -1), sub=1, ext=1.4)
     # a cauda: últimos ossos são 'tail' para a pintura (afinar escamas)
-    neck_ctrl = [COIL[0], (0, 100, -44), (0, 112, -50), (0, 118, -58)]
-    nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 3, [(13, 13.5), (11.5, 12), (10, 10.5), (9, 9.5)], "neck", up0=V(0, 0.2, 1), sub=2)
+    c0 = np.asarray(COIL[0]); neck_ctrl = [c0, c0 + V(0, 14, -4), c0 + V(0, 26, -10), c0 + V(0, 32, -19)]
+    nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 3, [(9, 9.5), (8.5, 9), (8, 8.5), (7.5, 8)], "neck", up0=V(0, 0.2, 1), sub=2)
     hd = npts[-1]; fwd = nz(V(0, -0.12, -1))
     g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
     hf = HF(hd + fwd * 1.5, fwd, V(0, 1, 0))
