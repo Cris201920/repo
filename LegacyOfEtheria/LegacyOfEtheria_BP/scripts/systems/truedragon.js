@@ -7,6 +7,7 @@
 import { world, system } from "@minecraft/server";
 import { isValid, dist, say, healthComp, heal } from "../core/utils.js";
 import { ctx, burst, implode, ringFlat, column, after, T } from "./fxlib.js";
+import { bankOf } from "./mobflight.js";
 
 export const FORMS = {
   "etheria:veldanava": { name: "Veldanava", col: "light", col2: "gold", sound: "etheria.mob.veldora" },
@@ -14,6 +15,8 @@ export const FORMS = {
   "etheria:velzard":  { name: "Velzard", col: "frost", col2: "ice", sound: "etheria.mob.velzard" },
   "etheria:velgrynd": { name: "Velgrynd", col: "fire", col2: "ember", sound: "etheria.mob.velgrynd" },
 };
+// 8.25.3: TODOS os que usam os modelos remodelados (tools/dragons_ref.py): os 4 + variantes (chefe do Vazio e domáveis, sempre em forma de dragão)
+export const REF_DRAGONS = new Set([...Object.keys(FORMS), "etheria:void_dragon", "etheria:dragon_carmim", "etheria:dragon_gelo", "etheria:dragon_tempestade"]);
 const CHARGE = 50, REVERT = 30, IDLE_BACK = 300, SCAN = 10, RANGE = 30, AGGRO = 26, STAGE2 = 0.65, STAGE2_HEAL = 0.1;
 const ratio = (e) => { const h = healthComp(e); return h && h.effectiveMax > 0 ? h.currentValue / h.effectiveMax : 1; };
 const st = new Map();   // entityId -> { state: "human"|"charging"|"dragon"|"reverting", last, nxt }
@@ -115,8 +118,32 @@ export function startTrueDragons() {
   const MELEE = ["bite", "claw", "bite", "tail"];
   try {
     world.afterEvents.entityHitEntity.subscribe((ev) => { try {
-      const e = ev.damagingEntity; if (!FORMS[e?.typeId] || formOf(e) !== "dragon" || e.getProperty("etheria:act") !== "none") return;
+      const e = ev.damagingEntity; if (!e) return;
+      if (e.typeId === "minecraft:player") { if (isPDragon(e)) pAct(e, DACT[MELEE[Math.floor(Math.random() * MELEE.length)]], 14); return; }
+      if (!REF_DRAGONS.has(e.typeId) || formOf(e) !== "dragon" || e.getProperty("etheria:act") !== "none") return;
       setAct(e, MELEE[Math.floor(Math.random() * MELEE.length)], 14);
     } catch { /* ignore */ } });
   } catch { /* ignore */ }
+  // variantes (sempre dragão) e jogador transformado: recuo ao levar dano
+  const VAR = [...REF_DRAGONS].filter((id) => !FORMS[id]);
+  const onRefHurt = (ev) => { try {
+    const e = ev.hurtEntity; if (!e) return;
+    if (e.typeId === "minecraft:player") { if (isPDragon(e) && (e.getProperty("etheria:dact") ?? 0) === 0) pAct(e, DACT.hurt, 8); return; }
+    if (VAR.includes(e.typeId) && e.getProperty("etheria:act") === "none") setAct(e, "hurt", 8);
+  } catch { /* ignore */ } };
+  try { world.afterEvents.entityHurt.subscribe(onRefHurt, { entityTypes: [...VAR, "minecraft:player"] }); } catch { try { world.afterEvents.entityHurt.subscribe(onRefHurt); } catch { /* ignore */ } }
+  // jogador transformado: inclinação na curva (etheria:bank) enquanto voa, como os dragões
+  system.runInterval(() => {
+    for (const p of world.getAllPlayers()) { try {
+      if (!isPDragon(p)) { if ((p.getProperty("etheria:bank") ?? 0) !== 0) p.setProperty("etheria:bank", 0); continue; }
+      const fly = p.getProperty("etheria:fly") ?? 0, bk = bankOf(p, p.isOnGround ? 0 : fly, p.getVelocity());
+      if (p.getProperty("etheria:bank") !== bk) p.setProperty("etheria:bank", bk);
+    } catch { /* BP sem a propriedade */ } }
+  }, 4);
+}
+// 8.25.3: forma de dragão do JOGADOR (Forma Dracônica / Dragão Verdadeiro) usa os modelos remodelados: golpe/dano por etheria:dact
+const isPDragon = (p) => { try { const lf = p.getProperty("etheria:lform"); return lf === "true" || lf === "draconic"; } catch { return false; } };
+function pAct(p, n, ticks) {
+  try { p.setProperty("etheria:dact", n); } catch { return; }
+  system.runTimeout(() => { try { if (isValid(p) && p.getProperty("etheria:dact") === n) p.setProperty("etheria:dact", 0); } catch { /* ignore */ } }, ticks);
 }

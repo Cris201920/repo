@@ -41,6 +41,24 @@
      ],
      "default": "none",
      "client_sync": true
+    },
+    "etheria:dact": {
+     "type": "int",
+     "range": [
+      0,
+      10
+     ],
+     "default": 0,
+     "client_sync": true
+    },
+    "etheria:bank": {
+     "type": "int",
+     "range": [
+      -2,
+      2
+     ],
+     "default": 0,
+     "client_sync": true
     }
    }
   },
@@ -57,7 +75,7 @@
    },
    "minecraft:collision_box": {
     "width": 6.0,
-    "height": 5.0
+    "height": 6.0
    },
    "minecraft:health": {
     "value": 24000,

@@ -215,6 +215,24 @@
      ],
      "default": 27,
      "client_sync": true
+    },
+    "etheria:dact": {
+     "type": "int",
+     "range": [
+      0,
+      10
+     ],
+     "default": 0,
+     "client_sync": true
+    },
+    "etheria:bank": {
+     "type": "int",
+     "range": [
+      -2,
+      2
+     ],
+     "default": 0,
+     "client_sync": true
     }
    }
   },

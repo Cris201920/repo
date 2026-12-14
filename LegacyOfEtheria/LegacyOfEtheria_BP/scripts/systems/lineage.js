@@ -47,10 +47,10 @@ export function chooseLineage(player, id) {
 }
 
 // 6.68: SURGIMENTO DO DRAGÃO (sequência de transformação): o dragão nasce pequeno girando, cresce, ABRE AS ASAS e RUGE
-// (RP animation.etheria_pdrg.emerge, tocada por script -> reinicia em toda transformação), com coluna de energia e anéis da linhagem.
+// (RP animation.etheria_ref.emerge — 8.25.3: modelos de tools/dragons_ref.py, tocada por script -> reinicia em toda transformação), com coluna de energia e anéis da linhagem.
 const LCOL = { veldora: ["bolt", "ice"], velzard: ["ice", "frost"], velgrynd: ["fire", "ember"], veldanava: ["gold", "light"] };
 function dragonEmerge(player, L, form) {
-  try { playAnim(player, "animation.etheria_pdrg.emerge", { channel: "etheria_drg", blendOut: 0.3 }); } catch { /* ignore */ }
+  try { playAnim(player, "animation.etheria_ref.emerge", { channel: "etheria_drg", blendOut: 0.3 }); } catch { /* ignore */ }
   const [c1, c2] = LCOL[L.id] ?? ["arcane", "mana"], big = form === "true";
   try {
     const c = ctx(player, 1), at = player.location;

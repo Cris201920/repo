@@ -4,14 +4,15 @@
   "description": {
    "identifier": "etheria:dragon_gelo",
    "materials": {
-    "default": "entity_alphatest"
+    "default": "entity_alphatest",
+    "mem": "entity_alphablend"
    },
    "textures": {
-    "dragon": "textures/entity/etheria_dragon_gelo",
+    "dragon": "textures/entity/etheria_ref_dragon_gelo",
     "human": "textures/entity/etheria_velzard_human"
    },
    "geometry": {
-    "dragon": "geometry.etheria_pdrg_velzard_boss",
+    "dragon": "geometry.etheria_ref_velzard",
     "human": "geometry.etheria_velzard_human"
    },
    "spawn_egg": {
@@ -19,22 +20,16 @@
     "overlay_color": "#3a7ab8"
    },
    "scripts": {
-    "scale": "1.16",
+    "scale": "1.37",
     "animate": [
      {
-      "idle": "query.property('etheria:form') == 'dragon'"
+      "c_loco": "query.property('etheria:form') == 'dragon'"
      },
      {
-      "serpent": "query.property('etheria:form') == 'dragon'"
+      "c_lift": "query.property('etheria:form') == 'dragon'"
      },
      {
-      "fly": "query.property('etheria:form') == 'dragon' && !query.is_on_ground && !query.is_in_water && query.is_alive"
-     },
-     {
-      "attack": "query.property('etheria:form') == 'dragon' && variable.attack_time > 0"
-     },
-     {
-      "ctl_dragon": "query.property('etheria:form') == 'dragon'"
+      "c_act": "query.property('etheria:form') == 'dragon'"
      },
      {
       "h_look": "query.property('etheria:form') == 'human'"
@@ -50,28 +45,10 @@
      },
      {
       "ctl_human": "query.property('etheria:form') == 'human'"
-     },
-     {
-      "sf_rise": "query.property('etheria:form') == 'dragon' && !query.is_on_ground && query.property('etheria:fly') == 2"
-     },
-     {
-      "sf_dive": "query.property('etheria:form') == 'dragon' && !query.is_on_ground && query.property('etheria:fly') == 4"
      }
     ]
    },
    "animations": {
-    "idle": "animation.etheria_pdrg_velzard.idle",
-    "fly": "animation.etheria_pdrg_velzard.serpent_fly",
-    "attack": "animation.etheria_serp_velzard.player_attack",
-    "bite": "animation.etheria_serp_velzard.bite",
-    "claw": "animation.etheria_serp_velzard.claw",
-    "tail": "animation.etheria_serp_velzard.tail",
-    "roar": "animation.etheria_serp_velzard.roar",
-    "ability": "animation.etheria_serp_velzard.ability",
-    "takeoff": "animation.etheria_serp_velzard.takeoff",
-    "landing": "animation.etheria_serp_velzard.landing",
-    "hurt": "animation.etheria_serp_velzard.hurt",
-    "death": "animation.etheria_serp_velzard.death",
     "h_cast": "animation.etheria_tdr.h_cast",
     "h_transform": "animation.etheria_tdr.h_transform",
     "h_hurt": "animation.etheria_tdr.h_hurt",
@@ -80,14 +57,28 @@
     "h_walk": "animation.etheria.biped_walk",
     "h_attack": "animation.etheria.attack_biped",
     "h_breathe": "animation.etheria.breathe",
-    "ctl_dragon": "controller.animation.etheria_tdr.dragon",
     "ctl_human": "controller.animation.etheria_tdr.human",
-    "serpent": "animation.etheria_pdrg_velzard.serpent",
-    "sf_rise": "animation.etheria.serp_fly.rise",
-    "sf_dive": "animation.etheria.serp_fly.dive"
+    "r_idle": "animation.etheria_ref_velzard.idle",
+    "r_walk": "animation.etheria_ref_velzard.walk",
+    "r_fly_hover": "animation.etheria_ref_velzard.fly_hover",
+    "r_fly_rise": "animation.etheria_ref_velzard.fly_rise",
+    "r_fly_glide": "animation.etheria_ref_velzard.fly_glide",
+    "r_fly_dive": "animation.etheria_ref_velzard.fly_dive",
+    "r_lift": "animation.etheria_ref_velzard.lift",
+    "r_land": "animation.etheria_ref_velzard.land",
+    "r_bite": "animation.etheria_ref_velzard.bite",
+    "r_claw": "animation.etheria_ref_velzard.claw",
+    "r_tail": "animation.etheria_ref_velzard.tail",
+    "r_roar": "animation.etheria_ref_velzard.roar",
+    "r_breath": "animation.etheria_ref_velzard.breath",
+    "r_hurt": "animation.etheria_ref_velzard.hurt",
+    "r_death": "animation.etheria_ref_velzard.death",
+    "c_loco": "controller.animation.etheria_ref.loco_s",
+    "c_lift": "controller.animation.etheria_ref.lift",
+    "c_act": "controller.animation.etheria_ref.act"
    },
    "render_controllers": [
-    "controller.render.etheria_tdr"
+    "controller.render.etheria_ref_dragon"
    ],
    "particle_effects": {
     "shock": "etheria:fx_is_shockwave",

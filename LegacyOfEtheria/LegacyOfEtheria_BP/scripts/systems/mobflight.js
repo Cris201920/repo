@@ -15,9 +15,10 @@ const PW_R = 48;
 export const pwNear = new Map();   // playerId -> { e, t }
 const hitAt = new Map();   // id -> tick do último golpe (mergulho no ataque)
 // Dragões Verdadeiros remodelados (tools/dragons_ref.py): inclinação na curva (etheria:bank -2..2) pela mudança de direção da velocidade
-const BANKERS = new Set(["etheria:veldora", "etheria:velgrynd", "etheria:velzard", "etheria:veldanava"]);
+const BANKERS = new Set(["etheria:veldora", "etheria:velgrynd", "etheria:velzard", "etheria:veldanava",
+  "etheria:void_dragon", "etheria:dragon_carmim", "etheria:dragon_gelo", "etheria:dragon_tempestade"]);   // 8.25.3: variantes no modelo novo
 const lastV = new Map();   // id -> {x, z}
-function bankOf(e, s, v) {
+export function bankOf(e, s, v) {
   const p = lastV.get(e.id), sp = Math.hypot(v.x, v.z); lastV.set(e.id, { x: v.x, z: v.z });
   if (s === 0 || !p || sp < 0.08 || Math.hypot(p.x, p.z) < 0.08) return 0;
   const turn = Math.atan2(p.x * v.z - p.z * v.x, p.x * v.x + p.z * v.z) * 180 / Math.PI;   // graus por 4 ticks; > 0 = curva à direita

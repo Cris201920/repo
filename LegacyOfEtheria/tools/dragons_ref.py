@@ -1203,13 +1203,14 @@ RENDER = {"format_version": "1.8.0", "render_controllers": {"controller.render.e
 OLD_DRAGON_ANIMS = {"idle", "walk", "run", "fly", "attack", "bite", "claw", "tail", "roar", "ability", "takeoff", "landing", "hurt", "death",
                     "ctl_dragon", "serpent", "sf_rise", "sf_dive", "ambient", "rf_hover", "rf_rise", "rf_glide", "rf_dive", "gait"}
 
-def wire_rp(name, kind):
+def wire_rp(name, kind, base=None):
+    base = base or name
     p = os.path.join(RP, "entity", f"{name}.entity.json"); E = json.load(open(p)); D = E["minecraft:client_entity"]["description"]
     D["materials"] = {"default": "entity_alphatest", "mem": "entity_alphablend"}
     D["textures"]["dragon"] = f"textures/entity/etheria_ref_{name}"
-    D["geometry"]["dragon"] = f"geometry.etheria_ref_{name}"
+    D["geometry"]["dragon"] = f"geometry.etheria_ref_{base}"
     an = {k: v for k, v in D["animations"].items() if k not in OLD_DRAGON_ANIMS and not k.startswith("r_") and not k.startswith("c_")}
-    for k in ANIM_KEYS: an[f"r_{k}"] = f"animation.etheria_ref_{name}.{k}"
+    for k in ANIM_KEYS: an[f"r_{k}"] = f"animation.etheria_ref_{base}.{k}"
     an["c_loco"] = f"controller.animation.etheria_ref.loco_{'s' if kind == 'serpent' else 'w'}"
     an["c_lift"] = "controller.animation.etheria_ref.lift"; an["c_act"] = "controller.animation.etheria_ref.act"
     D["animations"] = an
@@ -1230,6 +1231,115 @@ def wire_bp(name):
         if f and "etheria_flyer" not in f["family"]: f["family"].append("etheria_flyer")
     open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
 
+# ==================================================================== variantes e forma de dragão do JOGADOR (8.25.3)
+# Os dragões antigos (geos etheria_pdrg_* de tools/player_dragon.py / dragon_forms.py / tame_dragons.py / region_bosses.py) foram
+# substituídos pelos remodelados. Identificadores de entidade/itens NÃO mudam (mundos salvos continuam): só modelo/textura/animação.
+# variante: (base, paleta, paleta do dourado, gama, escala no cliente, ponto do dorso [y_px, z_px] p/ o assento, caixa de colisão)
+#   escala = escala antiga * sqrt(comprimento*altura antigos / novos) -> mesmo tamanho aparente do dragão que substitui
+#   assento = dorso medido no voo planado (tools/dragon_render.py) * escala / 16
+VARIANTS = {
+    "dragon_carmim":     ("veldanava", "CRIMSON", "FIRE_GOLD", 1.7, 1.55, (91, 20), (6.0, 6.0)),
+    "void_dragon":       ("veldanava", "VOID_DRAGON", "VOID_DRAGON", 1.25, 1.55, (91, 20), (6.0, 6.0)),
+    "dragon_gelo":       ("velzard", "ICE", "ICE", 1.0, 1.37, (95, 24), (6.0, 5.0)),
+    "dragon_tempestade": ("velgrynd", "STORM", "STORM_GOLD", 1.0, 1.43, (97, 24), (6.0, 5.0)),
+}
+KIND = {"veldora": "western", "veldanava": "western", "velgrynd": "serpent", "velzard": "serpent"}
+LINS = ["veldora", "velzard", "velgrynd", "veldanava"]
+# jogador: fator sobre a escala antiga (0.85 Dragão Verdadeiro / 0.55 Forma Dracônica) para manter o tamanho dos geos antigos
+P_K = {"veldora": 0.873, "velzard": 1.18, "velgrynd": 1.236, "veldanava": 1.217}
+
+def _palettes():
+    import region_bosses as rb, tame_dragons as td
+    return {"CRIMSON": rb.CRIMSON, "VOID_DRAGON": rb.VOID_DRAGON, "ICE": td.ICE, "STORM": td.STORM, "STORM_GOLD": td.STORM_GOLD, "FIRE_GOLD": td.FIRE_GOLD}
+
+def recolor_palette(src, stops, gold, gamma):
+    """recolore SÓ a paleta (PNG de 256 cores da base): mesmo tamanho de arquivo, mesma UV; mapa de gradiente pela luminância"""
+    import colorsys
+    from region_bosses import ramp, is_gold
+    im = Image.open(src)
+    if im.mode != "P": im = im.convert("RGBA").quantize(256, method=Image.FASTOCTREE, dither=Image.Dither.NONE)
+    mode = im.palette.mode; n = len(mode); pal = im.getpalette(mode); hist = im.histogram()
+    ents = [(i, pal[i * n:i * n + n]) for i in range(len(pal) // n)]
+    ls = sorted((0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 for i, c in ents for _ in range(min(hist[i] if i < len(hist) else 0, 4000)) if n < 4 or c[3])
+    lo, hi = (ls[int(len(ls) * 0.05)], ls[int(len(ls) * 0.97)]) if ls else (0.0, 1.0)
+    if hi - lo < 0.05: lo, hi = 0.0, 1.0
+    out = []
+    for i, c in ents:
+        r, g, b = c[:3]; h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        lum = max(0.0, min(1.0, ((0.299 * r + 0.587 * g + 0.114 * b) / 255 - lo) / (hi - lo))) ** gamma
+        rgb = ramp(gold, lum) if is_gold(h, s, v) else ramp(stops, lum)
+        out += list(rgb) + list(c[3:])
+    im.putpalette(out, mode)
+    return im
+
+def wire_variant(vid):
+    base, pal, gold, gamma, scale, (by, bz), box = VARIANTS[vid]
+    P = _palettes()
+    src = os.path.join(RP, "textures", "entity", f"etheria_ref_{base}.png")
+    recolor_palette(src, P[pal], P[gold], gamma).save(os.path.join(RP, "textures", "entity", f"etheria_ref_{vid}.png"), optimize=True)
+    p = os.path.join(RP, "entity", f"{vid}.entity.json"); E = json.load(open(p)); D = E["minecraft:client_entity"]["description"]
+    wire_rp(vid, KIND[base], base=base)
+    E = json.load(open(p)); D = E["minecraft:client_entity"]["description"]
+    D["textures"]["dragon"] = f"textures/entity/etheria_ref_{vid}"
+    D["scripts"]["scale"] = str(scale)
+    open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
+    wire_bp(vid)
+    p = os.path.join(BP, "entities", f"{vid}.json"); E = json.load(open(p)); e = E["minecraft:entity"]
+    e["components"]["minecraft:collision_box"] = {"width": box[0], "height": box[1]}
+    seat = [0, round(by * scale / 16, 1), round(-bz * scale / 16, 1)]
+    for g in [e["components"]] + list(e.get("component_groups", {}).values()):
+        for s in (g.get("minecraft:rideable") or {}).get("seats", []): s["position"] = seat
+    open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
+    return seat
+
+def controllers_player():
+    """mesmos controladores das entidades, um conjunto por linhagem (o jogador tem as 4 no mesmo arquivo de entidade)"""
+    base = controllers()["animation_controllers"]; C_ = {}
+    for lin in LINS:
+        kind = "s" if KIND[lin] == "serpent" else "w"
+        for cid, suf in ((f"controller.animation.etheria_ref.loco_{kind}", "loco"), ("controller.animation.etheria_ref.lift", "lift"), ("controller.animation.etheria_ref.act", "act")):
+            s = json.loads(json.dumps(base[cid]).replace('"r_', f'"pd_{lin}_'))
+            C_[f"controller.animation.etheria_ref.p_{lin}_{suf}"] = s
+    return C_
+
+EMERGE = {"animation.etheria_ref.emerge": {"animation_length": 1.6, "bones": {"rb_root": {
+    "scale": {"0.0": [0.15, 0.15, 0.15], "0.5": [1.12, 1.12, 1.12], "0.75": [0.96, 0.96, 0.96], "1.0": [1, 1, 1]},
+    "rotation": {"0.0": [0, -270, 0], "0.6": [0, 0, 0]}}}}}
+OLD_PLAYER_SCALE = "(query.property('etheria:lform') == 'true' ? 0.85 : (query.property('etheria:lform') == 'draconic' ? 0.55 : 0.9375))"
+
+def wire_player():
+    p = os.path.join(RP, "entity", "player.entity.json"); E = json.load(open(p)); D = E["minecraft:client_entity"]["description"]
+    LF = "(query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+    for k in [k for k in D["geometry"] if k.startswith("drg_")]: del D["geometry"][k]
+    for k in [k for k in D["textures"] if k.startswith("drg_")]: del D["textures"][k]
+    for lin in LINS:
+        D["geometry"][f"drg_{lin}"] = f"geometry.etheria_ref_{lin}"; D["textures"][f"drg_{lin}"] = f"textures/entity/etheria_ref_{lin}"
+    D["materials"]["ref_mem"] = "entity_alphablend"
+    keep_drg = {"drg_hide_humanoid"}
+    an = {k: v for k, v in D["animations"].items() if not (k.startswith("drg_") and k not in keep_drg) and not k.startswith("pd_")}
+    anim = [x for x in D["scripts"]["animate"] if not (isinstance(x, dict) and list(x)[0] not in an) and not (isinstance(x, str) and x not in an)]
+    for lin in LINS:
+        for k in ANIM_KEYS: an[f"pd_{lin}_{k}"] = f"animation.etheria_ref_{lin}.{k}"
+        cond = f"query.property('etheria:lin') == '{lin}' && {LF}"
+        for suf in ("loco", "lift", "act"):
+            an[f"pd_{lin}_{suf}"] = f"controller.animation.etheria_ref.p_{lin}_{suf}"; anim.append({f"pd_{lin}_{suf}": cond})
+    D["animations"] = an; D["scripts"]["animate"] = anim
+    K = " : ".join(f"(query.property('etheria:lin') == '{l}' ? {P_K[l]}" for l in LINS) + " : 1" + ")" * len(LINS)
+    new = f"({LF} ? (query.property('etheria:lform') == 'true' ? 0.85 : 0.55) * {K} : 0.9375)"
+    D["scripts"]["scale"] = D["scripts"]["scale"].replace(OLD_PLAYER_SCALE, new)
+    open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
+    rc = {}
+    for lin in LINS:
+        rc[f"controller.render.etheria_player_dragon_{lin}"] = {"geometry": f"Geometry.drg_{lin}", "materials": [{"*": "Material.default"}, {"mem_*": "Material.ref_mem"}],
+                                                               "textures": [f"Texture.drg_{lin}"]}
+    open(os.path.join(RP, "render_controllers", "etheria_player_dragon.render_controllers.json"), "w").write(json.dumps({"format_version": "1.8.0", "render_controllers": rc}, indent=1) + "\n")
+    # BP: ação/inclinação numéricas também no jogador (mesmas animações das entidades)
+    p = os.path.join(BP, "entities", "player.json"); E = json.load(open(p)); pr = E["minecraft:entity"]["description"].setdefault("properties", {})
+    if "etheria:dact" not in pr or "etheria:bank" not in pr:
+        pr["etheria:dact"] = {"type": "int", "range": [0, 10], "default": 0, "client_sync": True}
+        pr["etheria:bank"] = {"type": "int", "range": [-2, 2], "default": 0, "client_sync": True}
+        open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
+
 def build(name, tex=True):
     g, info = DRAGONS[name]()
     A = (anims_western if info["kind"] == "western" else anims_serpent)(name, info)
@@ -1249,11 +1359,18 @@ def main():
     only = args[args.index("--only") + 1] if "--only" in args else None
     tex = "--no-tex" not in args
     for n in DRAGONS:
-        if only and n != only: continue
+        if only and n != only or "--wire-only" in args: continue
         g, info, geo, A = build(n, tex)
         wire_rp(n, info["kind"]); wire_bp(n)
         print(f"{n}: {len(g.cubes)} cubos, {len(g.order)} ossos")
-    open(os.path.join(RP, "animation_controllers", "etheria_ref_dragons.animation_controllers.json"), "w").write(json.dumps(controllers(), indent=1) + "\n")
+    # 8.25.3: variantes (chefe do Vazio + domáveis) e a forma de dragão do jogador usam os modelos novos
+    for v in VARIANTS:
+        if os.path.exists(os.path.join(RP, "textures", "entity", f"etheria_ref_{VARIANTS[v][0]}.png")):
+            print(f"{v}: base {VARIANTS[v][0]}, assento {wire_variant(v)}")
+    wire_player()
+    CT = controllers(); CT["animation_controllers"].update(controllers_player())
+    open(os.path.join(RP, "animations", "etheria_ref_common.animation.json"), "w").write(json.dumps({"format_version": "1.8.0", "animations": EMERGE}, indent=1) + "\n")
+    open(os.path.join(RP, "animation_controllers", "etheria_ref_dragons.animation_controllers.json"), "w").write(json.dumps(CT, indent=1) + "\n")
     open(os.path.join(RP, "render_controllers", "etheria_ref_dragon.render_controllers.json"), "w").write(json.dumps(RENDER, indent=1) + "\n")
 
 if __name__ == "__main__":

@@ -6,6 +6,9 @@
    "materials": [
     {
      "*": "Material.default"
+    },
+    {
+     "mem_*": "Material.ref_mem"
     }
    ],
    "textures": [
@@ -13,78 +16,45 @@
    ]
   },
   "controller.render.etheria_player_dragon_velzard": {
-   "arrays": {
-    "geometries": {
-     "Array.g": [
-      "Geometry.drg_velzard_boss",
-      "Geometry.drg_velzard"
-     ]
-    },
-    "textures": {
-     "Array.t": [
-      "Texture.drg_velzard_boss",
-      "Texture.drg_velzard"
-     ]
-    }
-   },
-   "geometry": "Array.g[query.property('etheria:lform') == 'true' ? 1 : 0]",
+   "geometry": "Geometry.drg_velzard",
    "materials": [
     {
      "*": "Material.default"
+    },
+    {
+     "mem_*": "Material.ref_mem"
     }
    ],
    "textures": [
-    "Array.t[query.property('etheria:lform') == 'true' ? 1 : 0]"
+    "Texture.drg_velzard"
    ]
   },
   "controller.render.etheria_player_dragon_velgrynd": {
-   "arrays": {
-    "geometries": {
-     "Array.g": [
-      "Geometry.drg_velgrynd_boss",
-      "Geometry.drg_velgrynd"
-     ]
-    },
-    "textures": {
-     "Array.t": [
-      "Texture.drg_velgrynd_boss",
-      "Texture.drg_velgrynd"
-     ]
-    }
-   },
-   "geometry": "Array.g[query.property('etheria:lform') == 'true' ? 1 : 0]",
+   "geometry": "Geometry.drg_velgrynd",
    "materials": [
     {
      "*": "Material.default"
+    },
+    {
+     "mem_*": "Material.ref_mem"
     }
    ],
    "textures": [
-    "Array.t[query.property('etheria:lform') == 'true' ? 1 : 0]"
+    "Texture.drg_velgrynd"
    ]
   },
   "controller.render.etheria_player_dragon_veldanava": {
-   "arrays": {
-    "geometries": {
-     "Array.g": [
-      "Geometry.drg_veldanava_boss",
-      "Geometry.drg_veldanava"
-     ]
-    },
-    "textures": {
-     "Array.t": [
-      "Texture.drg_veldanava_boss",
-      "Texture.drg_veldanava"
-     ]
-    }
-   },
-   "geometry": "Array.g[query.property('etheria:lform') == 'true' ? 1 : 0]",
+   "geometry": "Geometry.drg_veldanava",
    "materials": [
     {
      "*": "Material.default"
+    },
+    {
+     "mem_*": "Material.ref_mem"
     }
    ],
    "textures": [
-    "Array.t[query.property('etheria:lform') == 'true' ? 1 : 0]"
+    "Texture.drg_veldanava"
    ]
   }
  }
