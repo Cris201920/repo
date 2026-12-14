@@ -1,0 +1,906 @@
+"""Dragões Verdadeiros remodelados a partir das referências do usuário (só como guia de forma e paleta; tudo desenhado por código):
+  Veldora   - dragão alado bípede agachado, negro-azulado com manchas reticuladas azuis, plumas brancas nos ombros, asas azuis
+  Velgrynd  - dragão oriental serpentino vermelho (escamas em losango), barriga creme em placas, chifres claros, bigodes
+  Velzard   - dragão serpentino branco-prateado com armadura de lâminas, juba azul, cristal dourado na testa, sorriso de dentes
+  Veldanava - dragão ocidental quadrúpede azul-turquesa, crista de penas/espinhos no pescoço arqueado, asas translúcidas
+Gera (idempotente, chamado pelo build.sh):
+  RP/models/entity/etheria_ref_<n>.geo.json        geometria (cubos girados, UV por face, 1024x1024)
+  RP/textures/entity/etheria_ref_<n>.png            textura pintada em 3D (escamas por zona, placas da barriga, membranas com veias)
+  RP/animations/etheria_ref_<n>.animation.json      idle, andar, voo (pairar/subir/planar/mergulhar + inclinação), ataques, sopro, morte
+  RP/animation_controllers/etheria_ref_dragons.animation_controllers.json  locomoção e ações (propriedades numéricas)
+  e liga tudo nas entidades (RP veldora/velgrynd/velzard/veldanava + propriedades no BP).
+Uso: python3 tools/dragons_ref.py [--only nome] [--no-tex]"""
+import json, math, os, sys
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dragon_kit import (Geo, V, nz, pack, paint, tube_coords, rhombs, voronoi, fbm, vnoise, hash2, smooth, poly_inside_dist,
+                        rot_axis, frame)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RP = os.path.join(ROOT, "LegacyOfEtheria_RP"); BP = os.path.join(ROOT, "LegacyOfEtheria_BP")
+TEX = 1024
+
+# ==================================================================== utilidades de forma
+def catmull(ctrl, n):
+    """n+1 pontos igualmente espaçados (comprimento de arco) numa Catmull-Rom pelos pontos de controle"""
+    C = [np.asarray(c, float) for c in ctrl]; C = [C[0] * 2 - C[1]] + C + [C[-1] * 2 - C[-2]]
+    dense = []
+    for i in range(1, len(C) - 2):
+        p0, p1, p2, p3 = C[i - 1], C[i], C[i + 1], C[i + 2]
+        for k in range(24):
+            t = k / 24
+            dense.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    dense.append(C[-2]); D = np.array(dense)
+    seg = np.linalg.norm(np.diff(D, axis=0), axis=1); acc = np.concatenate([[0], np.cumsum(seg)])
+    out = []
+    for j in range(n + 1):
+        s = acc[-1] * j / n; i = min(np.searchsorted(acc, s), len(D) - 1)
+        if i == 0: out.append(D[0]); continue
+        t = (s - acc[i - 1]) / max(1e-9, acc[i] - acc[i - 1]); out.append(D[i - 1] + (D[i] - D[i - 1]) * t)
+    return np.array(out)
+
+def transport(pts, up0):
+    """vetores 'dorso' ao longo da curva (transporte paralelo, sem torção)"""
+    ups = []; u = np.asarray(up0, float)
+    for i in range(len(pts)):
+        d = nz(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]) if len(pts) > 1 else V(0, 0, 1)
+        u = nz(u - d * (u @ d)); ups.append(u)
+    return ups
+
+def chain(g, prefix, parent, pts, radii, part, up0=(0, 1, 0), s0=0.0, octa=True, ext=0.6, sub=1, ups=None, extra=None):
+    """ossos encadeados (um por segmento, pivô no início); radii[i] = (rw, rh). Devolve (nomes, ups, s final)."""
+    ups = ups or transport(pts, up0); names = []; par = parent; s = s0
+    n = len(pts) - 1
+    for i in range(n):
+        nm = f"{prefix}{i}"; g.bone(nm, par, pts[i]); names.append(nm); par = nm
+        rw = (radii[i][0] + radii[i + 1][0]) / 2; rh = (radii[i][1] + radii[i + 1][1]) / 2
+        z = {"part": part, "s0": s}
+        if extra: z.update(extra)
+        g.tube(nm, pts[i], pts[i + 1], rw, rh, z, dorsal=(ups[i] + ups[i + 1]) / 2, octa=octa, ext=ext)
+        s += float(np.linalg.norm(pts[i + 1] - pts[i]))
+    return names, ups, s
+
+def lerp(a, b, t): return np.asarray(a, float) + (np.asarray(b, float) - np.asarray(a, float)) * t
+
+class HF:
+    """referencial da cabeça: origem O, eixos lateral x, cima y, frente f"""
+    def __init__(self, O, fwd, up):
+        self.O = np.asarray(O, float); M = frame(np.asarray(fwd, float), np.asarray(up, float))
+        self.f = M[:, 1]; self.y = M[:, 2]; self.x = np.cross(self.y, self.f)
+    def p(self, x, y, z): return self.O + self.x * x + self.y * y + self.f * z
+    def v(self, x, y, z): return self.x * x + self.y * y + self.f * z
+
+def claw(g, bone, base, d, L, r, part="claw", down=None, bend=35, z=None):
+    """garra curva: 2 tubos afinando"""
+    base = np.asarray(base, float); d = nz(d); down = nz(down if down is not None else (0, -1, 0))
+    ax = np.cross(d, down)
+    p1 = base + d * L * 0.55
+    d2 = rot_axis(ax, -bend) @ d if np.linalg.norm(ax) > 1e-6 else d
+    p2 = p1 + d2 * L * 0.5
+    zz = {"part": part, "tip0": base, "tip1": p2}
+    if z: zz.update(z)
+    g.tube(bone, base, p1, r, r, zz, dorsal=-down, octa=False, ext=0.2)
+    g.tube(bone, p1, p2, r * 0.6, r * 0.6, zz, dorsal=-down, octa=False, ext=0.2)
+
+def horn(g, bone, base, pts_dir, L, r0, part="horn", n=3, curl=(0, 0, 0), up=(0, 1, 0)):
+    """chifre/espinho cônico em n segmentos, curvando por 'curl' (eixo*graus por segmento)"""
+    p = np.asarray(base, float); d = nz(pts_dir); ax = np.asarray(curl[:3] if len(curl) > 3 else curl, float)
+    zz = {"part": part, "tip0": p.copy()}
+    segs = []
+    for i in range(n):
+        q = p + d * (L / n); segs.append((p, q, r0 * (1 - i / n) + 0.25)); p = q
+        if np.linalg.norm(ax) > 0: d = rot_axis(ax, np.linalg.norm(ax)) @ d
+    zz["tip1"] = p
+    for a, b, r in segs: g.tube(bone, a, b, r, r, zz, dorsal=up, octa=r > 1.2, ext=0.15)
+
+# ==================================================================== pintura
+def C(*h):
+    """cores em hex -> np.array 0..1"""
+    out = [np.array([int(x[i:i + 2], 16) / 255 for i in (1, 3, 5)]) for x in h]
+    return out[0] if len(out) == 1 else out
+
+def lerpc(a, b, t):
+    t = np.asarray(t, float)
+    return a[None, :] * (1 - t[:, None]) + b[None, :] * t[:, None]
+
+class Shader:
+    def __init__(self, pal): self.p = pal
+    def __call__(self, z, P, N, loc, face, cb):
+        n = len(P); out = np.ones((n, 4))
+        k = z.get("kind", "box"); part = z.get("part", "body")
+        if k == "plate": return self.plate(z, P, part)
+        if part in ("claw", "horn", "tooth", "spikecone", "nail"): out[:, :3] = self.cone(z, P, part); return out
+        if part == "eye": out[:, :3] = self.eye(z, P, loc, face, cb); return out
+        if part in ("mouth", "palate"): out[:, :3] = self.p["mouth"] * (0.75 + 0.3 * fbm(P[:, 0] * 0.4, P[:, 2] * 0.4 + P[:, 1] * 0.3, 3)[:, None]); return out
+        if part == "nostril": out[:, :3] = self.p["mouth"] * 0.3; return out
+        if part == "gem": out[:, :3] = self.gem(z, P, loc); return out
+        out[:, :3] = self.skin(z, P, part)
+        return out
+
+    # ---- pele (tubos)
+    def skin(self, z, P, part):
+        p = self.p; s, ang, r = tube_coords(z, P); R = z["R"]; w = ang * R; a = np.abs(ang) / math.pi
+        sc = p["scale"] * (0.55 if part in ("head", "jaw", "finger", "whisker") else 0.8 if part in ("limb", "toe") else 1.0)
+        if part == "tail": sc *= max(0.55, min(1.0, R / 10))
+        e, gr, cid = rhombs(s, w, sc, sc * 0.9)
+        dors, flank, belly = p["dorsal"], p["flank"], p["belly"]
+        if part in ("finger", "whisker"):
+            col = lerpc(p.get("bone0", dors), p.get("bone1", flank), smooth(0.1, 0.9, a)) * (0.85 + 0.25 * (1 - gr))[:, None] * (1 - 0.35 * smooth(0.7, 1, e))[:, None]
+            return np.clip(col, 0, 1)
+        t = smooth(0.05, 0.5, a)
+        base = lerpc(dors, flank, t)
+        var = (cid - 0.5) * p.get("var", 0.18)
+        pat = p.get("pattern", "rhomb")
+        if pat == "mottle":                                     # Veldora: manchas reticuladas (células azuis com bordas negras)
+            ed, cell = voronoi(s / p["cell"], w / p["cell"], 5)
+            blue = lerpc(p["spot"], p["spot2"], cell ** 2)
+            m = smooth(0.08, 0.2, ed) * (cell > p.get("spot_th", 0.5)) * smooth(0.0, 0.25, a + 0.1) * (0.55 + 0.45 * cell)
+            base = base * (1 - m[:, None]) + blue * m[:, None]
+        elif pat == "armor":                                    # Velzard: placas de armadura com bevel e sulcos escuros
+            L = p["plate"]; f = (s / L) % 1.0; band = np.floor(s / L)
+            bev = 0.88 + 0.22 * (1 - f) - 0.25 * smooth(0.82, 0.97, f)
+            side = smooth(0.25, 0.55, a)
+            pl = lerpc(p["dorsal"], p["flank"], side) * bev[:, None]
+            seam = smooth(0.9, 0.99, f) + smooth(0.92, 0.99, 1 - np.abs(np.abs(ang) - 0.9) / 0.9 * 1.0) * 0
+            groove = np.exp(-((np.abs(ang) - 1.15) / 0.06) ** 2)
+            pl = pl * (1 - 0.65 * np.clip(seam + groove, 0, 1))[:, None] + p["seam"] * (0.65 * np.clip(seam + groove, 0, 1))[:, None]
+            base = pl * (0.95 + 0.1 * hash2(band, np.floor(w / 8), 3))[:, None]
+        elif pat == "net":                                      # Velgrynd: rede em losango bem marcada
+            pass
+        col = base * (1 + var)[:, None]
+        # escamas: sombra na sobreposição, sulco escuro, brilho na borda livre
+        ek = p.get("edge", 0.55)
+        if pat != "armor":
+            shade = 0.8 + 0.32 * (1 - gr)
+            col = col * shade[:, None]
+            col = col * (1 - ek * smooth(0.62, 0.97, e))[:, None] + p["edgec"] * (ek * 0.6 * smooth(0.75, 1.0, e))[:, None]
+            col = col + p.get("shine", 0.12) * smooth(0.35, 0.05, e)[:, None] * (1 - gr)[:, None] * (1 - t)[:, None]
+        else:
+            col = col * (0.93 + 0.12 * (1 - gr))[:, None] * (1 - 0.18 * smooth(0.8, 1.0, e))[:, None]
+        # barriga em placas (chevron) — tronco, pescoço, cauda e mandíbula
+        if part in ("body", "neck", "tail", "jaw", "head", "limb") and p.get("belly_from", 0.62) < 1:
+            b0 = p.get("belly_from", 0.62) + (0.08 if part in ("limb", "head") else 0)
+            bm = smooth(b0, b0 + 0.06, a)
+            pw = p["bplate"] * (0.5 if part in ("head", "jaw") else 1.0) * max(0.5, min(1.2, R / 14))
+            k = (s + np.abs(w) * 0.35) / pw; fk = k % 1.0
+            bl = lerpc(belly, p["belly2"], smooth(0.2, 1.0, fk)) * (0.92 + 0.12 * fbm(s * 0.3, w * 0.3, 11))[:, None]
+            seam = smooth(0.84, 0.97, fk) + smooth(0.08, 0.0, fk)
+            bl = bl * (1 - 0.6 * seam)[:, None] + p["bseam"] * (0.6 * seam)[:, None]
+            col = col * (1 - bm[:, None]) + bl * bm[:, None]
+            rim = np.exp(-((a - b0 - 0.03) / 0.02) ** 2)
+            col = col * (1 - 0.5 * rim)[:, None] + p.get("rim", p["bseam"]) * (0.5 * rim)[:, None]
+        # dorso: crista escura
+        col = col * (1 - p.get("ridge", 0.25) * np.exp(-(ang / 0.18) ** 2))[:, None]
+        return np.clip(col, 0, 1)
+
+    def cone(self, z, P, part):
+        p = self.p; a, b = z.get("tip0"), z.get("tip1")
+        if a is None: t = np.zeros(len(P))
+        else:
+            d = b - a; t = np.clip(((P - a) @ d) / max(1e-6, d @ d), 0, 1)
+        c0, c1 = {"claw": (p["claw0"], p["claw1"]), "nail": (p["claw0"], p["claw1"]), "horn": (p["horn0"], p["horn1"]),
+                  "tooth": (p["tooth0"], p["tooth1"]), "spikecone": (p["spike0"], p["spike1"])}[part]
+        col = lerpc(c0, c1, t ** 0.8)
+        if part == "horn":
+            ring = 0.9 + 0.1 * np.cos(t * 60)
+            col = col * ring[:, None]
+        col = col * (0.9 + 0.15 * fbm(P[:, 0] * 0.7, P[:, 1] * 0.7 + P[:, 2] * 0.5, 4))[:, None]
+        return np.clip(col, 0, 1)
+
+    def eye(self, z, P, loc, face, cb):
+        p = self.p; sx, sy, sz = cb.size
+        if face in ("east", "west"): u, v = loc[:, 2] / max(sz, 1e-6) * 2, loc[:, 1] / max(sy, 1e-6) * 2
+        elif face in ("north", "south"): u, v = loc[:, 0] / max(sx, 1e-6) * 2, loc[:, 1] / max(sy, 1e-6) * 2
+        else: u, v = loc[:, 0] / max(sx, 1e-6) * 2, loc[:, 2] / max(sz, 1e-6) * 2
+        r = np.hypot(u, v)
+        col = lerpc(p["eye1"], p["eye0"], np.clip(r, 0, 1))
+        pupil = np.exp(-(u / 0.13) ** 2) * (np.abs(v) < 0.8)
+        col = col * (1 - 0.85 * pupil)[:, None]
+        col = col + 0.35 * np.exp(-((u + 0.3) ** 2 + (v - 0.35) ** 2) / 0.02)[:, None]
+        col = col * (1 - 0.5 * smooth(0.85, 1.0, r))[:, None]
+        return np.clip(col, 0, 1)
+
+    def gem(self, z, P, loc):
+        p = self.p; t = fbm(P[:, 0] * 0.8, P[:, 1] * 0.8 + P[:, 2] * 0.6, 21)
+        col = lerpc(p["gem0"], p["gem1"], t)
+        return np.clip(col, 0, 1)
+
+    # ---- placas (membranas, penas, espinhos, barbatanas, juba)
+    def plate(self, z, P, part):
+        p = self.p; out = np.ones((len(P), 4))
+        L2 = (P - z["pc"]) @ z["pM"]; q = L2[:, :2]
+        ins, dist = poly_inside_dist(q, z["poly"])
+        if part == "membrane":
+            root = z["root2"]; d = q - root; rr = np.hypot(d[:, 0], d[:, 1]); ph = np.arctan2(d[:, 1], d[:, 0])
+            veins = np.zeros(len(P))
+            for a0 in z.get("veins", []):
+                da = np.angle(np.exp(1j * (ph - a0 - 0.05 * np.sin(rr * 0.12))))
+                veins = np.maximum(veins, np.exp(-((da * rr) / (0.55 + rr * 0.006)) ** 2) * smooth(4, 14, rr))
+            fine = fbm(q[:, 0] * 0.12, q[:, 1] * 0.12, 31)
+            ed, _ = voronoi(rr / 26.0, ph * np.maximum(rr, 8) / 9.0, 43)
+            capil = smooth(0.09, 0.0, ed) * smooth(6, 20, rr) * 0.75                                   # veias finas (rede alongada a partir do pulso)
+            col = lerpc(p["mem0"], p["mem1"], np.clip(rr / max(1.0, z.get("span", 100.0)), 0, 1))
+            col = col * (0.9 + 0.2 * fine)[:, None]
+            vm = np.clip(veins + capil * 0.6, 0, 1)
+            col = col * (1 - vm * 0.45)[:, None] + p["vein"] * (vm * 0.45)[:, None]
+            edge = smooth(2.2, 0.3, dist)
+            col = col * (1 - 0.5 * edge)[:, None] + p["vein"] * (0.5 * edge)[:, None]
+            al = p["mem_a"] + (1 - p["mem_a"]) * np.clip(vm * 0.7 + edge, 0, 1)
+            out[:, :3] = np.clip(col, 0, 1); out[:, 3] = np.where(ins, al, 0.0)
+            return out
+        a, b = z.get("axis", (None, None))
+        if a is not None:
+            d3 = b - a; Lx = np.linalg.norm(d3); t = np.clip(((P - a) @ d3) / (Lx * Lx), 0, 1)
+            lat = np.linalg.norm((P - a) - np.outer(((P - a) @ d3) / (Lx * Lx), d3), axis=1)
+        else:
+            t = np.zeros(len(P)); lat = np.zeros(len(P)); Lx = 1
+        key = {"feather": "fea", "plume": "plume", "crest": "crest", "fin": "fin", "spike": "spk", "hair": "hair", "blade": "blade", "scale": "crest"}.get(part, "crest")
+        c0, c1 = p[key + "0"], p[key + "1"]
+        col = lerpc(c0, c1, t ** 0.9)
+        if part in ("feather", "plume", "crest", "hair"):
+            rach = np.exp(-(lat / (0.35 + 0.02 * Lx)) ** 2)
+            barbs = 0.5 + 0.5 * np.cos((t * Lx * 1.6 - lat * 1.3) * 2.2)
+            col = col * (0.85 + 0.18 * barbs)[:, None]
+            col = col * (1 - 0.25 * rach)[:, None] + p[key + "1"] * (0.25 * rach)[:, None] if part != "plume" else col + 0.15 * rach[:, None]
+        if part == "fin":
+            rib = 0.5 + 0.5 * np.cos(lat * 1.6)
+            col = col * (0.85 + 0.2 * rib)[:, None]
+        if part == "blade":
+            col = col * (0.82 + 0.25 * smooth(0, 1, lat / (1 + 0.15 * Lx)))[:, None]
+        edge = smooth(1.1, 0.0, dist)
+        col = col * (1 - p.get("plate_edge", 0.45) * edge)[:, None]
+        out[:, :3] = np.clip(col, 0, 1); out[:, 3] = ins.astype(float)
+        return out
+
+def write_tex(geo, shader, path):
+    dens = pack(geo, TEX, TEX, 2.0)
+    im = paint(geo, TEX, TEX, shader)
+    im.save(path, optimize=True)
+    return dens
+
+# ==================================================================== asas articuladas (úmero -> antebraço -> mão/dedos + membranas)
+def wing(g, side, parent, S, dih, pts, r_arm, claw_len, n_scallop=4, sag=0.16, zone_extra=None):
+    """pts (2D no plano da asa: x para fora, z para trás): E, W, tips[...], X (borda de fuga perto do corpo), B (raiz no corpo).
+    Ossos rb_w{s}_hum (ombro) > rb_w{s}_fore (cotovelo) > rb_w{s}_hand (pulso) > rb_w{s}_f{k} (dedos); membranas em mem_w{s}_*."""
+    sg = 1 if side == "l" else -1
+    ex = V(sg * math.cos(dih * math.pi / 180), math.sin(dih * math.pi / 180), 0); ez = V(0, 0, 1)
+    S = np.asarray(S, float)
+    P = lambda q: S + ex * q[0] + ez * q[1]
+    E, W = P(pts["E"]), P(pts["W"]); tips = [P(t) for t in pts["tips"]]; X = P(pts["X"]); B = P(pts["B"])
+    up = V(0, 1, 0)
+    hum = g.bone(f"rb_w{side}_hum", parent, S); fore = g.bone(f"rb_w{side}_fore", hum, E); hand = g.bone(f"rb_w{side}_hand", fore, W)
+    z = {"part": "limb", "s0": 0}
+    if zone_extra: z.update(zone_extra)
+    mid = lerp(S, E, 0.5) + up * r_arm * 0.4
+    g.tube(hum, S, mid, r_arm * 1.25, r_arm * 1.1, z, dorsal=up, ext=1.0); g.tube(hum, mid, E, r_arm, r_arm * 0.9, z, dorsal=up, ext=0.8)
+    g.tube(fore, E, W, r_arm * 0.78, r_arm * 0.7, z, dorsal=up, ext=0.8)
+    g.tube(hand, W - nz(W - E) * 1.5, W + nz(W - E) * 4, r_arm * 0.9, r_arm * 0.75, z, dorsal=up, octa=True)
+    # garra do polegar no pulso (para a frente e para cima)
+    claw(g, hand, W + V(0, r_arm * 0.4, -r_arm * 0.5), V(0, 0.55, -1), claw_len, max(0.8, r_arm * 0.42), down=V(0, -1, 0.2), bend=55)
+    fingers = []
+    for k, t in enumerate(tips):
+        fb = g.bone(f"rb_w{side}_f{k}", hand, W); fingers.append(fb)
+        m = lerp(W, t, 0.5) + nz(np.cross(ez, t - W) if sg > 0 else np.cross(t - W, ez)) * 0 - ez * np.linalg.norm(t - W) * 0.03
+        rf = r_arm * (0.48 - 0.04 * k)
+        g.tube(fb, W, m, rf, rf * 0.9, {"part": "finger", "s0": 0}, dorsal=up, octa=False, ext=0.5)
+        g.tube(fb, m, t, rf * 0.75, rf * 0.65, {"part": "finger", "s0": 0}, dorsal=up, octa=False, ext=0.5)
+        if k == 0: claw(g, fb, t - nz(t - W) * 1.0, nz(t - W), claw_len * 0.45, rf * 0.55, down=-ez, bend=30)
+    # membranas
+    def scallop(a, b, root, n=n_scallop, sg_=sag):
+        out = []
+        for i in range(1, n):
+            tt = i / n; q = lerp(a, b, tt); out.append(q + (root - q) * sg_ * math.sin(math.pi * tt) * (1 if np.linalg.norm(b - a) > 30 else 0.5))
+        return out
+    mz = {"part": "membrane", "dens": 0.55}
+    span = float(np.linalg.norm(tips[0] - W))
+    def mem(name, par, poly, root, veins):
+        b = g.bone(name, par, g.bones[par]["pivot"])
+        zz = dict(mz); zz.update(root3=root, vein3=veins, span=span)
+        g.plate(b, poly, zz)
+    nt = len(tips)
+    for k in range(nt - 1):
+        a, b = tips[k], tips[k + 1]
+        poly = [W, a] + scallop(a, b, W) + [b]
+        vv = [lerp(a, b, q) for q in (0.2, 0.45, 0.7)] + [a, b]
+        mem(f"mem_w{side}_{k}", fingers[k], poly, W, vv)
+    last = tips[-1]
+    poly = [E, W, last] + scallop(last, X, W, 3, sag * 0.7) + [X]
+    mem(f"mem_w{side}_a", fore, poly, E, [W, last, lerp(last, X, 0.5)])
+    poly = [S, E, X] + scallop(X, B, E, 3, sag * 0.5) + [B]
+    mem(f"mem_w{side}_b", hum, poly, S, [E, X, lerp(X, B, 0.5)])
+    # propatágio (membrana da borda de ataque)
+    fr = [S, lerp(S, E, 0.5) - ez * 4, E, lerp(E, W, 0.5) - ez * 5, W]
+    mem(f"mem_w{side}_p", fore, [E, lerp(E, W, 0.5) - ez * 5, W], E, [W])
+    n = nz(np.cross(ex, ez)); n = -n if n[1] < 0 else n
+    return {"hum": hum, "fore": fore, "hand": hand, "fingers": fingers, "S": S, "E": E, "W": W, "T0": tips[0], "n": n, "sg": sg}
+
+def leg(g, side, parent, pts, radii, toes, toe_len, claw_len, pre="rb_l", part="limb", digit_r=1.6, spread=22, toe_dir=None, foot_up=V(0, 1, 0)):
+    """perna/braço: pts = [raiz, joelho/cotovelo, tornozelo/pulso, (metatarso)], dedos com garras escuras"""
+    names = []; par = parent
+    for i in range(len(pts) - 1):
+        nm = f"{pre}{side}{i}"; g.bone(nm, par, pts[i]); names.append(nm); par = nm
+        rw0, rh0 = radii[i]; rw1, rh1 = radii[i + 1]
+        g.tube(nm, pts[i], pts[i + 1], (rw0 + rw1) / 2, (rh0 + rh1) / 2, {"part": part, "s0": 0}, dorsal=V(0, 0, -1) if abs(nz(pts[i + 1] - pts[i])[2]) < 0.7 else V(0, 1, 0), ext=1.2)
+    foot = f"{pre}{side}f"; g.bone(foot, par, pts[-1]); names.append(foot)
+    base = pts[-1]; fwd = nz(toe_dir if toe_dir is not None else V(0, 0, -1))
+    g.tube(foot, base + V(0, 0.5, 0), base + fwd * toe_len * 0.45 + V(0, -radii[-1][1] * 0.4, 0), radii[-1][0] * 1.05, radii[-1][1] * 0.8, {"part": part, "s0": 0}, dorsal=foot_up)
+    for k in range(toes):
+        a = (k - (toes - 1) / 2) * spread
+        d = rot_axis(V(0, 1, 0), a) @ fwd
+        p0 = base + d * toe_len * 0.35 + V(0, -radii[-1][1] * 0.35, 0)
+        p1 = p0 + d * toe_len * 0.65 + V(0, -radii[-1][1] * 0.3, 0)
+        g.tube(foot, p0, p1, digit_r, digit_r * 0.9, {"part": "toe", "s0": 0}, dorsal=V(0, 1, 0), octa=False, ext=0.4)
+        claw(g, foot, p1 - d * 0.4, d + V(0, 0.15, 0), claw_len, digit_r * 0.75, bend=48)
+    return names
+
+# ==================================================================== cabeças
+def head_western(g, bone, hf, L=40, W=8, Hh=7, snout=0.55, jaw_bone=None, teeth=8, eye_y=4.2, brow=True, part_skin="head", tooth_len=2.4, nose_up=0.0):
+    """crânio + focinho afinando + sobrancelhas + mandíbula (osso próprio) + dentes + olhos + narinas"""
+    zs = {"part": part_skin, "s0": 0}
+    g.tube(bone, hf.p(0, 1, -4), hf.p(0, 1.5, L * 0.32), W, Hh, zs, dorsal=hf.y)
+    g.tube(bone, hf.p(0, 1.2, L * 0.3), hf.p(0, 0.5 + nose_up * 0.5, L * 0.66), W * 0.78, Hh * 0.72, zs, dorsal=hf.y)
+    g.tube(bone, hf.p(0, 0.5 + nose_up * 0.5, L * 0.64), hf.p(0, 0.2 + nose_up, L), W * snout, Hh * 0.55, zs, dorsal=hf.y)
+    if brow:
+        for sx in (1, -1):
+            g.tube(bone, hf.p(sx * W * 0.62, Hh * 0.85, L * 0.06), hf.p(sx * W * 0.5, Hh * 0.75, L * 0.42), 2.0, 1.8, zs, dorsal=hf.y, octa=False)
+            g.tube(bone, hf.p(sx * W * 0.8, -Hh * 0.3, -2), hf.p(sx * W * 0.6, -Hh * 0.35, L * 0.4), 2.4, 2.6, zs, dorsal=hf.y)   # bochechas
+    # palato (visível com a boca aberta)
+    g.tube(bone, hf.p(0, -Hh * 0.55, L * 0.2), hf.p(0, -Hh * 0.5, L * 0.95), W * 0.55, 0.6, {"part": "palate"}, dorsal=hf.y, octa=False)
+    for sx in (1, -1):
+        g.box(bone, hf.p(sx * W * 0.72, eye_y, L * 0.3), np.column_stack([hf.x, hf.y, hf.f]) if sx > 0 else np.column_stack([-hf.x, hf.y, -hf.f]),
+              (1.0, 2.4, 4.6), {"part": "eye"})
+        g.box(bone, hf.p(sx * W * snout * 0.55, 0.4 + nose_up + Hh * 0.45, L * 0.96), np.column_stack([hf.x, hf.y, hf.f]), (1.2, 0.8, 1.6), {"part": "nostril"})
+        for k in range(teeth):
+            zt = L * (0.3 + 0.68 * k / max(1, teeth - 1))
+            tl = tooth_len * (1.3 if k == teeth - 2 else 1.0)
+            horn(g, bone, hf.p(sx * W * (0.58 - 0.2 * k / teeth), -Hh * 0.45, zt), -hf.y + hf.f * 0.1, tl, 0.55, part="tooth", n=1)
+    jb = jaw_bone
+    if jb:
+        g.tube(jb, hf.p(0, -Hh * 0.6, 0), hf.p(0, -Hh * 0.85, L * 0.55), W * 0.72, 2.2, {"part": "jaw", "s0": 0}, dorsal=hf.y)
+        g.tube(jb, hf.p(0, -Hh * 0.85, L * 0.53), hf.p(0, -Hh * 0.7 + nose_up * 0.3, L * 0.97), W * 0.5, 1.7, {"part": "jaw", "s0": 0}, dorsal=hf.y)
+        g.tube(jb, hf.p(0, -Hh * 0.55, L * 0.15), hf.p(0, -Hh * 0.5, L * 0.9), W * 0.45, 0.5, {"part": "mouth"}, dorsal=hf.y, octa=False)
+        for sx in (1, -1):
+            for k in range(teeth - 2):
+                zt = L * (0.36 + 0.58 * k / max(1, teeth - 3))
+                horn(g, jb, hf.p(sx * W * (0.4 - 0.12 * k / teeth), -Hh * 0.5, zt), hf.y + hf.f * 0.05, tooth_len * 0.85, 0.5, part="tooth", n=1)
+
+def body_tubes(g, bone, ctrl, radii, part="body", up=V(0, 1, 0), s0=0.0, n=None):
+    pts = catmull(ctrl, n or (len(ctrl) - 1) * 2)
+    rr = np.interp(np.linspace(0, 1, len(pts)), np.linspace(0, 1, len(radii)), [r[0] for r in radii])
+    rh = np.interp(np.linspace(0, 1, len(pts)), np.linspace(0, 1, len(radii)), [r[1] for r in radii])
+    ups = transport(pts, up); s = s0
+    for i in range(len(pts) - 1):
+        g.tube(bone, pts[i], pts[i + 1], (rr[i] + rr[i + 1]) / 2, (rh[i] + rh[i + 1]) / 2, {"part": part, "s0": s}, dorsal=(ups[i] + ups[i + 1]) / 2, ext=1.0)
+        s += float(np.linalg.norm(pts[i + 1] - pts[i]))
+    return pts, ups, s
+
+def spine_chain(g, prefix, parent, ctrl, nseg, radii, part, up0=V(0, 1, 0), s0=0.0, sub=2, ext=0.8):
+    """cadeia de nseg ossos, cada um com 'sub' tubos (curva suave)"""
+    pts = catmull(ctrl, nseg * sub)
+    rr = np.interp(np.linspace(0, 1, len(pts)), np.linspace(0, 1, len(radii)), [r[0] for r in radii])
+    rh = np.interp(np.linspace(0, 1, len(pts)), np.linspace(0, 1, len(radii)), [r[1] for r in radii])
+    ups = transport(pts, up0); names = []; par = parent; s = s0; bone_pts = []
+    for i in range(nseg):
+        nm = f"{prefix}{i}"; g.bone(nm, par, pts[i * sub]); names.append(nm); par = nm; bone_pts.append(pts[i * sub])
+        for j in range(sub):
+            k = i * sub + j
+            g.tube(nm, pts[k], pts[k + 1], (rr[k] + rr[k + 1]) / 2, (rh[k] + rh[k + 1]) / 2, {"part": part, "s0": s}, dorsal=(ups[k] + ups[k + 1]) / 2, ext=ext)
+            s += float(np.linalg.norm(pts[k + 1] - pts[k]))
+    return names, pts, ups, rr, rh, s
+
+# ==================================================================== VELDANAVA (ocidental, quadrúpede, crista de penas)
+PAL_VELDANAVA = dict(
+    dorsal=C("#1f5584"), flank=C("#3f93bd"), belly=C("#f3d6c6"), belly2=C("#dcb0a0"), bseam=C("#8c5c58"), rim=C("#355f82"), edgec=C("#10263e"),
+    scale=3.4, bplate=6.5, belly_from=0.6, var=0.16, edge=0.62, shine=0.16, ridge=0.25,
+    claw0=C("#3a3640"), claw1=C("#15131a"), horn0=C("#2d6c9a"), horn1=C("#b9e2f2"), tooth0=C("#ece6d4"), tooth1=C("#fffdf6"), spike0=C("#1f4f7a"), spike1=C("#9fd6ee"),
+    mem0=C("#8fbfdf"), mem1=C("#c2dcf0"), vein=C("#3d6f9c"), mem_a=0.55, eye0=C("#e8f6ff"), eye1=C("#7fd8ff"), mouth=C("#5c1f2a"),
+    crest0=C("#174a78"), crest1=C("#7ccbe8"), fea0=C("#1d5a8a"), fea1=C("#8ad3ef"), plume0=C("#ffffff"), plume1=C("#ffffff"),
+    fin0=C("#1f5584"), fin1=C("#8ad3ef"), spk0=C("#1a4670"), spk1=C("#9adcf2"), hair0=C("#1b4f7e"), hair1=C("#8ad3ef"), blade0=C("#1f5584"), blade1=C("#bfe8f6"),
+    gem0=C("#ffd34d"), gem1=C("#fff3b0"), plate=10, seam=C("#10263e"))
+
+def build_veldanava():
+    g = Geo("geometry.etheria_ref_veldanava"); info = {"kind": "western"}
+    g.bone("rb_root", None, (0, 56, 0)); g.bone("rb_body", "rb_root", (0, 56, 0)); info["ground_drop"] = 30
+    g.bone("rb_chest", "rb_body", (0, 58, -14)); g.bone("rb_hips", "rb_body", (0, 58, 16))
+    # tronco: peito fundo, barriga pendente, quadril
+    body_tubes(g, "rb_hips", [(0, 60, 40), (0, 58, 24), (0, 55, 8)], [(15, 17), (19, 22), (22, 26)], s0=0)
+    body_tubes(g, "rb_chest", [(0, 55, 8), (0, 55, -10), (0, 58, -28), (0, 64, -40)], [(22, 26), (22, 28), (19, 25), (14, 18)], s0=32)
+    for sx in (1, -1):   # musculatura: ombros e coxas
+        g.tube("rb_chest", V(sx * 13, 62, -24), V(sx * 16, 46, -30), 9, 10, {"part": "body", "s0": 0}, dorsal=V(sx, 0.4, 0))
+        g.tube("rb_hips", V(sx * 13, 62, 26), V(sx * 17, 44, 20), 11, 12, {"part": "body", "s0": 0}, dorsal=V(sx, 0.4, 0))
+    # pescoço em arco (6 ossos), pendendo para a cabeça
+    neck_ctrl = [(0, 64, -38), (0, 84, -46), (0, 108, -44), (0, 130, -48), (0, 145, -60), (0, 147, -76), (0, 138, -90), (0, 122, -98), (0, 106, -104)]
+    nk, npts, nups, nrr, nrh, s = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 6, [(14, 16), (12.5, 14), (11, 12), (10, 10.5), (9, 9.5), (8, 8.5)], "neck", up0=V(0, 0.3, 1), sub=3)
+    # cabeça apontando para baixo e para a frente
+    hd = npts[-1]; fwd = nz(npts[-1] - npts[-3]); fwd = nz(fwd + V(0, 0, -0.35))
+    g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
+    hf = HF(hd + fwd * 2, fwd, nz(np.cross(np.cross(fwd, nups[-1]), fwd) * -1 if False else nups[-1]))
+    head_western(g, "rb_head", hf, L=36, W=7.5, Hh=6.5, snout=0.5, jaw_bone="rb_jaw", teeth=7, eye_y=3.8)
+    # crista de penas/espinhos: cabeça + pescoço (fileira central + laterais abertas) + dorso + cauda
+    def crest_row(bone, p, d_back, up, L, Wd, splay, n_side=1, part="crest", shape="leaf"):
+        g.blade(bone, p + up * 1.0, p + d_back * L * 0.75 + up * L * 0.7, Wd, {"part": part}, up=d_back, shape=shape)
+        for sx in (1, -1):
+            for k in range(n_side):
+                side = nz(np.cross(d_back, up)) * sx
+                q = p + side * (2.5 + 2.5 * k) - up * (1.5 * k)
+                tip = q + d_back * L * 0.8 + up * L * (0.45 - 0.15 * k) + side * L * splay * (1 + 0.5 * k)
+                g.blade(bone, q, tip, Wd * 0.85, {"part": part}, up=nz(side + d_back * 0.3), shape=shape)
+    for sx in (1, -1):   # coroa de penas atrás do crânio e nas bochechas
+        for k in range(5):
+            q = hf.p(sx * (2 + k * 1.5), 5.5 - k * 1.4, 2 - k * 1.2)
+            tip = q - hf.f * (22 + 3 * k) + hf.y * (8 - 3 * k) + hf.x * sx * (7 + 3 * k)
+            g.blade("rb_head", q, tip, 6.0, {"part": "crest"}, up=hf.x * sx, shape="leaf")
+        for k in range(3):
+            q = hf.p(sx * 7, -2 - k * 1.5, 6 - k * 3)
+            g.blade("rb_head", q, q - hf.f * 14 + hf.x * sx * 6 - hf.y * 3, 4.5, {"part": "crest"}, up=hf.x * sx, shape="leaf")
+    for k in range(3):
+        g.blade("rb_head", hf.p(0, 6.5, 10 - k * 6), hf.p(0, 13 - k, -14 - k * 6), 6.5, {"part": "crest"}, up=-hf.f)
+    for i, nb in enumerate(nk):
+        for j in range(3):
+            k = i * 3 + j; p = npts[k]; d = nz(npts[k] - npts[min(k + 1, len(npts) - 1)]) if k < len(npts) - 1 else nz(npts[k - 1] - npts[k])
+            up = nups[k]; r = nrh[k]
+            crest_row(nb, p + up * (r * 0.75), nz(d * 0.75 + up * 0.1), up, 21 - i * 1.0, 7.0, 0.6, n_side=2 if j != 1 else 1)
+    for z0 in (-30, -16, -2, 12, 26):   # espinhos baixos no dorso
+        y = 82 if z0 < 0 else 80
+        g.blade("rb_chest" if z0 < 8 else "rb_hips", V(0, y - 4, z0), V(0, y + 6, z0 + 10), 6, {"part": "spike"}, up=V(0, 0, 1), shape="spike")
+    # cauda longa (12 ossos), curvando para o lado e descendo ao chão
+    tail_ctrl = [(0, 60, 38), (2, 54, 62), (8, 42, 86), (18, 30, 108), (30, 20, 128), (40, 12, 148), (44, 8, 168), (40, 6, 188), (28, 5, 204), (12, 5, 214)]
+    tk, tpts, tups, trr, trh, _ = spine_chain(g, "rb_tail", "rb_hips", tail_ctrl, 12, [(14, 15), (11, 12), (8, 9), (6, 6.5), (4, 4.3), (2.4, 2.6), (1.4, 1.5)], "tail", up0=V(0, 1, 0))
+    for i, tb in enumerate(tk):
+        for j in range(2):
+            k = i * 2 + j; p = tpts[k]; d = nz(tpts[k + 1] - tpts[k]); up = tups[k]; r = trh[k]
+            Lc = 7 + 5 * (i / 11) if i > 2 else 6
+            crest_row(tb, p + up * r * 0.8, nz(d + up * 0.1), up, Lc, 4.2, 0.6, n_side=1 if i < 7 else 2)
+    # pernas
+    for sx, sd in ((1, "l"), (-1, "r")):
+        leg(g, sd, "rb_chest", [V(sx * 17, 54, -28), V(sx * 22, 30, -22), V(sx * 21, 10, -27)], [(8.5, 9), (6.5, 7), (5, 5.2)], 4, 11, 5.5, pre="rb_a", spread=20)
+        leg(g, sd, "rb_hips", [V(sx * 18, 56, 22), V(sx * 24, 32, 10), V(sx * 22, 16, 30), V(sx * 22, 5, 26)], [(10, 11), (7, 7.5), (5.2, 5.5), (4.6, 4.8)], 4, 12, 6, pre="rb_g", spread=20)
+    # asas grandes
+    W2 = {"E": (52, -6), "W": (118, 4), "tips": [(222, 40), (205, 112), (156, 150), (100, 148)], "X": (52, 108), "B": (4, 66)}
+    wings = {}
+    for sd in ("l", "r"):
+        sx = 1 if sd == "l" else -1
+        wings[sd] = wing(g, sd, "rb_chest", V(sx * 14, 78, -18), 14, W2, 5.2, 12)
+    info.update(neck=nk, neck_pts=npts[::3], head_fwd=fwd, head_up=nups[-1], tail=tk, tail_pts=tpts[::2], wings=wings, quad=True)
+    return g, info
+
+# ==================================================================== animações (Molang: só anim_time / is_on_ground / modified_move_speed / property + math)
+from dragon_kit import bed_from_M, M_bed
+T = "query.anim_time"
+FLY = "query.property('etheria:fly')"
+BANK = "query.property('etheria:bank')"
+MV = "math.min(1, query.modified_move_speed * 3)"
+
+def rot_between(a, b):
+    a = nz(a); b = nz(b); v = np.cross(a, b); c = float(a @ b)
+    if np.linalg.norm(v) < 1e-8: return np.eye(3) if c > 0 else rot_axis(np.cross(a, [1, 0, 0]) if abs(a[0]) < 0.9 else np.cross(a, [0, 1, 0]), 180)
+    return rot_axis(v, math.degrees(math.atan2(np.linalg.norm(v), c)))
+
+def frame_rot(d0, n0, e, m):
+    d0 = nz(d0); n0 = nz(n0 - d0 * (n0 @ d0)); e = nz(e); m = nz(np.asarray(m, float) - e * (np.asarray(m, float) @ e))
+    F0 = np.column_stack([d0, n0, np.cross(d0, n0)]); F1 = np.column_stack([e, m, np.cross(e, m)])
+    return F1 @ F0.T
+
+def chain_targets(pts, dirs, R0=np.eye(3)):
+    """rotação local (euler Bedrock) de cada osso da cadeia para que o segmento i aponte para dirs[i] (R0 = rotação do pai)"""
+    out = []; Rp = R0
+    for i in range(len(pts) - 1):
+        d = Rp @ nz(pts[i + 1] - pts[i])               # direção atual (já girada pelos pais)
+        Rw = rot_between(d, dirs[i]) @ Rp
+        out.append(bed_from_M(Rp.T @ Rw)); Rp = Rw
+    return out, Rp
+
+def fx(v):
+    if isinstance(v, str): return v
+    return round(float(v), 2)
+
+class AB:
+    """acumula termos por osso/canal e gera o JSON da animação"""
+    def __init__(self): self.b = {}
+    def add(self, bone, rot=None, pos=None):
+        e = self.b.setdefault(bone, {"rotation": [[], [], []], "position": [[], [], []]})
+        for ch, val in (("rotation", rot), ("position", pos)):
+            if val is None: continue
+            for i in range(3):
+                x = val[i]
+                if isinstance(x, str) or abs(x) > 1e-3: e[ch][i].append(x)
+        return self
+    def json(self, length=3600, loop=True, hold=False):
+        bones = {}
+        for bn, e in self.b.items():
+            out = {}
+            for ch in ("rotation", "position"):
+                if not any(e[ch]): continue
+                axes = []
+                for terms in e[ch]:
+                    k = sum(t for t in terms if not isinstance(t, str)); xs = [t for t in terms if isinstance(t, str)]
+                    if not xs: axes.append(round(k, 2)); continue
+                    expr = " + ".join(f"({x})" if ("+" in x or "-" in x[1:]) and len(xs) + (abs(k) > 1e-3) > 1 else x for x in xs)
+                    if abs(k) > 1e-3: expr = f"{round(k, 2)} + {expr}"
+                    axes.append(expr)
+                out[ch] = axes
+            if out: bones[bn] = out
+        a = {"animation_length": length, "bones": bones}
+        if hold: a["loop"] = "hold_on_last_frame"
+        elif loop: a["loop"] = True
+        return a
+
+def S_(freq, ph=0, amp=1.0, t=T):
+    """amp * sen(t*freq + ph) (graus/s)"""
+    if abs(amp) < 1e-3: return 0
+    return f"math.sin({t} * {round(freq, 1)} + {round(ph, 1)}) * {round(amp, 2)}"
+def ease(a, b): return f"math.clamp(({T} - {a}) / {round(b - a, 3)}, 0, 1)"
+def bell(a, b): return f"math.sin(180 * {ease(a, b)})"
+def sm(a, b): return f"((1 - math.cos(180 * {ease(a, b)})) / 2)"
+def mul(k, e): return f"{round(k, 2)} * {e}"
+
+def wing_pose(w, he, hm, fe, fm, hae, ham):
+    """eulers (úmero, antebraço, mão) para que úmero/antebraço/mão apontem para he/fe/hae com a normal da asa hm/fm/ham"""
+    n = w["n"]
+    Rh = frame_rot(w["E"] - w["S"], n, he, hm); Rf = frame_rot(w["W"] - w["E"], n, fe, fm); Rw = frame_rot(w["T0"] - w["W"], n, hae, ham)
+    return bed_from_M(Rh), bed_from_M(Rh.T @ Rf), bed_from_M(Rf.T @ Rw)
+
+def wing_folded(w, lift=1.0):
+    """asa erguida e meio aberta (como a referência): pulso no alto, dedos descendo para trás"""
+    sg = w["sg"]
+    he = nz(V(sg * 0.55, 0.62 * lift + 0.1, 0.3)); fe = nz(V(sg * 0.12, 0.98, -0.22)); hae = nz(V(sg * 0.05, 0.25, 1.0))
+    m = V(-sg, -0.05, 0)
+    return wing_pose(w, he, m, fe, m, hae, m)
+
+def wing_tucked(w):
+    """asa recolhida junto ao corpo (mergulho)"""
+    sg = w["sg"]
+    he = nz(V(sg * 0.6, 0.35, 0.75)); fe = nz(V(sg * 0.25, 0.15, -1.0)); hae = nz(V(sg * 0.15, -0.1, 1.0))
+    m = nz(V(sg * 0.3, 1, 0))
+    return wing_pose(w, he, m, fe, m, hae, m)
+
+def add_wing(ab, w, eul, k=1.0):
+    for b, e in zip((w["hum"], w["fore"], w["hand"]), eul): ab.add(b, rot=tuple(x * k if not isinstance(x, str) else x for x in e))
+
+def flap(ab, w, freq, amp, sweep=0.0, ph=0.0, t=T):
+    """batida articulada: úmero conduz, antebraço e mão atrasam (onda), dedos abrem no golpe para baixo"""
+    sg = w["sg"]
+    ab.add(w["hum"], rot=(S_(freq, ph + 90, amp * 0.12, t), S_(freq, ph + 90, -sg * sweep, t), S_(freq, ph, -sg * amp, t)))
+    ab.add(w["fore"], rot=(0, S_(freq, ph + 30, sg * sweep * 0.8, t), S_(freq, ph - 40, -sg * amp * 0.55, t)))
+    ab.add(w["hand"], rot=(S_(freq, ph - 60, amp * 0.1, t), S_(freq, ph - 20, sg * sweep * 0.6, t), S_(freq, ph - 75, -sg * amp * 0.45, t)))
+
+def neck_pose(info, dirs, head_dir, R0=np.eye(3)):
+    eul, Rp = chain_targets(info["neck_pts"], dirs, R0)
+    f = Rp @ info["head_fwd"]; Rh = rot_between(f, head_dir) @ Rp
+    return eul, bed_from_M(Rp.T @ Rh)
+
+def tail_line(info, d0, bend=(0, 0, 0)):
+    """direções da cauda: começa em d0 e curva aos poucos (bend = graus por osso em torno de Y, X)"""
+    n = len(info["tail"]); out = []; d = nz(d0)
+    for i in range(n):
+        out.append(d); d = rot_axis(V(0, 1, 0), bend[0]) @ d; d = rot_axis(V(1, 0, 0), bend[1]) @ d
+    return out
+
+def anims_western(name, info):
+    A = {}; biped = info.get("biped", False)
+    nk, tk, W = info["neck"], info["tail"], info["wings"]
+    legsF = [("rb_al", 1), ("rb_ar", -1)]; legsH = [("rb_gl", 1), ("rb_gr", -1)]
+    # ------------------------------------------------ idle: respira, pescoço oscila, cabeça olha em volta, cauda balança, asas erguidas
+    ab = AB()
+    ab.add("rb_body", pos=(0, S_(80, 0, 0.8), 0))
+    ab.add("rb_chest", rot=(S_(80, 0, -1.6), 0, 0))
+    for i, b in enumerate(nk): ab.add(b, rot=(S_(80, -30 - i * 20, 1.4), S_(23, i * 25, 2.2), 0))
+    ab.add("rb_head", rot=(S_(31, 40, 4), S_(17, 0, 14) + " + " + S_(43, 60, 4), S_(29, 0, 3)))
+    ab.add("rb_jaw", rot=(f"math.pow(math.max(0, math.sin({T} * 37)), 6) * 16", 0, 0))
+    for i, b in enumerate(tk): ab.add(b, rot=(S_(60, -i * 25, 0.8 + 0.1 * i), S_(55, -i * 28, 2 + 0.35 * i), 0))
+    for sd, w in W.items():
+        add_wing(ab, w, wing_folded(w))
+        ab.add(w["hum"], rot=(0, 0, S_(80, 20, -w["sg"] * 2.5)))
+        ab.add(w["hand"], rot=(0, 0, S_(80, -20, -w["sg"] * 3)))
+    if biped:
+        for b, sg in legsF: ab.add(b + "0", rot=(S_(80, 0, 3), 0, S_(80, 0, -sg * 2))); ab.add(b + "1", rot=(S_(80, 40, -4), 0, 0)); ab.add(b + "f", rot=(S_(90, sg * 60, 8), 0, 0))
+    A["idle"] = ab.json()
+    # ------------------------------------------------ andar (peso por modified_move_speed no controlador)
+    ab = AB(); f = 300 if not biped else 260
+    ab.add("rb_body", pos=(0, f"math.abs(math.sin({T} * {f})) * -1.6", 0), rot=(0, S_(f / 2, 0, 3), S_(f / 2, 90, 2)))
+    for i, b in enumerate(nk): ab.add(b, rot=(S_(f, 60 + i * 15, 1.5), S_(f / 2, i * 20, -1.5), 0))
+    for i, b in enumerate(tk): ab.add(b, rot=(0, S_(f / 2, -i * 30, 3 + 0.5 * i), 0))
+    if not biped:
+        for (b, sg), ph in zip(legsF, (0, 180)):
+            ab.add(b + "0", rot=(S_(f, ph, 24), 0, 0)); ab.add(b + "1", rot=(f"math.max(0, math.sin({T} * {f} + {ph + 90})) * -30", 0, 0)); ab.add(b + "f", rot=(S_(f, ph + 140, 18), 0, 0))
+        for (b, sg), ph in zip(legsH, (180, 0)):
+            ab.add(b + "0", rot=(S_(f, ph, 22), 0, 0)); ab.add(b + "1", rot=(f"math.max(0, math.sin({T} * {f} + {ph + 90})) * 26", 0, 0)); ab.add(b + "2", rot=(S_(f, ph + 60, -14), 0, 0)); ab.add(b + "f", rot=(S_(f, ph + 140, 16), 0, 0))
+    else:
+        for (b, sg), ph in zip(legsH, (0, 180)):
+            ab.add(b + "0", rot=(S_(f, ph, 26), 0, 0)); ab.add(b + "1", rot=(f"math.max(0, math.sin({T} * {f} + {ph + 90})) * 30", 0, 0)); ab.add(b + "2", rot=(S_(f, ph + 60, -16), 0, 0)); ab.add(b + "f", rot=(S_(f, ph + 140, 18), 0, 0))
+        for (b, sg), ph in zip(legsF, (180, 0)):
+            ab.add(b + "0", rot=(S_(f, ph, 18), 0, 0)); ab.add(b + "1", rot=(S_(f, ph + 60, -12), 0, 0))
+    for sd, w in W.items(): ab.add(w["hum"], rot=(0, 0, S_(f, 0, -w["sg"] * 3)))
+    A["walk"] = ab.json()
+    # ------------------------------------------------ voo: pose base (pescoço esticado, pernas recolhidas, cauda reta) + batida articulada
+    def fly_base(ab, pitch, neck_up=0.3, legs_tuck=1.0):
+        ab.add("rb_root", pos=(0, S_(70, 0, 3), 0), rot=(pitch, 0, f"-14 * {BANK} + " + S_(25, 0, 3)))
+        dirs = [nz(V(0, neck_up + 0.12 - 0.06 * i, -1)) for i in range(len(nk))]
+        eul, he = neck_pose(info, dirs, nz(V(0, -0.15, -1)))
+        for i, (b, e) in enumerate(zip(nk, eul)): ab.add(b, rot=e); ab.add(b, rot=(S_(90, -i * 30, 1.5), S_(36, -i * 25, 2.5), 0))
+        ab.add("rb_head", rot=he); ab.add("rb_head", rot=(S_(90, -200, 2), f"-6 * {BANK}", 0))
+        teul, _ = chain_targets(info["tail_pts"], tail_line(info, V(0, -0.1, 1), (0, -1.0)))
+        for i, (b, e) in enumerate(zip(tk, teul)): ab.add(b, rot=e); ab.add(b, rot=(S_(90, -i * 30 - 60, 1.5 + 0.2 * i), S_(45, -i * 30, 2.2 + 0.45 * i) + f" + {BANK} * {round(1.5 + 0.2 * i, 2)}", 0))
+        if not biped:
+            for b, sg in legsF: ab.add(b + "0", rot=(55 * legs_tuck, 0, 0)); ab.add(b + "1", rot=(-70 * legs_tuck, 0, 0)); ab.add(b + "f", rot=(40 * legs_tuck, 0, 0))
+        else:
+            for b, sg in legsF: ab.add(b + "0", rot=(-25 * legs_tuck, 0, -sg * 10)); ab.add(b + "1", rot=(-55 * legs_tuck, 0, 0)); ab.add(b + "f", rot=(30, 0, 0))
+        for b, sg in legsH: ab.add(b + "0", rot=(60 * legs_tuck, 0, 0)); ab.add(b + "1", rot=(-20 * legs_tuck, 0, 0)); ab.add(b + "2", rot=(-35 * legs_tuck, 0, 0)); ab.add(b + "f", rot=(70 * legs_tuck, 0, 0))
+    torso_pitch = 0 if not biped else 28     # Veldora (bípede) inclina o tronco para voar na horizontal
+    ab = AB(); fly_base(ab, -18 + torso_pitch, 0.45, 0.6)                                    # pairar: corpo mais em pé, batidas fundas
+    for sd, w in W.items(): flap(ab, w, 400, 42, 18)
+    ab.add("rb_root", pos=(0, S_(400, -90, 2.5), 0)); A["fly_hover"] = ab.json()
+    ab = AB(); fly_base(ab, -24 + torso_pitch, 0.5, 0.9)                                     # subir
+    for sd, w in W.items(): flap(ab, w, 430, 46, 14)
+    ab.add("rb_root", pos=(0, S_(430, -90, 2.5), 0)); A["fly_rise"] = ab.json()
+    ab = AB(); fly_base(ab, 2 + torso_pitch, 0.3, 1.0)                                        # planar: asas abertas, ondulação lenta
+    for sd, w in W.items():
+        flap(ab, w, 110, 6, 3)
+        ab.add(w["hum"], rot=(0, 0, -w["sg"] * 6))
+    A["fly_glide"] = ab.json()
+    ab = AB(); fly_base(ab, 30 + torso_pitch, 0.1, 1.0)                                       # mergulho: asas recolhidas
+    for sd, w in W.items():
+        add_wing(ab, w, wing_tucked(w)); flap(ab, w, 600, 3, 2)
+    A["fly_dive"] = ab.json()
+    # ------------------------------------------------ decolar / pousar (uma vez ao mudar de estado)
+    ab = AB()
+    ab.add("rb_body", pos=(0, f"-10 * {bell(0, 0.35)} + 4 * {bell(0.3, 0.8)}", 0))
+    for b, sg in legsH: ab.add(b + "0", rot=(f"-30 * {bell(0, 0.35)}", 0, 0)); ab.add(b + "1", rot=(f"40 * {bell(0, 0.35)}", 0, 0))
+    for sd, w in W.items():
+        ab.add(w["hum"], rot=(0, 0, f"{-w['sg'] * 50} * {bell(0, 0.3)} + {w['sg'] * 40} * {bell(0.3, 0.7)}"))
+        ab.add(w["fore"], rot=(0, 0, f"{-w['sg'] * 30} * {bell(0.05, 0.35)} + {w['sg'] * 25} * {bell(0.35, 0.75)}"))
+    A["lift"] = ab.json(0.8, loop=False)
+    ab = AB()
+    ab.add("rb_body", pos=(0, f"-8 * {bell(0, 0.6)}", 0)); ab.add("rb_chest", rot=(f"6 * {bell(0, 0.6)}", 0, 0))
+    for b, sg in legsH: ab.add(b + "0", rot=(f"-22 * {bell(0, 0.6)}", 0, 0)); ab.add(b + "1", rot=(f"34 * {bell(0, 0.6)}", 0, 0)); ab.add(b + "2", rot=(f"-14 * {bell(0, 0.6)}", 0, 0))
+    for sd, w in W.items(): ab.add(w["hum"], rot=(0, 0, f"{-w['sg'] * 35} * {bell(0, 0.5)}"))
+    for i, b in enumerate(tk): ab.add(b, rot=(f"{-3 if i < 4 else 2} * {bell(0.05, 0.6)}", 0, 0))
+    A["land"] = ab.json(0.8, loop=False)
+    # ------------------------------------------------ ataques (somam-se à locomoção)
+    ab = AB()                                                                      # mordida: recua e dá o bote
+    for i, b in enumerate(nk): ab.add(b, rot=(f"-9 * {bell(0, 0.28)} + 16 * {bell(0.22, 0.55)}", 0, 0))
+    ab.add("rb_head", rot=(f"-14 * {bell(0, 0.28)} + 6 * {bell(0.25, 0.55)}", 0, 0)); ab.add("rb_jaw", rot=(f"42 * {bell(0.08, 0.42)}", 0, 0))
+    ab.add("rb_chest", rot=(f"-4 * {bell(0, 0.28)} + 5 * {bell(0.22, 0.55)}", 0, 0))
+    A["bite"] = ab.json(0.7, loop=False)
+    ab = AB()                                                                      # garra: ergue o membro dianteiro e golpeia
+    b, sg = legsF[0]
+    if not biped:
+        ab.add("rb_chest", rot=(f"-12 * {bell(0, 0.6)}", f"8 * {bell(0, 0.6)}", 0)); ab.add("rb_body", pos=(0, f"5 * {bell(0, 0.6)}", 0))
+        ab.add(b + "0", rot=(f"-75 * {bell(0, 0.32)} + 45 * {bell(0.28, 0.6)}", 0, f"-10 * {bell(0, 0.6)}")); ab.add(b + "1", rot=(f"-30 * {bell(0, 0.32)} + 20 * {bell(0.3, 0.6)}", 0, 0))
+        ab.add(b + "f", rot=(f"40 * {bell(0.25, 0.55)}", 0, 0))
+    else:
+        for (bb, s_), d in zip(legsF, (0, 0.12)):
+            ab.add(bb + "0", rot=(f"-95 * {bell(d, d + 0.3)} + 40 * {bell(d + 0.25, d + 0.55)}", 0, f"{-s_ * 25} * {bell(d, d + 0.5)}")); ab.add(bb + "1", rot=(f"-35 * {bell(d, d + 0.3)}", 0, 0))
+            ab.add(bb + "f", rot=(f"45 * {bell(d + 0.2, d + 0.5)}", 0, 0))
+        ab.add("rb_chest", rot=(f"6 * {bell(0.2, 0.6)}", f"-14 * {bell(0, 0.3)} + 18 * {bell(0.25, 0.6)}", 0))
+    ab.add("rb_head", rot=(f"-8 * {bell(0, 0.5)}", 0, 0)); ab.add("rb_jaw", rot=(f"20 * {bell(0, 0.5)}", 0, 0))
+    A["claw"] = ab.json(0.7, loop=False)
+    ab = AB()                                                                      # chicote de cauda: o corpo gira e a cauda varre
+    ab.add("rb_body", rot=(0, f"-28 * {bell(0, 1.0)}", 0))
+    for i, b in enumerate(tk): ab.add(b, rot=(0, f"(-10 + {round(1.5 * i, 1)}) * {bell(0, 0.35)} + {round(10 + 1.2 * i, 1)} * {bell(0.3, 0.9)}", 0))
+    for i, b in enumerate(nk): ab.add(b, rot=(0, f"8 * {bell(0, 1.0)}", 0))
+    A["tail"] = ab.json(1.0, loop=False)
+    ab = AB()                                                                      # rugido: peito sobe, cabeça para trás, boca escancarada, asas abertas
+    ab.add("rb_chest", rot=(f"-12 * {bell(0, 1.4)}", 0, 0)); ab.add("rb_body", pos=(0, f"4 * {bell(0, 1.4)}", 0))
+    for i, b in enumerate(nk): ab.add(b, rot=(f"-7 * {bell(0, 1.4)}", f"math.sin({T} * 1100) * 1.2 * {bell(0.2, 1.3)}", 0))
+    ab.add("rb_head", rot=(f"-30 * {bell(0, 1.4)}", 0, f"math.sin({T} * 1400) * 2.5 * {bell(0.2, 1.3)}")); ab.add("rb_jaw", rot=(f"55 * {bell(0.1, 1.3)}", 0, 0))
+    for sd, w in W.items(): ab.add(w["hum"], rot=(0, f"{w['sg'] * 12} * {bell(0, 1.4)}", f"{w['sg'] * 18} * {bell(0, 1.4)}")); ab.add(w["hand"], rot=(0, f"{-w['sg'] * 20} * {bell(0, 1.4)}", 0))
+    A["roar"] = ab.json(1.4, loop=False)
+    ab = AB()                                                                      # sopro: empina, cabeça para trás, depois estende e solta (boca aberta)
+    ab.add("rb_chest", rot=(f"-14 * {bell(0, 0.6)} + 6 * {bell(0.5, 1.6)}", 0, 0)); ab.add("rb_body", pos=(0, f"5 * {bell(0, 0.6)}", 0))
+    for i, b in enumerate(nk): ab.add(b, rot=(f"-12 * {bell(0, 0.6)} + 13 * {sm(0.45, 0.65)} * (1 - {sm(1.3, 1.6)})", 0, 0))
+    ab.add("rb_head", rot=(f"-35 * {bell(0, 0.6)} + 10 * {sm(0.45, 0.65)} * (1 - {sm(1.3, 1.6)})", 0, f"math.sin({T} * 1500) * 1.5 * {sm(0.6, 0.7)} * (1 - {sm(1.3, 1.6)})"))
+    ab.add("rb_jaw", rot=(f"18 * {bell(0, 0.5)} + 48 * {sm(0.45, 0.6)} * (1 - {sm(1.35, 1.6)})", 0, 0))
+    for sd, w in W.items(): ab.add(w["hum"], rot=(0, 0, f"{w['sg'] * 14} * {bell(0, 1.6)}"))
+    A["breath"] = ab.json(1.6, loop=False)
+    ab = AB()                                                                      # dano
+    ab.add("rb_body", rot=(f"-5 * {bell(0, 0.4)}", 0, f"5 * {bell(0, 0.4)}"), pos=(0, 0, f"3 * {bell(0, 0.4)}"))
+    ab.add("rb_head", rot=(f"-18 * {bell(0, 0.4)}", f"12 * {bell(0, 0.4)}", 0)); ab.add("rb_jaw", rot=(f"25 * {bell(0, 0.3)}", 0, 0))
+    for i, b in enumerate(nk): ab.add(b, rot=(f"-4 * {bell(0, 0.4)}", 0, 0))
+    A["hurt"] = ab.json(0.4, loop=False)
+    ab = AB()                                                                      # morte: tomba de lado, pescoço e asas caem
+    ab.add("rb_root", rot=(0, 0, f"-78 * {sm(0.5, 1.9)}"), pos=(0, f"{-info['ground_drop']} * {sm(0.5, 1.9)}", 0))
+    ab.add("rb_body", rot=(f"-8 * {bell(0, 0.7)}", 0, 0))
+    for i, b in enumerate(nk): ab.add(b, rot=(f"-6 * {bell(0, 0.7)} + 9 * {sm(0.7, 2.2)}", f"{-3 - i} * {sm(0.8, 2.2)}", 0))
+    ab.add("rb_head", rot=(f"-25 * {bell(0, 0.7)} + 15 * {sm(1.0, 2.2)}", 0, 0)); ab.add("rb_jaw", rot=(f"40 * {bell(0, 0.8)} + 22 * {sm(1.2, 2.2)}", 0, 0))
+    for i, b in enumerate(tk): ab.add(b, rot=(0, f"{round(2 + 0.4 * i, 1)} * {sm(0.9, 2.3)}", 0))
+    for sd, w in W.items():
+        ab.add(w["hum"], rot=(0, 0, f"{w['sg'] * 25} * {sm(0.6, 2.0)}")); ab.add(w["fore"], rot=(0, 0, f"{w['sg'] * 20} * {sm(0.8, 2.2)}"))
+    for b, sg in legsF + legsH: ab.add(b + "0", rot=(f"{-20 if b in ('rb_al', 'rb_ar') else 20} * {sm(0.9, 2.2)}", 0, f"{sg * 12} * {sm(0.9, 2.2)}"))
+    A["death"] = ab.json(2.4, loop=False, hold=True)
+    return A
+
+# ==================================================================== VELDORA (alado bípede agachado, negro com manchas azuis, plumas brancas)
+PAL_VELDORA = dict(
+    dorsal=C("#0a0d18"), flank=C("#121a2e"), spot=C("#223f80"), spot2=C("#5f86d0"), cell=5.5, pattern="mottle", spot_th=0.45, bone0=C("#05070d"), bone1=C("#1d2a4a"),
+    belly=C("#2b3854"), belly2=C("#18213a"), bseam=C("#05070d"), rim=C("#3f5f9e"), edgec=C("#020308"),
+    scale=3.2, bplate=6.0, belly_from=0.64, var=0.12, edge=0.6, shine=0.22, ridge=0.2,
+    claw0=C("#20263a"), claw1=C("#05060a"), horn0=C("#0c101c"), horn1=C("#6f8fd0"), tooth0=C("#e6ecf4"), tooth1=C("#ffffff"),
+    spike0=C("#090c16"), spike1=C("#5b7dc4"), mem0=C("#2f58ae"), mem1=C("#5c86d6"), vein=C("#13234e"), mem_a=0.78,
+    eye0=C("#bfe6ff"), eye1=C("#ffffff"), mouth=C("#3a0c1c"),
+    crest0=C("#070a14"), crest1=C("#4f73bf"), fea0=C("#dfe8ff"), fea1=C("#ffffff"), plume0=C("#c9d6f2"), plume1=C("#ffffff"),
+    fin0=C("#0b0f1c"), fin1=C("#5b7dc4"), spk0=C("#06080f"), spk1=C("#4d6fb8"), hair0=C("#0b1020"), hair1=C("#5574c0"), blade0=C("#0b0f1c"), blade1=C("#6f8fd0"),
+    gem0=C("#7fb6ff"), gem1=C("#e6f4ff"), plate=10, seam=C("#020308"), plate_edge=0.55)
+
+def build_veldora():
+    g = Geo("geometry.etheria_ref_veldora"); info = {"kind": "western", "biped": True, "ground_drop": 34}
+    g.bone("rb_root", None, (0, 62, 4)); g.bone("rb_body", "rb_root", (0, 60, 10))
+    g.bone("rb_hips", "rb_body", (0, 58, 16)); g.bone("rb_chest", "rb_body", (0, 70, 4))
+    body_tubes(g, "rb_hips", [(0, 52, 30), (0, 58, 16), (0, 68, 4)], [(14, 14), (17, 16), (19, 18)], up=V(0, 0.4, 1))
+    body_tubes(g, "rb_chest", [(0, 68, 4), (0, 80, -6), (0, 92, -14), (0, 100, -20)], [(19, 18), (21, 19), (19, 17), (13, 12)], up=V(0, 0.6, 1), s0=30)
+    for sx in (1, -1):   # peitorais, ombros e coxas musculosos
+        g.tube("rb_chest", V(sx * 8, 86, -20), V(sx * 9, 74, -18), 9, 6, {"part": "body", "s0": 0}, dorsal=V(sx * 0.3, 0, -1))
+        g.tube("rb_chest", V(sx * 18, 92, -12), V(sx * 22, 84, -12), 8, 8, {"part": "limb", "s0": 0}, dorsal=V(sx, 0.5, 0))
+        g.tube("rb_hips", V(sx * 13, 60, 18), V(sx * 17, 48, 10), 11, 12, {"part": "limb", "s0": 0}, dorsal=V(sx, 0.3, 0.2))
+    neck_ctrl = [(0, 98, -18), (0, 104, -28), (0, 108, -40), (0, 108, -52), (0, 105, -60)]
+    nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 4, [(12, 12), (10.5, 10.5), (9.5, 9.5), (8.5, 8.5)], "neck", up0=V(0, 1, 0.3), sub=2)
+    hd = npts[-1]; fwd = nz(V(0, -0.22, -1))
+    g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
+    hf = HF(hd + fwd * 1, fwd, V(0, 1, 0))
+    head_western(g, "rb_head", hf, L=36, W=10, Hh=8.5, snout=0.58, jaw_bone="rb_jaw", teeth=7, eye_y=5.0, tooth_len=3.0)
+    # chifres e coroa de espinhos para trás (crista)
+    for sx in (1, -1):
+        horn(g, "rb_head", hf.p(sx * 5.5, 6.5, 6), -hf.f * 1 + hf.y * 0.55 + hf.x * sx * 0.25, 22, 2.6, n=4, curl=(sx * 0, 0, 0))
+        horn(g, "rb_head", hf.p(sx * 7.5, 2.5, 2), -hf.f + hf.y * 0.1 + hf.x * sx * 0.55, 14, 1.8, n=3)
+        for k in range(4):
+            q = hf.p(sx * (3 + k * 1.6), 7 - k * 1.8, 4 - k * 2.5)
+            g.blade("rb_head", q, q - hf.f * (15 + 2 * k) + hf.y * (6 - 2 * k) + hf.x * sx * (4 + 3 * k), 5.0, {"part": "crest"}, up=hf.x * sx, shape="spike")
+        for k in range(3):   # espinhos na bochecha
+            q = hf.p(sx * 9, -1 - k * 2, 10 - k * 4); g.blade("rb_head", q, q - hf.f * 11 + hf.x * sx * 6 - hf.y * 2, 3.5, {"part": "crest"}, up=hf.x * sx, shape="spike")
+    for k in range(3): g.blade("rb_head", hf.p(0, 7.5, 12 - k * 6), hf.p(0, 14 - k, -6 - k * 6), 6, {"part": "crest"}, up=-hf.f, shape="spike")
+    for i, nb in enumerate(nk):   # espinhos dorsais no pescoço e costas
+        for j in range(2):
+            k = i * 2 + j; p = npts[k]; up = nups[k]; d = nz(npts[k] - npts[k + 1])
+            g.blade(nb, p + up * nrh[k] * 0.7, p + up * (nrh[k] + 11) + d * 7, 6.5, {"part": "spike"}, up=d, shape="spike")
+            for sx in (1, -1):
+                side = nz(np.cross(d, up)) * sx
+                g.blade(nb, p + up * nrh[k] * 0.5 + side * 4, p + up * (nrh[k] + 6) + side * 9 + d * 7, 4.5, {"part": "spike"}, up=side, shape="spike")
+    for z0, y0 in ((-14, 106), (-4, 98), (6, 88), (14, 76), (22, 66)):
+        g.blade("rb_chest" if z0 < 8 else "rb_hips", V(0, y0 - 6, z0 + 4), V(0, y0 + 6, z0 + 14), 7, {"part": "spike"}, up=V(0, 0, 1), shape="spike")
+    # plumas brancas nos ombros (leque)
+    for sx in (1, -1):
+        for row, (yy, ln, wd) in enumerate(((100, 34, 8.5), (95, 28, 7.5), (90, 22, 6.5))):
+            for k in range(7):
+                a = (k - 3) * 16
+                d = rot_axis(V(sx * 1, 0, 0), -a * 0.8) @ nz(V(sx * (0.35 + 0.15 * row), 0.85 - 0.12 * row, 0.4))
+                base = V(sx * (13 + row * 3 + abs(k - 3) * 0.6), yy - 2 - abs(k - 3) * 1.2, -18 + k * 2.2 + row * 1.5)
+                g.blade("rb_chest", base, base + d * (ln - abs(k - 3) * 2.2), wd, {"part": "plume"}, up=nz(V(sx, 0.1, 0)), shape="feather")
+    # cauda grossa com espinhos
+    tail_ctrl = [(0, 52, 30), (0, 42, 52), (2, 30, 74), (8, 18, 96), (18, 10, 118), (30, 6, 138), (38, 5, 158), (36, 4, 176), (26, 4, 190)]
+    tk, tpts, tups, trr, trh, _ = spine_chain(g, "rb_tail", "rb_hips", tail_ctrl, 10, [(13, 13), (10.5, 10.5), (8, 8), (6, 6), (4, 4), (2.2, 2.2), (1.4, 1.4)], "tail", up0=V(0, 1, 0))
+    for i, tb in enumerate(tk):
+        for j in range(2):
+            k = i * 2 + j; p = tpts[k]; d = nz(tpts[k + 1] - tpts[k]); up = tups[k]; r = trh[k]
+            L = 6 + 4 * (1 - i / 10)
+            g.blade(tb, p + up * r * 0.7, p + up * (r + L) - d * 0.5 + d * L * 0.6, 3.5 + r * 0.25, {"part": "spike"}, up=d, shape="spike")
+            if i >= 7:
+                for sx in (1, -1):
+                    side = nz(np.cross(d, up)) * sx
+                    g.blade(tb, p + side * r * 0.8, p + side * (r + 7) + d * 5, 3.5, {"part": "spike"}, up=side, shape="spike")
+    # pernas (dígitígradas, joelho à frente) e braços com garras
+    for sx, sd in ((1, "l"), (-1, "r")):
+        leg(g, sd, "rb_hips", [V(sx * 15, 56, 16), V(sx * 22, 36, -4), V(sx * 20, 16, 20), V(sx * 20, 5, 14)], [(11, 11), (8, 8.5), (5.5, 6), (5, 5)], 4, 12, 6.5, pre="rb_g", spread=22)
+        leg(g, sd, "rb_chest", [V(sx * 20, 86, -12), V(sx * 28, 68, -6), V(sx * 26, 56, -24)], [(7.5, 7.5), (6, 6.5), (4.8, 5)], 4, 9, 5.5, pre="rb_a", spread=18, toe_dir=V(0, -0.6, -1), foot_up=V(0, 0.6, -1))
+    W2 = {"E": (50, -10), "W": (106, -4), "tips": [(206, 32), (196, 100), (150, 140), (98, 142)], "X": (46, 104), "B": (4, 52)}
+    wings = {}
+    for sd in ("l", "r"):
+        sx = 1 if sd == "l" else -1
+        wings[sd] = wing(g, sd, "rb_chest", V(sx * 11, 98, 0), 16, W2, 5.4, 13)
+    info.update(neck=nk, neck_pts=npts[::2], head_fwd=fwd, head_up=nups[-1], tail=tk, tail_pts=tpts[::2], wings=wings)
+    return g, info
+
+# ==================================================================== serpentes orientais (Velgrynd / Velzard)
+COIL = [(0, 86, -40), (0, 70, -42), (8, 52, -36), (20, 38, -20), (26, 30, 4), (20, 30, 30), (2, 38, 46), (-20, 52, 46), (-30, 70, 30),
+        (-26, 88, 6), (-10, 98, -8), (12, 98, -6), (30, 86, 10), (40, 66, 30), (40, 46, 56), (32, 30, 84), (18, 20, 112), (0, 14, 138),
+        (-18, 12, 160), (-34, 14, 180)]
+
+def build_serpent(name, pal, head_kind):
+    g = Geo(f"geometry.etheria_ref_{name}"); info = {"kind": "serpent", "ground_drop": 0}
+    g.bone("rb_root", None, (0, 60, 20)); g.bone("rb_chest", "rb_root", COIL[0])
+    NB = 40
+    radii = [(13, 13.5), (15, 15.5), (16, 16.5), (16, 16.5), (15.5, 16), (14, 14.5), (12, 12.5), (9.5, 10), (7, 7.5), (4.5, 5), (2.5, 2.8)]
+    sk, spts, sups, srr, srh, slen = spine_chain(g, "rb_s", "rb_chest", COIL, NB, radii, "body", up0=V(0, 0, 1), sub=1, ext=1.6)
+    # a cauda: últimos ossos são 'tail' para a pintura (afinar escamas)
+    neck_ctrl = [COIL[0], (0, 100, -44), (0, 112, -50), (0, 118, -58)]
+    nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 3, [(13, 13.5), (11.5, 12), (10, 10.5), (9, 9.5)], "neck", up0=V(0, 0.2, 1), sub=2)
+    hd = npts[-1]; fwd = nz(V(0, -0.12, -1))
+    g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
+    hf = HF(hd + fwd * 1.5, fwd, V(0, 1, 0))
+    if head_kind == "velgrynd":
+        head_western(g, "rb_head", hf, L=40, W=8.5, Hh=7.5, snout=0.62, jaw_bone="rb_jaw", teeth=8, eye_y=4.6, tooth_len=2.8, nose_up=1.2)
+        for sx in (1, -1):
+            # chifres claros para trás e para cima, com ramo
+            horn(g, "rb_head", hf.p(sx * 5, 7, 4), -hf.f + hf.y * 0.65 + hf.x * sx * 0.2, 30, 2.8, n=4, curl=(sx * 0, 0, 0))
+            horn(g, "rb_head", hf.p(sx * 6.5, 9 + 0.0, -6), -hf.f * 0.3 + hf.y + hf.x * sx * 0.3, 10, 1.4, n=2)
+            # cristas vermelhas pontiagudas (cabeça/bochechas) e sobrancelhas
+            for k in range(5):
+                q = hf.p(sx * (4 + k * 1.3), 6 - k * 2.2, 8 - k * 2.6)
+                g.blade("rb_head", q, q - hf.f * (17 + 3 * k) + hf.y * (7 - 3 * k) + hf.x * sx * (6 + 3 * k), 6.0, {"part": "crest"}, up=hf.x * sx, shape="spike")
+            g.blade("rb_head", hf.p(sx * 6, 7.5, 20), hf.p(sx * 9, 13, 8), 4, {"part": "crest"}, up=hf.x * sx, shape="spike")
+            # bigodes longos (tubos finos que caem para trás)
+            p0 = hf.p(sx * 4.5, 2.5, 38); pts = [p0]
+            for k in range(4): pts.append(pts[-1] + nz(-hf.f * 1 + hf.x * sx * 0.5 - hf.y * (0.2 + 0.25 * k)) * 9)
+            for a, b in zip(pts, pts[1:]): g.tube("rb_head", a, b, 0.9, 0.9, {"part": "whisker", "s0": 0}, dorsal=hf.y, octa=False)
+    else:   # velzard
+        head_western(g, "rb_head", hf, L=36, W=8.5, Hh=7.5, snout=0.55, jaw_bone="rb_jaw", teeth=11, eye_y=4.4, tooth_len=3.0)
+        # cristal dourado na testa (losango) e placas de armadura
+        Mg = np.column_stack([hf.x, hf.y, hf.f]) @ rot_axis(V(0, 0, 1), 45)
+        g.box("rb_head", hf.p(0, 10.5, 14), np.column_stack([hf.x, nz(hf.y * 0.9 - hf.f * 0.45), np.cross(hf.x, nz(hf.y * 0.9 - hf.f * 0.45))]) @ rot_axis(V(0, 0, 1), 45),
+              (5.5, 5.5, 2.2), {"part": "gem"})
+        g.box("rb_head", hf.p(0, 15.5, 11.5), np.column_stack([hf.x, nz(hf.y * 0.9 - hf.f * 0.45), np.cross(hf.x, nz(hf.y * 0.9 - hf.f * 0.45))]) @ rot_axis(V(0, 0, 1), 45),
+              (3.0, 3.0, 1.6), {"part": "gem"})
+        for sx in (1, -1):
+            for k in range(3):   # lâminas de armadura na bochecha e atrás do crânio
+                q = hf.p(sx * (8 - k), 2 - k * 2.5, 12 - k * 5)
+                g.blade("rb_head", q, q - hf.f * (16 + 3 * k) + hf.x * sx * (8 + 2 * k) + hf.y * (3 - 2 * k), 6.5, {"part": "blade"}, up=hf.x * sx, shape="spike")
+            g.blade("rb_head", hf.p(sx * 5, 7, 22), hf.p(sx * 7, 11, 6), 4.5, {"part": "blade"}, up=hf.x * sx, shape="spike")   # sobrancelha
+        # juba azul (cabelo) para trás e para cima
+        for k in range(16):
+            a = (k / 15 - 0.5) * 150
+            d = rot_axis(-hf.f, a) @ nz(hf.y * 0.85 - hf.f * 0.7)
+            base = hf.p(0, 6, 2) + (rot_axis(-hf.f, a) @ hf.y) * 4
+            L = 26 + 8 * math.cos(math.radians(a)) + (k % 3) * 3
+            g.blade("rb_head", base, base + d * L + (-hf.f) * 8, 7.5, {"part": "hair"}, up=nz(np.cross(d, hf.f)), shape="leaf", curve=0.08)
+    # braços finos com garras (no peito) e pernas traseiras
+    g.bone("rb_arms", sk[1], spts[1])
+    for sx, sd in ((1, "l"), (-1, "r")):
+        p0 = spts[1] + V(sx * 11, -2, -2)
+        leg(g, sd, "rb_arms", [p0, p0 + V(sx * 10, -12, -6), p0 + V(sx * 12, -20, -20)], [(4.6, 4.6), (3.8, 3.8), (3.2, 3.2)], 4, 8, 6, pre="rb_a", spread=22, digit_r=1.2,
+            toe_dir=V(0, -0.4, -1), part="limb")
+        q0 = spts[13] + nz(np.cross(sups[13], nz(spts[14] - spts[13]))) * sx * 12
+        leg(g, sd, sk[13], [q0, q0 + V(sx * 8, -10, -4), q0 + V(sx * 9, -18, -14)], [(4.4, 4.4), (3.6, 3.6), (3, 3)], 4, 7, 5, pre="rb_k", spread=22, digit_r=1.1,
+            toe_dir=V(0, -0.5, -1), part="limb")
+    # espinhos dorsais / lâminas de armadura / barbatanas da cauda
+    for i, b in enumerate(sk):
+        p = spts[i]; d = nz(spts[i + 1] - spts[i]); up = sups[i]; r = srh[i]; side = nz(np.cross(d, up))
+        u = i / NB
+        if head_kind == "velgrynd":
+            L = (9 if u < 0.7 else 7) * (1 - 0.5 * u) + 2
+            g.blade(b, p + up * r * 0.75, p + up * (r + L) + d * L * 0.7, 3 + 3 * (1 - u), {"part": "spike"}, up=d, shape="spike")
+            if i % 3 == 0 and u < 0.8:
+                for sx in (1, -1):
+                    g.blade(b, p + side * sx * r * 0.85 + up * r * 0.2, p + side * sx * (r + 6) + up * 2 + d * 8, 3.2, {"part": "spike"}, up=side * sx, shape="spike")
+        else:
+            if i % 2 == 0:
+                for sx in (1, -1):    # lâminas laterais da armadura apontando para trás e para fora
+                    Lb = 18 * (1 - 0.6 * u) + 4
+                    g.blade(b, p + side * sx * r * 0.7 + up * r * 0.3, p + side * sx * (r + Lb * 0.55) + up * (r * 0.4 + Lb * 0.25) + d * Lb, 7 * (1 - 0.5 * u) + 2,
+                            {"part": "blade"}, up=side * sx, shape="spike")
+            g.blade(b, p + up * r * 0.8, p + up * (r + 8 * (1 - 0.6 * u) + 2) + d * 9, 4.5 * (1 - 0.5 * u) + 1.5, {"part": "blade"}, up=d, shape="spike")
+    for k, i in enumerate((NB - 6, NB - 4, NB - 2, NB - 1)):   # barbatanas na ponta da cauda
+        p = spts[i]; d = nz(spts[i + 1] - spts[i]); up = sups[i]; side = nz(np.cross(d, up))
+        for sx in (1, -1):
+            g.blade(sk[i], p, p + side * sx * (14 + 4 * k) + d * (12 + 3 * k) - up * 2, 7 + k, {"part": "fin"}, up=d, shape="fin")
+    g.blade(sk[NB - 1], spts[NB - 1], spts[NB] + nz(spts[NB] - spts[NB - 1]) * 22, 14, {"part": "fin"}, up=sups[NB - 1], shape="fin")
+    for i, nb in enumerate(nk):
+        for j in range(2):
+            k = i * 2 + j; p = npts[k]; up = nups[k]; d = nz(npts[k] - npts[k + 1])
+            part = "crest" if head_kind == "velgrynd" else "hair"
+            g.blade(nb, p + up * nrh[k] * 0.6, p + up * (nrh[k] + 14) + d * 10, 7, {"part": part}, up=d, shape="spike" if head_kind == "velgrynd" else "leaf")
+    info.update(body=sk, body_pts=spts, neck=nk, neck_pts=npts[::2], head_fwd=fwd, tail=sk[-12:], tail_pts=spts[-13:], NB=NB)
+    return g, info
+
+PAL_VELGRYND = dict(
+    dorsal=C("#7c0b14"), flank=C("#c01c22"), belly=C("#f2e4c6"), belly2=C("#d6c08e"), bseam=C("#8a6a2a"), rim=C("#e2b545"), edgec=C("#3a0306"),
+    scale=3.0, bplate=7.0, belly_from=0.62, var=0.14, edge=0.78, shine=0.2, ridge=0.2, bone0=C("#5a0a10"), bone1=C("#b02028"),
+    claw0=C("#2a1a1c"), claw1=C("#060304"), horn0=C("#a8a684"), horn1=C("#f6f4e2"), tooth0=C("#efe8d4"), tooth1=C("#fffdf4"),
+    spike0=C("#2c2622"), spike1=C("#eef0d6"), mem0=C("#c02020"), mem1=C("#ff6040"), vein=C("#600a0a"), mem_a=0.7,
+    eye0=C("#ffcf2e"), eye1=C("#fff8c8"), mouth=C("#3a0a10"),
+    crest0=C("#4a0408"), crest1=C("#e8322c"), fea0=C("#7c0b14"), fea1=C("#ff6a4a"), plume0=C("#ffffff"), plume1=C("#ffffff"),
+    fin0=C("#6a0810"), fin1=C("#ff7a4a"), spk0=C("#3a332c"), spk1=C("#f0f2d8"), hair0=C("#4a0408"), hair1=C("#e8322c"), blade0=C("#6a0810"), blade1=C("#ffb070"),
+    gem0=C("#ffcf2e"), gem1=C("#fff3b0"), plate=10, seam=C("#3a0306"), plate_edge=0.5)
+
+PAL_VELZARD = dict(
+    dorsal=C("#f3f6fb"), flank=C("#b6c5de"), belly=C("#d4e6f7"), belly2=C("#a9c3df"), bseam=C("#2a3d66"), rim=C("#1d2a4a"), edgec=C("#1d2a4a"),
+    scale=3.0, bplate=7.5, belly_from=0.66, var=0.06, edge=0.4, shine=0.1, ridge=0.1, pattern="armor", plate=11, seam=C("#17223d"),
+    bone0=C("#dfe8f4"), bone1=C("#9fb4d4"),
+    claw0=C("#2a3048"), claw1=C("#05060c"), horn0=C("#e6edf6"), horn1=C("#ffffff"), tooth0=C("#f4f6fa"), tooth1=C("#ffffff"),
+    spike0=C("#1c2848"), spike1=C("#ffffff"), mem0=C("#bcd4f0"), mem1=C("#e6f2ff"), vein=C("#2a3e6a"), mem_a=0.6,
+    eye0=C("#ffc62a"), eye1=C("#fff6c8"), mouth=C("#070912"),
+    crest0=C("#1c2848"), crest1=C("#ffffff"), fea0=C("#2a4fc8"), fea1=C("#9cc0ff"), plume0=C("#ffffff"), plume1=C("#ffffff"),
+    fin0=C("#9fb6d8"), fin1=C("#ffffff"), spk0=C("#1c2848"), spk1=C("#ffffff"), hair0=C("#2244b8"), hair1=C("#8fb6ff"), blade0=C("#16203c"), blade1=C("#ffffff"),
+    gem0=C("#c88a12"), gem1=C("#ffe680"), plate_edge=0.6)
+
+def build_velgrynd(): return build_serpent("velgrynd", PAL_VELGRYND, "velgrynd")
+def build_velzard(): return build_serpent("velzard", PAL_VELZARD, "velzard")
