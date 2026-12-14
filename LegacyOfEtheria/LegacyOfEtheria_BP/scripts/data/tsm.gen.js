@@ -1,0 +1,4 @@
+// GERADO por tools/tensura_magic_fx.py - não editar à mão. Índices do atlas etheria_tsm (8x4) e dos círculos etheria_tsm_circles (2x2).
+export const TT = {"bflame0": 0, "bflame1": 1, "bflame2": 2, "bflame3": 3, "fire0": 4, "fire1": 5, "petal": 6, "petal2": 7, "hex": 8, "hexcell": 9, "crack": 10, "rift": 11, "bubble": 12, "sheen": 13, "rock": 14, "mtail": 15, "windblade": 16, "heatring": 17, "spirit": 18, "runering": 19, "star": 20, "voidorb": 21, "ringsoft": 22, "shard": 23, "moon": 24, "rays": 25, "smoke": 26, "glow": 27, "streak": 28, "slash": 29, "ember": 30, "drop": 31};
+export const TC = {"hellflare": 0, "summon": 1, "gravity": 2, "hexwall": 3};
+export const TMAX = {"shell": 200, "shelld": 160, "streak": 200, "streakd": 120, "fall": 24, "falld": 24, "ring": 8, "plane": 1, "column": 10};

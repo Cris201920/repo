@@ -16,6 +16,7 @@ import { HQT as T, HQC } from "../data/spellhq.gen.js";
 import { FAMS, VARIANT, famOf, variantOf, styleOf, isHQ } from "../data/spellhq.js";
 import { tierOf } from "../data/tiers.js";
 import { accentCast, accentImpact, isSpellCine } from "./spellcine.js";
+import { attachSig, tsmTake } from "./tensuramagic.js";   // 10.x: assinaturas das magias do Tensura (tsm_*) + teto de vivas por magia
 
 const HQK = { extreme: 1.3, ultra: 1.15, high: 1, medium: 0.55, low: 0.25, off: 0 };
 const BUDGET = [560, 860, 1150, 1450];               // partículas estimadas por magia (nível alto), por tier: básica, avançada, única, ultimate
@@ -65,7 +66,7 @@ export function hqCtx(c, sk, ml = 0) {
   const tier = tierOf(sk), mlk = 1 + 0.035 * clamp(ml, 0, 10), ex = sk.exec;
   const S = SIZE[tier] * mlk;
   const R = Math.max(1.4, (ex.radius ?? ex.width ?? (ex.kind === "cone" ? (ex.range ?? 4) * 0.45 : 1.6)) * (1 + 0.01 * clamp(ml, 0, 10)));   // raio REAL (mesma maestria de skills.js)
-  return { c, sk, fam, F, tier, S, R, D: (RAR[sk.rarity] ?? 0.9) * k * (1 + 0.03 * clamp(ml, 0, 10)), left: Math.round(BUDGET[tier] * k), lo: c.lv === "low", style: styleOf(sk), ml };
+  return attachSig({ c, sk, fam, F, tier, S, R, k, D: (RAR[sk.rarity] ?? 0.9) * k * (1 + 0.03 * clamp(ml, 0, 10)), left: Math.round(BUDGET[tier] * k), lo: c.lv === "low", style: styleOf(sk), ml });
 }
 /** uma chamada = muitas partículas (count escalado pela densidade e pelo orçamento restante da magia) */
 function E(h, pid, pos, vars, n = 0) {
@@ -77,6 +78,7 @@ function E(h, pid, pos, vars, n = 0) {
     count = Math.min(count, MAXC[pid] ?? 160, h.left);
     if (count < 2) return false;
   }
+  if (h.live) { count = tsmTake(h, count, Math.min(2, (vars.life ?? DEF[pid]?.life ?? 1) + (vars.stag ?? 0)), n > 0 ? 2 : 1); if (!count) return false; }   // 10.x: teto de vivas da magia (assinaturas Tensura)
   h.left -= count;
   const ok = emitMany(h.c, "etheria:hq_" + pid, pos, { ...DEF[pid], ...vars, count });
   if (ok) { hqStats.calls++; hqStats.parts += count; }
@@ -97,7 +99,7 @@ export function hqCast(h, feet, hand, dur = 0.35, dir) {
   E(h, "swirl", hh, { ...cc(F.main, F.hot), life: Math.max(0.45, dur + 0.15), r0: csz * 0.48, r1: 0.05, h0: dy, h1: 0, sw: 220, lin: 0.35, stag: Math.max(0.1, dur * 0.6), size: 0.2 * S, t1: F.mote, t2: T.spark, mix: 0.4, fo: 1.2 }, 26);
   // brilho crescente na mão (pequeno: fica perto da câmera em primeira pessoa)
   E(h, "burst", hh, { ...cc(F.hot, F.main), life: dur + 0.15, dist: 0, size: Math.min(0.55, 0.32 * S), grow: 0.9, t1: T.glow, t2: T.core, mix: 0.5, a: 0.9, fo: 3 }, 3);
-  castFx[h.fam]?.(h, feet, hh, dur, csz, dir);
+  if (h.sig?.cast) { try { h.sig.cast(h, feet, hh, dur, dir); } catch { /* ignore */ } } else castFx[h.fam]?.(h, feet, hh, dur, csz, dir);   // 10.x: detalhe da magia do anime
   try { accentCast(h, feet, hh, dur); } catch { /* 10.x: anéis/riscas cin_* (systems/spellcine.js) */ }
 }
 const castFx = {
@@ -141,7 +143,7 @@ export function hqRelease(h, v, T_ = 0) {
     if (st === "fly" || st === "beam" || st === "chain" || st === "blade") E(h, "circlef", V(from.x + dir.x * 0.7, from.y + dir.y * 0.7, from.z + dir.z * 0.7), { size: 1.1 * S + 0.3, life: 0.45, rot: 260, tile: F.circ, a: 0.9, r: F.main[0], g: F.main[1], b: F.main[2], gin: 0.08 });
   }
   const ctx = { from, at, dir, len, Ts, B, pos: v.pos ?? from };
-  (REL[st] ?? REL.fly)(h, ctx, v);
+  if (h.sig?.rel) h.sig.rel(h, ctx, v, REL); else (REL[st] ?? REL.fly)(h, ctx, v);   // 10.x: corpo próprio da magia do anime (tensuramagic.js)
   after(Math.max(1, T_), () => hqImpact(h, at, ctx));
 }
 const REL = {
@@ -231,7 +233,10 @@ export function hqImpact(h, at, x = {}) {
     if (tier >= 1) E(h, "flat", up(g, 0.02), { ...cc(F.main, F.sec), life: 0.7, s0: 0.3, s1: R * 2.4, rj: 0.1, t1: T.ring, a: 0.7, fo: 1.2 });
   }
   E(h, F.smoke ? "smoke" : "swirl", up(g, 0.1), { ...cc(F.smoke ? F.dark : F.main, F.sec), life: 0.65, r0: R * 0.25, r1: R, h0: 0.1, h1: 0.45, hv: 0.6, rj: 0.12, sw: 25, size: 0.6 * S, grow: 0.8, t1: F.ring[0], t2: F.ring[1], mix: 0.45, a: F.smoke ? 0.6 : 0.9 }, 36);
+  const own = h.sig?.imp && !h.sig.keepImp;   // 10.x: a assinatura da magia do anime substitui estilhaços/fumaça/fenômeno genéricos
+  if (h.sig?.imp) { try { h.sig.imp(h, at, g, R, onGround, x); } catch { /* ignore */ } }
   // 3) estilhaços / brasas / gotas
+  if (!own) {
   const db = F.debris ? "debris" : "burst";
   E(h, db, mid, { ...cc(F.debris ? F.main : F.hot, F.sec), life: 0.95, dist: R * 0.95, fy: 0.55, up: 0.75, grav: F.grav, size: (F.debris ? 0.22 : 0.15) * S, spin: 200, t1: F.burst[0], t2: F.burst[1], mix: 0.5, fo: 2.5 }, 32);
   // 4) fumaça/vapor/poeira subindo
@@ -241,11 +246,12 @@ export function hqImpact(h, at, x = {}) {
   // 6) fenômeno do elemento (+ 10.x: forma própria cin_* por elemento: anéis, riscas, colunas, espadas pequenas)
   try { IMP[h.fam]?.(h, at, g, R, onGround, x); } catch { /* ignore */ }
   try { accentImpact(h, g, R); } catch { /* ignore */ }
+  }
   // 7) dissipação
-  if (!h.lo) after(8, () => { try { DIS[h.fam]?.(h, g, R); } catch { /* ignore */ } });
+  if (!h.lo) after(8, () => { try { (h.sig?.res ?? DIS[h.fam])?.(h, g, R); } catch { /* ignore */ } });
   // 8) tremor leve só para magias fortes; som do elemento
   shake(h, at, R);
-  try { snd(h.c, IMPSND[h.fam], { at, vol: 0.6 + tier * 0.2, pitch: rnd(0.8, 1.05) }); } catch { /* ignore */ }
+  if (!own) try { snd(h.c, IMPSND[h.fam], { at, vol: 0.6 + tier * 0.2, pitch: rnd(0.8, 1.05) }); } catch { /* ignore */ }
 }
 const IMPSND = { fire: "random.explode", ice: "random.glass", lightning: "ambient.weather.thunder", water: "random.splash", earth: "random.explode", wind: "item.trident.riptide_1",
   light: "random.orb", shadow: "mob.wither.shoot", poison: "mob.slime.big", space: "mob.endermen.portal", gravity: "random.explode", blood: "mob.slime.big", arcane: "random.orb", physical: "random.anvil_land" };
