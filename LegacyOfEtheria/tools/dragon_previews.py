@@ -63,6 +63,7 @@ def run(n, outdir, refdir, fast):
     for i, v in enumerate(refs + views): sheet.paste(v, (i * size, 24))
     d = ImageDraw.Draw(sheet); d.text((8, 5), f"{n}: referência(s) | modelo remodelado (simulador, 4 ângulos, idle)", fill=(235, 235, 235), font=FONT)
     sheet.save(os.path.join(outdir, f"{n}_angulos.png"))
+    if ANGLES_ONLY: return
     fps = 12; st = 1 / fps
     # idle (2,5 s) + andar
     seq = [([("idle", i * st, 1)], ctx()) for i in range(30)]
@@ -80,6 +81,7 @@ def run(n, outdir, refdir, fast):
         seq += [([("idle", i * st, 1), (a, i * st, 1)], ctx()) for i in range(nf)]
     gif(R, A, seq, os.path.join(outdir, f"{n}_ataque.gif"), 35, 10, size, fps, f"{n}: mordida, garra, cauda, sopro, rugido, dano, morte")
 
+ANGLES_ONLY = "--angles" in sys.argv
 if __name__ == "__main__":
     a = sys.argv[1:]; out = a[0]; os.makedirs(out, exist_ok=True)
     refdir = a[a.index("--refs") + 1] if "--refs" in a else None

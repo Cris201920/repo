@@ -48,3 +48,10 @@ LegacyOfEtheria_RP/textures/attachable/w_shadow_scythe.png
 LegacyOfEtheria_BP/structures/etheria_t/
 # texturas de reserva geradas por tools/fill_missing_textures.py (o build.sh regera o que faltar)
 LegacyOfEtheria_RP/textures/entity/tensura/race/tail_6.png
+# 8.26 dragões verdadeiros: imagens de referência do usuário e texturas pintadas a partir delas (uso pessoal).
+# tools/dragons_ref.py (chamado pelo build.sh) gera a versão 100% procedural quando tools/dragon_refimg/ não existe.
+tools/dragon_refimg/
+LegacyOfEtheria_RP/textures/entity/etheria_ref_veldora.png
+LegacyOfEtheria_RP/textures/entity/etheria_ref_velgrynd.png
+LegacyOfEtheria_RP/textures/entity/etheria_ref_velzard.png
+LegacyOfEtheria_RP/textures/entity/etheria_ref_veldanava.png
