@@ -1,0 +1,81 @@
+"""Prévias dos dragões remodelados (tools/dragons_ref.py) no renderizador do simulador (tools/dragon_render.py).
+Uso: python3 tools/dragon_previews.py SAIDA [nome ...] [--refs DIR_DAS_IMAGENS_DE_REFERENCIA] [--fast]
+Gera em SAIDA: <n>_angulos.png (3 ângulos + referência), <n>_idle/voo/ataque .gif e .mp4 (ffmpeg)."""
+import json, os, sys, math
+import numpy as np
+from PIL import Image, ImageDraw
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dragon_render import Rig, pose_of, to_mp4
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); RP = os.path.join(ROOT, "LegacyOfEtheria_RP")
+REFS = {"veldora": ["55887fb1-image.jpg", "a34a53be-image.jpg"], "velgrynd": ["1a0e31c9-image.jpg", "ff06dede-image.jpg"],
+        "velzard": ["11c36f0b-image.jpg", "62f5e5fd-image.jpg"], "veldanava": ["c955ffc8-image.png"]}
+
+def load(n):
+    geo = json.load(open(os.path.join(RP, "models", "entity", f"etheria_ref_{n}.geo.json")))
+    tex = Image.open(os.path.join(RP, "textures", "entity", f"etheria_ref_{n}.png"))
+    A = json.load(open(os.path.join(RP, "animations", f"etheria_ref_{n}.animation.json")))["animations"]
+    return Rig(geo, tex), {k.split(".")[-1]: v for k, v in A.items()}
+
+def ctx(fly=0, bank=0, mv=0.0, ground=1):
+    return {"property": {"etheria:fly": fly, "etheria:bank": bank, "etheria:dact": 0}, "modified_move_speed": mv, "is_on_ground": ground, "is_alive": 1}
+
+def frame_box(R, A, poses):
+    lo = np.full(3, 1e9); hi = np.full(3, -1e9)
+    for p in poses:
+        a, b = R.bounds(p); lo = np.minimum(lo, a); hi = np.maximum(hi, b)
+    return lo, hi
+
+def label(im, txt):
+    d = ImageDraw.Draw(im); d.rectangle((0, 0, im.width, 22), fill=(20, 22, 28)); d.text((8, 5), txt, fill=(235, 235, 235)); return im
+
+def gif(R, A, seq, out, yaw, pitch, size, fps=12, title=""):
+    """seq: lista de (lista de (anim, t, peso), ctx)"""
+    poses = [pose_of([(A[a], t, w) for a, t, w in anims], c) for anims, c in seq]
+    # câmera fixa: centro/escala a partir das poses (vista girada)
+    cy, sy_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); cp, sp = math.cos(math.radians(-pitch)), math.sin(math.radians(-pitch))
+    V = np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]) @ np.array([[cy, 0, sy_], [0, 1, 0], [-sy_, 0, cy]])
+    pts = np.concatenate([np.concatenate([f[0] for f in R.world_faces(p)]) for p in poses[::max(1, len(poses) // 6)]]) @ V.T
+    lo, hi = pts.min(0), pts.max(0); center = (lo + hi) / 2; scale = 0.86 * size / max(hi[0] - lo[0], hi[1] - lo[1])
+    frames = [label(R.render(p, yaw, pitch, size, center=center, scale=scale), title) for p in poses]
+    frames[0].save(out, save_all=True, append_images=frames[1:], duration=int(1000 / fps), loop=0)
+    to_mp4(out, out[:-4] + ".mp4")
+
+def run(n, outdir, refdir, fast):
+    R, A = load(n)
+    size = 360 if fast else 440
+    idle = [(("idle", 0.6, 1),)]
+    # 3 ângulos + referência
+    p0 = pose_of([(A["idle"], 0.6, 1)], ctx())
+    views = [R.render(p0, y, p, size) for y, p in ((35, 14), (95, 6), (205, 22))]
+    refs = []
+    for r in REFS.get(n, []):
+        f = os.path.join(refdir, r) if refdir else None
+        if f and os.path.exists(f):
+            im = Image.open(f).convert("RGB"); im.thumbnail((size, size)); bg = Image.new("RGB", (size, size), (46, 50, 58)); bg.paste(im, ((size - im.width) // 2, (size - im.height) // 2)); refs.append(bg)
+    sheet = Image.new("RGB", (size * (3 + len(refs)), size + 24), (30, 32, 38))
+    for i, v in enumerate(refs + views): sheet.paste(v, (i * size, 24))
+    d = ImageDraw.Draw(sheet); d.text((8, 6), f"{n}: referência(s) | modelo remodelado (simulador, 3 ângulos, idle)", fill=(235, 235, 235))
+    sheet.save(os.path.join(outdir, f"{n}_angulos.png"))
+    fps = 12; st = 1 / fps
+    # idle (2,5 s) + andar
+    seq = [([("idle", i * st, 1)], ctx()) for i in range(30)]
+    if A.get("walk"): seq += [([("walk", i * st, 1)] + ([("idle", i * st, 1)] if "fly_hover" in A and not n.startswith("velg") and not n.startswith("velz") else []), ctx(mv=0.3)) for i in range(24)]
+    gif(R, A, seq, os.path.join(outdir, f"{n}_idle.gif"), 40, 12, size, fps, f"{n}: idle e andar/rastejar")
+    # voo: pairar -> subir -> planar (curva) -> mergulho
+    seq = []
+    for k, (a, fl, bk, nfr) in enumerate((("fly_hover", 1, 0, 20), ("fly_rise", 2, 0, 14), ("fly_glide", 3, 2, 16), ("fly_glide", 3, -2, 12), ("fly_dive", 4, 0, 12))):
+        seq += [([(a, i * st, 1)], ctx(fly=fl, bank=bk, ground=0)) for i in range(nfr)]
+    gif(R, A, seq, os.path.join(outdir, f"{n}_voo.gif"), 50, 14, size, fps, f"{n}: voo (pairar, subir, planar com inclinação, mergulho)")
+    # ataques: mordida, garra, cauda, sopro, rugido, dano, morte (somados ao idle)
+    seq = []
+    for a, L in (("bite", 0.7), ("claw", 0.7), ("tail", 1.0), ("breath", 1.6), ("roar", 1.4), ("hurt", 0.4), ("death", 2.4)):
+        nf = int(L * fps) + 1
+        seq += [([("idle", i * st, 1), (a, i * st, 1)], ctx()) for i in range(nf)]
+    gif(R, A, seq, os.path.join(outdir, f"{n}_ataque.gif"), 35, 10, size, fps, f"{n}: mordida, garra, cauda, sopro, rugido, dano, morte")
+
+if __name__ == "__main__":
+    a = sys.argv[1:]; out = a[0]; os.makedirs(out, exist_ok=True)
+    refdir = a[a.index("--refs") + 1] if "--refs" in a else None
+    names = [x for x in a[1:] if not x.startswith("--") and x != refdir] or list(REFS)
+    for n in names: run(n, out, refdir, "--fast" in a); print("ok", n)

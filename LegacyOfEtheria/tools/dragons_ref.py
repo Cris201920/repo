@@ -920,8 +920,9 @@ def anims_serpent(name, info):
     arms = [("rb_al", 1), ("rb_ar", -1)]; legs = [("rb_kl", 1), ("rb_kr", -1)]
     def wave(ab, f, amp, ph_step=24, ax=(0.35, 1.0, 0.3), grow=0.8):
         for i, b in enumerate(sk):
-            u = i / NB; k = amp * (0.5 + grow * u)
-            ab.add(b, rot=(S_(f * 0.7, -i * ph_step * 0.8, k * ax[0]), S_(f, -i * ph_step, k * ax[1]), S_(f, -i * ph_step + 90, k * ax[2])))
+            if i % 2: continue                      # um osso sim, outro não (dobro da amplitude): arquivo menor, mesma onda
+            u = i / NB; k = 2 * amp * (0.5 + grow * u)
+            ab.add(b, rot=(S_(f * 0.7, -i * ph_step * 0.8, k * ax[0]) if i % 4 == 0 else 0, S_(f, -i * ph_step, k * ax[1]), 0))
     def head_life(ab, k=1.0):
         for j, b in enumerate(nk): ab.add(b, rot=(S_(70, 30 + j * 25, 1.5 * k), S_(29, j * 30, 3 * k), 0))
         ab.add("rb_head", rot=(S_(37, 80, 4 * k), S_(19, 0, 12 * k) + " + " + S_(47, 40, 3 * k), S_(31, 0, 3 * k)))
@@ -955,10 +956,10 @@ def anims_serpent(name, info):
     A["fly_glide"] = fly(4, 0.35, 12, 4, 150, 1.0, 0.2)
     A["fly_dive"] = fly(30, 0.25, 12, 3, 320, 1.0, 0.0)
     ab = AB(); ab.add("rb_root", pos=(0, f"-6 * {bell(0, 0.3)} + 8 * {bell(0.25, 0.8)}", 0))
-    for i, b in enumerate(sk): ab.add(b, rot=(S_(700, -i * 35, 4) + f" * {bell(0, 0.8)}", 0, 0))
+    for i, b in enumerate(sk[::3]): ab.add(b, rot=(S_(700, -i * 105, 8) + f" * {bell(0, 0.8)}", 0, 0))
     A["lift"] = ab.json(0.8, loop=False)
     ab = AB(); ab.add("rb_root", pos=(0, f"-7 * {bell(0, 0.6)}", 0), rot=(f"6 * {bell(0, 0.6)}", 0, 0))
-    for i, b in enumerate(sk): ab.add(b, rot=(S_(700, -i * 35, 3) + f" * {bell(0, 0.6)}", 0, 0))
+    for i, b in enumerate(sk[::3]): ab.add(b, rot=(S_(700, -i * 105, 6) + f" * {bell(0, 0.6)}", 0, 0))
     A["land"] = ab.json(0.8, loop=False)
     # ataques
     ab = AB()
@@ -980,7 +981,7 @@ def anims_serpent(name, info):
     for j, b in enumerate(nk): ab.add(b, rot=(f"-12 * {bell(0, 1.3)}", 0, 0))
     ab.add("rb_head", rot=(f"-26 * {bell(0, 1.3)}", 0, f"math.sin({T} * 1400) * 2.5 * {bell(0.2, 1.2)}")); ab.add("rb_jaw", rot=(f"52 * {bell(0.1, 1.25)}", 0, 0))
     ab.add("rb_root", pos=(0, f"6 * {bell(0, 1.4)}", 0))
-    for i, b in enumerate(sk): ab.add(b, rot=(f"{round(3 * math.sin(i * 0.9), 2)} * {bell(0, 1.4)}", f"math.sin({T} * 900 - {i * 30}) * 2.5 * {bell(0.2, 1.3)}", 0))
+    for i, b in enumerate(sk[::3]): ab.add(b, rot=(f"{round(5 * math.sin(i * 2.7), 2)} * {bell(0, 1.4)}", f"math.sin({T} * 900 - {i * 90}) * 5 * {bell(0.2, 1.3)}", 0))
     for b, sg in arms: ab.add(b + "0", rot=(f"-45 * {bell(0.1, 1.2)}", 0, f"{-sg * 25} * {bell(0.1, 1.2)}")); ab.add(b + "f", rot=(f"30 * {bell(0.1, 1.2)}", 0, 0))
     A["roar"] = ab.json(1.4, loop=False)
     ab = AB()
@@ -991,12 +992,12 @@ def anims_serpent(name, info):
     A["breath"] = ab.json(1.6, loop=False)
     ab = AB(); ab.add("rb_head", rot=(f"-22 * {bell(0, 0.4)}", f"10 * {bell(0, 0.4)}", 0)); ab.add("rb_jaw", rot=(f"30 * {bell(0, 0.3)}", 0, 0))
     ab.add("rb_root", rot=(f"-4 * {bell(0, 0.4)}", 0, f"6 * {bell(0, 0.4)}"), pos=(0, f"3 * {bell(0, 0.4)}", 0))
-    for i, b in enumerate(sk): ab.add(b, rot=(0, f"math.sin({T} * 1800 - {i * 30}) * 5 * (1 - {ease(0, 0.4)})", 0))
+    for i, b in enumerate(sk[::3]): ab.add(b, rot=(0, f"math.sin({T} * 1800 - {i * 90}) * 9 * (1 - {ease(0, 0.4)})", 0))
     A["hurt"] = ab.json(0.4, loop=False)
     ab = AB(); ab.add("rb_root", rot=(f"10 * {sm(0.3, 1.2)}", 0, f"75 * {sm(0.6, 2.2)}"), pos=(0, f"-36 * {sm(0.8, 2.3)}", 0))
     ab.add("rb_jaw", rot=(f"35 * {sm(0.2, 1.4)}", 0, 0)); ab.add("rb_head", rot=(f"25 * {sm(0.4, 1.8)}", 0, 0))
     for j, b in enumerate(nk): ab.add(b, rot=(f"14 * {sm(0.4, 1.8)}", 0, 0))
-    for i, b in enumerate(sk): ab.add(b, rot=(f"{0.9 if i % 3 else -0.6} * {sm(0.2, 2.0)} + math.sin({T} * 1200 - {i * 40}) * 4 * {bell(0, 0.9)}", f"{(i % 5 - 2) * 1.2} * {sm(0.4, 2.0)}", 0))
+    for i, b in enumerate(sk[::2]): ab.add(b, rot=(f"{1.8 if i % 3 else -1.2} * {sm(0.2, 2.0)} + math.sin({T} * 1200 - {i * 80}) * 7 * {bell(0, 0.9)}", f"{(i % 5 - 2) * 2.2} * {sm(0.4, 2.0)}", 0))
     for b, sg in arms + legs: ab.add(b + "0", rot=(f"40 * {sm(0.4, 1.6)}", 0, 0))
     A["death"] = ab.json(2.4, loop=False, hold=True)
     return A
