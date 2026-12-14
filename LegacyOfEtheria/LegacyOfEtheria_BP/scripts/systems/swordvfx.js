@@ -99,8 +99,8 @@ export function slashMove(c, p, move, L, tier) {
   after(heavy ? 3 : 2, () => {
     if (!isValid(p)) return;
     const Cn = v3(p.location.x + B.F.x * 0.15, p.location.y + 1.2, p.location.z + B.F.z * 0.15);
-    layer(c, "arc", Cn, { g: 1, n: Math.round((heavy ? 56 : 40) * k), life: heavy ? 0.4 : 0.32, A: t("slash", A, w, { asp: 2.4, dm: 1 }), B: t("streak", Bc, 0.1, { asp: 5, dm: 1 }), mix: 0.22, grad: 1, c3: WH, w: heavy ? 0.7 : 0.55, sweep: 0.12, drift: 0.6 }, pl);
-    layer(c, "arc", Cn, { g: 1, n: Math.round((heavy ? 30 : 22) * k), life: 0.24, A: t("slash", WH, w * 0.45, { asp: 3, dm: 1 }), w: 0.12, sweep: 0.12, drift: 0.2, a: 0.95 }, { ...pl, r: pl.r + 0.06 });
+    layer(c, "arc", Cn, { g: 1, n: Math.round((heavy ? 56 : 40) * k), life: heavy ? 0.4 : 0.32, A: t("slash", A, w, { asp: 2.4, dm: 1 }), B: t("streak", Bc, 0.1, { asp: 5, dm: 1 }), mix: 0.22, grad: 1, c3: Bc, w: heavy ? 0.7 : 0.55, sweep: 0.12, drift: 0.6 }, pl);
+    layer(c, "arc", Cn, { g: 1, n: Math.round((heavy ? 30 : 22) * k), life: 0.24, A: t("slash", WH, w * 0.32, { asp: 3, dm: 1 }), w: 0.1, sweep: 0.12, drift: 0.2, a: 0.85 }, { ...pl, r: pl.r + 0.06 });
     if (tier >= 3 || heavy) layer(c, "arc", Cn, { g: 1, n: Math.round(22 * k), life: 0.34, A: t("streak", A, 0.07, { asp: 7, dm: 1 }), B: t("streak", WH, 0.05, { asp: 7, dm: 1 }), mix: 0.4, w: 0.7, sweep: 0.12, drift: 0.9, str: 0.05 }, { ...pl, tsw: sg * 260 });
   });
 }
@@ -109,7 +109,7 @@ export function slashMove(c, p, move, L, tier) {
 export function hitFx(c, at, L, tier, heavy, dir, mat = "iron") {
   const M = MAT[mat] ?? MAT.iron, P = v3(at.x, at.y + 1, at.z), k = heavy ? 1.5 : 1, A = C(L.A);
   layer(c, "burst", P, { g: 1, n: 1, life: 0.2, A: t("flash", WH, (1.3 + tier * 0.1) * k), szj: 0, fin: 40, fo: 1 });
-  layer(c, "burst", P, { g: M.g, n: Math.round((14 + tier * 2) * k), life: 0.42, A: t(M.sp, M.c, 0.07, { asp: M.sp === "streak" ? 5 : 1.4, dm: 1 }), B: t(M.b, M.c2, M.b === "streak" ? 0.05 : 0.14, { asp: M.b === "streak" ? 5 : 1, dm: M.b === "streak" ? 1 : 2 }), mix: 0.3,
+  layer(c, "burst", P, { g: M.g, n: Math.round((18 + tier * 2) * k), life: 0.45, A: t(M.sp, M.c, M.sp === "streak" ? 0.13 : 0.16, { asp: M.sp === "streak" ? 5 : 1.4, dm: 1 }), B: t(M.b, M.c2, M.b === "streak" ? 0.1 : 0.2, { asp: M.b === "streak" ? 5 : 1, dm: M.b === "streak" ? 1 : 2 }), mix: 0.3,
     spd: 8 * k, drag: 1.6, str: 0.1, rj: 0.6, elo: -15, ehi: 70, gy: M.gy, kx: dir.x * 0.7, kz: dir.z * 0.7 });
   layer(c, "burst", P, { g: 1, n: 1, life: 0.32, A: t(tier >= 2 || heavy ? "nova" : "ring_e", A, (1.6 + tier * 0.2) * k), szj: 0, grow: tier >= 2 || heavy ? 0 : 1.6, fin: 40, fo: 1 });
   if (tier >= 3 || heavy) layer(c, "burst", P, { n: Math.round(10 * k), life: 0.7, rad: 0.2, elo: -10, ehi: 80, ...M.x });

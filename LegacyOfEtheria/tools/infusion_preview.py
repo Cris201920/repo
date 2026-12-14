@@ -216,20 +216,23 @@ def main():
     gif = sys.argv[sys.argv.index("--gif") + 1].split(",") if "--gif" in sys.argv else []
     data = json.load(open(bench))["styles"]; CM = cams(); sheet_rows = []; tag = "v3" if V3 else "v2"
     for S in data.values(): S["recs"] = [r for r in S["recs"] if r["id"].startswith("etheria:inf_")]
+    groups = {}
     for iid, S in data.items():
-        recs = S["recs"]; ims = [render(recs, T, CM[k], label=lab) for k, T, lab in PANELS]
+        sw = iid.startswith("sw_")   # espadas comuns (swordbench): impacto no tick +5 e finalizador (3º golpe) no 40
+        pan = [("blade", 19, "a) aura na lâmina"), ("swing", 23.5, "b) golpe 1"), ("impact", 26.5, "c) impacto"), ("impact", 48, "d) finalizador (3º golpe)")] if (V3 and sw) else PANELS
+        recs = S["recs"]; ims = [render(recs, T, CM[k], label=lab) for k, T, lab in pan]
         W = sum(i.width for i in ims) + 8 * (len(ims) + 1); H = ims[0].height + 46
         card = Image.new("RGB", (W, H), (14, 14, 20)); d = ImageDraw.Draw(card)
         d.text((10, 8), f"{S['name']}  ({iid} · estilo {S['vis']})", font=font(20), fill=(240, 220, 255))
         x = 8
         for im in ims: card.paste(im, (x, 38)); x += im.width + 8
-        p = os.path.join(out, f"inf_{iid}_{tag}.png"); card.save(p); sheet_rows.append(card); print(p)
-    # folha com todas (2 colunas)
-    cw, ch = sheet_rows[0].size; cols = 2; rows = (len(sheet_rows) + 1) // 2
-    sheet = Image.new("RGB", (cw * cols, ch * rows), (8, 8, 12))
-    for i, c in enumerate(sheet_rows): sheet.paste(c, ((i % cols) * cw, (i // cols) * ch))
-    p = os.path.join(out, f"infusoes_todas_{tag}.png"); sheet.save(p); print(p)
-    small = sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS); small.save(os.path.join(out, f"infusoes_todas_{tag}_reduzida.png"))
+        p = os.path.join(out, f"inf_{iid}_{tag}.png"); card.save(p); groups.setdefault("espadas" if sw else "infusoes", []).append(card); print(p)
+    for gname, sheet_rows in groups.items():   # folha com todas (2 colunas)
+        cw, ch = sheet_rows[0].size; cols = 2; rows = (len(sheet_rows) + 1) // 2
+        sheet = Image.new("RGB", (cw * cols, ch * rows), (8, 8, 12))
+        for i, c in enumerate(sheet_rows): sheet.paste(c, ((i % cols) * cw, (i // cols) * ch))
+        p = os.path.join(out, f"{gname}_todas_{tag}.png"); sheet.save(p); print(p)
+        small = sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS); small.save(os.path.join(out, f"{gname}_todas_{tag}_reduzida.png"))
     for iid in gif:
         if iid not in data: continue
         recs = data[iid]["recs"]; fr = []

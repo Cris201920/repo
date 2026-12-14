@@ -53,6 +53,8 @@ export function themeOf(sk) {
   if (k === "aoe_self" || k === "field" || k === "storm" || k === "wave" || ["water", "wind", "ice", "space", "gravity"].includes(fam)) return "dome";
   return "circle";
 }
+/** anéis da cena: dourado (como no vídeo de referência) puxado 25% para a cor do elemento */
+function ringPal(P) { const m = (a, b) => a.map((x, i) => x * 0.75 + b[i] * 0.25); return P === GOLD ? GOLD : { hot: m(GOLD.hot, P.hot), main: m(GOLD.main, P.main), sec: m(GOLD.sec, P.sec) }; }
 function palette(sk) {
   const fam = famOf(sk);
   if (fam === "light" || fam === "physical" || fam === "arcane") return GOLD;
@@ -147,12 +149,12 @@ export function beginSpellCine(player, sk, o = {}) {
   try {
     if (!cineWanted(player, sk)) return null;
     const c = ctx(player); c.pid = player.id;
-    const tier = tierOf(sk), theme = themeOf(sk), P = palette(sk);
+    const tier = tierOf(sk), theme = themeOf(sk), P = palette(sk), G = ringPal(P);
     let f = V(0, 0, 1); try { const w = player.getViewDirection(); const l = Math.hypot(w.x, w.z) || 1; f = V(w.x / l, 0, w.z / l); } catch { /* ignore */ }
     const self = ["aoe_self", "field", "storm", "wave"].includes(sk.exec.kind);
     const rel = o.staged ? (tier >= 3 ? 44 : 36) : 24, len = rel + 48;
     const base = { ...player.location };
-    const S = { id: player.id, player, sk, c, f, base, theme, P, self, rel, len, t: 0, done: false, cam: false, camOn: SPELL_CINE.camera, lockPerm: false, fx: [], live: [], parts: 0, peak: 0,
+    const S = { id: player.id, player, sk, c, f, base, theme, P, G, self, rel, len, t: 0, done: false, cam: false, camOn: SPELL_CINE.camera, lockPerm: false, fx: [], live: [], parts: 0, peak: 0,
       at: null, sneak: false, taps: 0, released: false, staged: !!o.staged, onSkip: o.onSkip, getAt: o.getAt, dim0: player.dimension.id, Sz: tier >= 3 ? 1.25 : 1 };
     active.set(S.id, S); cineStats.scenes++;
     holdCinematic(S.id, true);
@@ -195,29 +197,32 @@ export function cineInstant(player, sk, geo = {}) {
 }
 
 function script(S, t, target) {
-  const { rel: R, len: L, P, Sz } = S, b = S.base, chest = up(b, 1.3);
+  const { rel: R, len: L, P, G, Sz } = S, b = S.base, chest = up(b, 1.3);
   const at = target(), g = V(at.x, Math.floor(at.y + 0.01) + 0.05, at.z);
   const mid = V((b.x + at.x) / 2, (b.y + at.y) / 2, (b.z + at.z) / 2), D = Math.hypot(at.x - b.x, at.z - b.z);
   // clímax: impacto real (fases: liberação + trajeto) ou o tick planejado (instantânea: "final" depois do impacto real)
   if (S.ext === undefined && (S.staged ? S.relT !== undefined && t >= S.relT : t >= R)) { S.ext = t; explode(S, g, at); }
   const ex = S.ext ?? -999;
   // ---------------- CÂMERA: abertura -> aproximação -> órbita -> plano aberto do clímax -> órbita lenta -> sobre o ombro -> volta
-  if (t === 0) camTo(S, orbitPos(S, b, 150, 12, 6), chest, 0.6);
-  else if (t === Math.round(R * 0.3)) camTo(S, orbitPos(S, b, 32, 3.3, 1.8), up(b, 1.5), (R * 0.3) / 20);
+  if (t === 0) camTo(S, S.theme === "dome" ? orbitPos(S, b, 150, 17, 5) : orbitPos(S, b, 150, 12, 6), chest, 0.6);
+  else if (t === Math.round(R * 0.3)) camTo(S, orbitPos(S, b, 32, 3.9, 1.9), up(b, 1.5), (R * 0.3) / 20);
   else if (t === Math.round(R * 0.62)) camTo(S, orbitPos(S, b, -70, 4.4, 2.5), chest, (R * 0.32) / 20);
   else if (t === R - 3) camTo(S, S.self ? orbitPos(S, b, 160, 12, 8) : orbitPos(S, mid, 100, Math.max(11, D * 0.85), 7), up(g, 2), 0.3);
-  else if (t === R + 14) camTo(S, S.self ? orbitPos(S, b, 250, 11, 5) : orbitPos(S, mid, 150, Math.max(10, D * 0.8), 5), up(g, 2), 1.2);
+  else if (t === R + 14) {
+    if (S.theme === "circle") camTo(S, orbitPos(S, g, 140, 9, 0.6), up(g, 11), 1.0);   // contra-plongée: coluna e círculo no céu
+    else camTo(S, S.self ? orbitPos(S, b, 250, 11, 5) : orbitPos(S, mid, 150, Math.max(10, D * 0.8), 5), up(g, 2), 1.2);
+  }
   else if (t === L - 16) camTo(S, orbitPos(S, b, 200, 4.4, 2.4), up(g, 1.5), 0.7);
   // ---------------- FORMAR: círculo gigante + nuvem de anéis tomando forma
   if (t === 0) {
     emit(S, "circle", up(b, 0.06), { size: 6.5 * Sz, life: 1.9, rot: 35, tile: 0, ...COLV(P.main, P.main, 0.95) });
-    if (S.theme === "dome") emit(S, "orbs", b, { ...COLV(P.hot, P.main), life: 1.9, stag: 0.5, r0: 13, r1: 6.2 * Sz, b0: 5, b1: 90, sw: 25, rj: 0.06, size: 0.34, fo: 2.5 }, 160);
+    if (S.theme === "dome") emit(S, "orbs", b, { ...COLV(G.hot, G.main), life: 1.9, stag: 0.25, r0: 9.5, r1: 6.2 * Sz, b0: 5, b1: 90, sw: 25, rj: 0.06, size: 0.5, fo: 3 }, 190);
     else if (S.theme === "swords") {   // asas de anéis atrás do conjurador + coroa
       const r = V(-S.f.z, 0, S.f.x), back = V(-S.f.x, 0, -S.f.z);
-      for (const [a0, span] of [[8, 72], [100, 72]]) emit(S, "orbs", up(b, 1.5), { ...COLV(P.hot, P.main), life: 1.9, stag: 0.6, r0: 0.6, r1: 5.2 * Sz, b0: 90, b1: 90, a0, span, rj: 0.45, lin: 0.2,
+      for (const [a0, span] of [[8, 72], [100, 72]]) emit(S, "orbs", up(b, 1.5), { ...COLV(G.hot, G.main), life: 1.9, stag: 0.6, r0: 0.6, r1: 5.2 * Sz, b0: 90, b1: 90, a0, span, rj: 0.45, lin: 0.2,
         px: r.x, py: 0, pz: r.z, qx: 0, qy: 1, qz: 0, nx: back.x, ny: 0, nz: back.z, size: 0.3, fo: 3 }, 70);
-      emit(S, "orbs", up(b, 2.6), { ...COLV(P.hot, P.main), life: 1.9, stag: 0.3, r0: 3, r1: 1.1, b0: 90, b1: 90, sw: 90, rj: 0.05, size: 0.22, fo: 3 }, 26);
-    } else emit(S, "orbs", up(g, 0.5), { ...COLV(P.hot, P.main), life: 1.9, stag: 0.6, r0: 9, r1: 3.2 * Sz, b0: 0, b1: 150, sw: 60, rj: 0.2, rise: 0.5, size: 0.3, fo: 2.5 }, 140);
+      emit(S, "orbs", up(b, 2.6), { ...COLV(G.hot, G.main), life: 1.9, stag: 0.3, r0: 3, r1: 1.1, b0: 90, b1: 90, sw: 90, rj: 0.05, size: 0.22, fo: 3 }, 26);
+    } else emit(S, "orbs", up(g, 0.5), { ...COLV(G.hot, G.main), life: 1.9, stag: 0.6, r0: 9, r1: 3.2 * Sz, b0: 0, b1: 150, sw: 60, rj: 0.2, rise: 0.5, size: 0.3, fo: 2.5 }, 140);
   }
   if (S.theme === "circle" && t === Math.round(R * 0.3)) emit(S, "circle", up(g, 15), { size: 11 * Sz, life: 1.9, rot: -22, tile: 1, gin: 0.6, ...COLV(P.hot, P.hot, 0.9) });
   // ---------------- CARREGAR: riscas convergindo para o peito, segunda camada de anéis pulsando, coluna fina
@@ -225,28 +230,30 @@ function script(S, t, target) {
     emit(S, "streaks", chest, { ...COLV(P.hot, P.main), life: 0.75, rad0: 9 * Sz, dist: -9 * Sz, fy: 0.55, lin: 1, w: 0.07, len: 2.2, fo: 0.8 }, 70);
   if (t === Math.round(R * 0.6)) {
     emit(S, "circle", up(b, 0.08), { size: 7.5 * Sz, life: 1.9, rot: -28, tile: 1, gin: 0.15, ...COLV(P.hot, P.hot, 0.8) });
-    if (S.theme === "dome") emit(S, "orbs", b, { ...COLV(P.main, P.hot), life: 1.3, r0: 6.4 * Sz, r1: 5.6 * Sz, b0: 5, b1: 90, sw: -40, rj: 0.08, size: 0.4, pulse: 0.35, fo: 3 }, 120);
-    else emit(S, "orbs", chest, { ...COLV(P.main, P.hot), life: 1.2, stag: 0.4, r0: 4.5, r1: 0.4, b0: 0, b1: 180, sw: 180, rj: 0.2, size: 0.22, fo: 1.5 }, 60);
+    if (S.theme === "dome") emit(S, "orbs", b, { ...COLV(G.main, G.hot), life: 1.3, r0: 6.4 * Sz, r1: 5.6 * Sz, b0: 5, b1: 90, sw: -40, rj: 0.08, size: 0.55, pulse: 0.35, fo: 3 }, 170);
+    else emit(S, "orbs", chest, { ...COLV(G.main, G.hot), life: 1.2, stag: 0.4, r0: 4.5, r1: 0.4, b0: 0, b1: 180, sw: 180, rj: 0.2, size: 0.22, fo: 1.5 }, 60);
   }
   if (S.theme === "circle" && t === Math.round(R * 0.75)) emit(S, "beam", g, { ...COLV(P.hot, P.main, 0.7), life: 0.7, h: 16, w: 0.35, gin: 0.5, jit: 0.1 }, 2);
   if (t === R - 6) emit(S, "flash", chest, { ...COLV(P.hot, P.main), life: 0.4, size: 0.9, grow: 1.5, t1: 6 }, 2);
   // ---------------- EXPLOSÃO (no impacto real das magias em fases)
   if (t === ex + 10) {
     emit(S, "shock", g, { ...COLV(P.main, P.sec, 0.8), life: 0.9, stag: 0.2, s0: 2, s1: 11 * Sz, t1: 9 }, 2);
-    emit(S, "orbs", g, { ...COLV(P.hot, P.main), life: 1.9, stag: 0.7, r0: 1, r1: 6 * Sz, b0: 0, b1: 85, rise: 1.6, rj: 0.4, lin: 0.4, size: 0.13, t0: 11, nf: 1, fo: 1.2 }, 90);
+    emit(S, "orbs", g, { ...COLV(G.hot, G.main), life: 1.9, stag: 0.7, r0: 1, r1: 6 * Sz, b0: 0, b1: 85, rise: 1.6, rj: 0.4, lin: 0.4, size: 0.13, t0: 11, nf: 1, fo: 1.2 }, 90);
   }
+  if (t === ex + 18) emit(S, "orbs", up(g, 0.6), { ...COLV(G.main, G.sec, 0.85), life: 1.9, stag: 0.4, r0: 5 * Sz, r1: 9 * Sz, b0: 10, b1: 95, sw: 12, rj: 0.2, size: 0.3, pulse: 0.3, fo: 1.4 }, 120);
+  if (S.theme === "circle" && t === ex + 16) emit(S, "circle", up(g, 15), { size: 12 * Sz, life: 1.9, rot: 60, tile: 1, gin: 0.1, ...COLV(P.hot, P.hot, 0.85) });
   if (t === ex + 22) emit(S, "streaks", up(g, 1), { ...COLV(P.hot, P.main, 0.8), life: 1.2, rad0: 1, dist: 7, fy: 0.4, up: 0.5, w: 0.05, len: 1.1, fo: 1 }, 60);
   // espadas: a fila colossal pousa uma a uma depois da explosão
   if (S.theme === "swords" && S.swords) for (const s of S.swords) if (t === s.t) landing(S, s.p);
 }
 function explode(S, g, at) {
-  const { P, Sz } = S;
+  const { P, G, Sz } = S;
   if (S.cam) fadeWhite(S, 0.03, 0.05, 0.35);   // transição branca curta (clarão)
   try { S.player.playSound("random.explode", { volume: 1, pitch: 0.7 }); S.player.playSound("ambient.weather.thunder", { volume: 0.7, pitch: 1.2 }); } catch { /* ignore */ }
   emit(S, "flash", up(g, 1.2), { ...COLV(P.hot, P.main), life: 0.55, size: 4.5 * Sz, grow: 0.8, rad: 0.6, t1: 8, spin: 40 }, 3);
   emit(S, "shock", g, { ...COLV(P.hot, P.main), life: 1.2, stag: 0.45, s0: 0.8, s1: 14 * Sz, t1: 10 }, 4);
   emit(S, "streaks", up(g, 1), { ...COLV(P.hot, P.main), life: 0.9, rad0: 0.5, dist: 15 * Sz, fy: 0.75, up: 0.15, w: 0.09, len: 2.6, fo: 1.3 }, 190);
-  emit(S, "orbs", up(g, 1), { ...COLV(P.hot, P.sec), life: 1.4, r0: 1.5, r1: 12 * Sz, b0: 0, b1: 120, rj: 0.25, size: 0.34, fo: 1.6 }, 140);
+  emit(S, "orbs", up(g, 1), { ...COLV(G.hot, G.sec), life: 1.4, r0: 1.5, r1: 12 * Sz, b0: 0, b1: 120, rj: 0.25, size: 0.34, fo: 1.6 }, 140);
   if (S.theme === "swords") {   // fila de espadas colossais do conjurador até além do alvo + chuva de espadas pequenas na área
     const dx = at.x - S.base.x, dz = at.z - S.base.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, n = 7, step = Math.max(2.2, Math.min(4, (l + 6) / n));
     S.swords = [];
@@ -257,7 +264,7 @@ function explode(S, g, at) {
     }
     emit(S, "swords", g, { life: 1.8, stag: 0.8, rr: 8 * Sz, hh: 16, y0: 1.2, fall: 0.3, w: 0.28, len: 1.7, r: 1, g: 0.92, b: 0.75, a: 1 }, 36);
   } else if (S.theme === "dome") {
-    emit(S, "orbs", up(S.base, 0), { ...COLV(P.hot, P.main), life: 1.5, r0: 6 * Sz, r1: 15 * Sz, b0: 5, b1: 90, sw: 30, rj: 0.05, size: 0.42, fo: 2 }, 160);
+    emit(S, "orbs", up(S.base, 0), { ...COLV(G.hot, G.main), life: 1.5, r0: 6 * Sz, r1: 15 * Sz, b0: 5, b1: 90, sw: 30, rj: 0.05, size: 0.42, fo: 2 }, 160);
     emit(S, "circle", up(g, 0.1), { size: 13 * Sz, life: 1.2, rot: 80, tile: 0, gin: 0.1, ...COLV(P.hot, P.hot, 1) });
   } else {
     emit(S, "beam", g, { ...COLV(P.hot, P.main), life: 1.3, h: 30, w: 2.4 * Sz, gin: 0.12, jit: 0.8, pulse: 0.2 }, 5);
