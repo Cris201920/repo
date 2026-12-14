@@ -294,7 +294,7 @@ export function analyzeSkill(player, id) {
     sageSay(player, "sk_done", { cd: 0 }); try { coreResult(player, [sk.name.toUpperCase(), "HABILIDADE REGISTRADA."], { known: !r.isNew }); } catch { /* ignore */ } say(player, `${COL[s]}§l[${stageName(s)}]§r\n${skillLines(player, id).join("\n")}\n§8Armazenado no banco de conhecimento.`); if (r.isNew) sageSay(player, "ds_added");
   } });
 }
-const FORM = { projectile: "Projétil", target_aoe: "Área no alvo", aoe_self: "Área ao redor", cone: "Cone", beam: "Raio contínuo", chain: "Corrente", heal: "Cura", buff: "Aprimoramento", dash: "Investida", teleport: "Teletransporte", summon: "Invocação" };
+const FORM = { projectile: "Projétil", target_aoe: "Área no alvo", aoe_self: "Área ao redor", cone: "Cone", beam: "Raio contínuo", chain: "Corrente", heal: "Cura", buff: "Aprimoramento", barrier: "Barreira real (domo/muralha com vida)", dash: "Investida", teleport: "Teletransporte", summon: "Invocação" };
 export function spellLines(player, id, caster) {
   const sk = SKILLS[id], ex = sk.exec ?? {}, same = Object.values(SKILLS).filter((x) => x.id !== id && x.element === sk.element && x.type === "active" && x.exec?.kind !== ex.kind).slice(0, 3).map((x) => x.name);
   return [`§l${sk.name}`, row("ELEMENTO", sk.element ? ELEM_NAME[sk.element] ?? sk.element : undefined), row("ESTRUTURA", ex.kind), row("POTÊNCIA", ex.power ? `×${ex.power}${ex.stat ? ` (escala com ${ex.stat})` : ""}` : undefined),

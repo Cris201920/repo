@@ -137,10 +137,14 @@ export function targetsNear(dim, center, radius, caster, opts = {}) {
   return opts.limit > 0 ? r.slice(0, opts.limit) : r;
 }
 
+// 10.x: gancho de dano (systems/barrier.js: barreira real absorve primeiro o dano em quem está dentro). fn(alvo, dano, atacante) -> dano que sobra
+let DMG_HOOK = null;
+export function setDamageHook(fn) { DMG_HOOK = fn; }
 /** Aplica dano de habilidade/efeito creditando o atacante (para XP, drops e quests). */
 export function dealDamage(attacker, target, amount, o = {}) {
   if (!isValid(target) || !(amount > 0)) return 0;
   if (attacker instanceof Player) { try { amount *= pressureMul(attacker, target); } catch { /* ignore */ } }   // 6.55: pressão de poder
+  if (DMG_HOOK) { try { amount = DMG_HOOK(target, amount, attacker); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
   try {
     target.applyDamage(amount, { cause: "entityAttack", damagingEntity: isValid(attacker) ? attacker : undefined });
     return amount;

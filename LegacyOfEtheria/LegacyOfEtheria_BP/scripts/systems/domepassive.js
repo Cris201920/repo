@@ -2,6 +2,7 @@
 // Dispara SOZINHA quando o jogador leva um golpe forte (>= 25% da vida máxima num golpe só) ou fica com a vida baixa (<= 40%):
 // absorção (Absorção VI) + resistência (Resistência II e +8 Defesa, +15% res. mágica, +30% res. a projéteis) por 15 s, com um domo de partículas
 // que acompanha o jogador. Custa 22 de mana no disparo e usa a MESMA recarga de 20 s da ativa (systems/skills.js: cdLeft/startCd).
+// 10.x: o domo agora é uma BARREIRA REAL (systems/barrier.js, raio 3,5, acompanha o jogador): empurra inimigos, bloqueia projéteis e tem vida.
 // Não soma com a ativa: se o domo ativo (buff "barrier") ou o passivo já estiver no ar, não dispara de novo.
 // Sem mana suficiente o domo não abre (o Sábio avisa, no máx. 1x por minuto). Dano do vazio e /kill nunca disparam.
 import { world, system, Player } from "@minecraft/server";
@@ -12,6 +13,7 @@ import { ctx, mote, ringFlat, implode, burst, T } from "./fxlib.js";
 import { dome } from "./spellvfx.js";
 import { sageText } from "./voice.js";
 import { addHudLine } from "./hudhooks.js";
+import { openBarrier, barrierOfOwner } from "./barrier.js";
 import { SKILLS } from "../data/skills.js";
 
 export const DOME_ID = "range_barrier";
@@ -32,7 +34,7 @@ export function tryDome(p, info) {
   if (!(dmg > 0)) return "";
   if (!(dmg >= max * c.bigHit || hp <= max * c.hpBelow)) return "";
   if (domeReadyIn(p) > 0) return "cd";
-  if (domeActive(p) || hasBuff(p, "barrier")) return "";   // já há um domo no ar (passivo ou o da ativa): não soma
+  if (domeActive(p) || hasBuff(p, "barrier") || barrierOfOwner(p)) return "";   // já há um domo no ar (passivo ou o da ativa): não soma
   const cost = SK().mana ?? 22;
   if ((d.mana ?? 0) < cost) {
     try { sageText(p, "Domo de Proteção: mana insuficiente para abrir o domo.", { pri: 4, key: "dome.nomana", cd: 1200 }); } catch { /* ignore */ }
@@ -48,12 +50,14 @@ export function openDome(p, c = cfg()) {
   try { p.addEffect("absorption", ticks, { amplifier: Math.max(0, c.absorb - 1), showParticles: false }); } catch { /* ignore */ }
   try { addBuff(p, "protection_dome", c.sec, { name: "Domo", stats: c.stats, vanilla: [["resistance", 1]] }); } catch { /* ignore */ }
   shells.set(p.id, system.currentTick + ticks);
+  let real = null; try { real = openBarrier(p, { shape: "dome", radius: 3.5, follow: true, sec: c.sec, id: DOME_ID }); } catch { /* ignore */ }
+  if (real && typeof real === "object") real.dome = true; else real = null;
   try { dome(p.dimension, "aura_blue", { x: p.location.x, y: p.location.y + 1, z: p.location.z }, 2.4, 14); } catch { /* ignore */ }   // flash 3D (mesmo modelo das magias)
   const k = ctx(p, 1.2), L = p.location;
   implode(k, { x: L.x, y: L.y + 1, z: L.z }, { col: "mana", tile: T.diamond, n: 26, radius: 2.8, life: 0.5, size: 0.14 });
   ringFlat(k, { x: L.x, y: L.y + 0.1, z: L.z }, { col: "arcane", tile: T.ring, n: 28, radius: 2.4, life: 0.8, size: 0.16 });
   try { p.playSound("beacon.activate", { volume: 0.8, pitch: 1.3 }); } catch { /* ignore */ }
-  try { sageText(p, "Domo de Proteção ativado automaticamente: absorção e resistência por 15 segundos.", { pri: 3, key: "dome.open", cd: 200 }); } catch { /* ignore */ }
+  try { sageText(p, "Domo de Proteção ativado automaticamente: barreira real com vida, absorção e resistência por 15 segundos.", { pri: 3, key: "dome.open", cd: 200 }); } catch { /* ignore */ }
 }
 /** casca do domo (meia esfera de pontos em volta do jogador) */
 function shell(p, left) {
@@ -77,6 +81,7 @@ function tick() {
   for (const [id, end] of shells) {
     if (now >= end) { shells.delete(id); continue; }
     const p = world.getAllPlayers().find((x) => x.id === id); if (!p) { shells.delete(id); continue; }
+    if (barrierOfOwner(p)?.dome) continue;   // a casca da barreira real já aparece
     try { shell(p, end - now); } catch { /* ignore */ }
   }
 }

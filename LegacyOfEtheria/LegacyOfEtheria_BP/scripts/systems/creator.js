@@ -22,7 +22,7 @@ export function buildCreated(slot, recipe) {
   const t = S.tier, rider = E.rider(t) ?? {};
   let exec;
   if (F.defensive) {
-    exec = { kind: "buff", sec: 10 + 2 * t, absorb: 2 + 2 * t, buff: { id: "creation_barrier", stats: { defense: 4 + 4 * t, res_magic: 8 + 4 * t, ["res_" + recipe.elem]: 25 + 10 * t } } };
+    exec = { kind: "barrier", shape: "dome", radius: 3.5 + 0.5 * t, hp: 0.7 + 0.2 * t, sec: 10 + 2 * t, absorb: 2 + 2 * t, buff: { id: "creation_barrier", stats: { defense: 4 + 4 * t, res_magic: 8 + 4 * t, ["res_" + recipe.elem]: 25 + 10 * t } } };
   } else {
     exec = F.build(t, S.power * (rider.powerMul ?? 1));
     if (rider.burn) exec.burn = rider.burn;

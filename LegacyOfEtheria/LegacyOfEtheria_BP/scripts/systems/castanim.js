@@ -9,7 +9,7 @@ const KIND = {
   beam: "beam", wave: "beam", storm: "beam",
   aoe_self: "aoe", field: "aoe", antiskill: "aoe",
   target_aoe: "target", bind: "target",
-  heal: "support", buff: "support", sense: "support", link: "support",
+  heal: "support", buff: "support", barrier: "support", sense: "support", link: "support",
   cone: "slash", execute: "slash", combo: "slash", improvise: "slash",
   dash: "dash", teleport: "dash",
   devour: "devour", feast: "devour",

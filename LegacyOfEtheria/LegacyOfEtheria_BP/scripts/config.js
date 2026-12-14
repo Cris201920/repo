@@ -113,6 +113,21 @@ export const SOUNDS = {
 // 8.6: MAGIAS COLOSSAIS (systems/colossal.js): partículas/tick de cada lançamento no nível "Alto" (escala com o nível de detalhe),
 // máx. de alvos por golpe (os mais próximos), tremor máximo da câmera e alcance do tremor. Nenhuma quebra blocos.
 export const COLOSSAL = { perTick: 70, maxTargets: 14, shake: 0.4, shakeRadius: 48 };
+// 10.x: BARREIRAS REAIS no mundo (systems/barrier.js, exec.kind "barrier"): domo/muralha com vida própria, duração, empurrão e bloqueio de projéteis
+export const BARRIER = {
+  every: 2,              // ticks entre as checagens físicas (só roda com barreira ativa)
+  perPlayer: 1,          // barreiras simultâneas por dono (a nova substitui a antiga)
+  global: 24,            // teto no mundo inteiro
+  hpBase: 40, hpLevel: 2, hpInt: 1.5,   // vida = (base + nível*hpLevel + inteligência*hpInt) * exec.hp
+  hpMobFrac: 0.2,        // barreira de chefe/mob: fração da vida máxima dele (mín. hpBase*2)
+  contact: 2,            // vida perdida por contato de um inimigo empurrado (chefe x3); 1x a cada contactCd ticks por inimigo
+  contactCd: 10,
+  projectile: 5,         // vida perdida por projétil bloqueado (bola de fogo / caveira do Wither x2.5, tridente x2)
+  push: 0.9, pushUp: 0.25,              // empurrão para fora
+  crack: 0.5,            // abaixo desta fração aparecem rachaduras
+  shellEvery: 10,        // ticks entre as emissões da casca
+  shellN: 46,            // partículas da casca por emissão (FX alto; escala com o nível de FX)
+};
 export const FX_LEVELS = ["extreme", "ultra", "high", "medium", "low", "off"];
 export const FX_LABELS = { extreme: "EXTREMO (versão visual mais completa)", ultra: "Ultra (todos os detalhes)", high: "Alto (bonito)", medium: "Médio (menos partículas)", low: "Reduzido (simplificado)", off: "Desligado" };
 export const DEFAULT_FX = BUILD_PROFILE === "performance" ? "low" : "high";

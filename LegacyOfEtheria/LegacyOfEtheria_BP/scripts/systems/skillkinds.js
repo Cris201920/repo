@@ -149,7 +149,7 @@ registerExec("field", (player, sk, s) => {
 // ------------------------------------------------------------------ improvise: lança uma habilidade conhecida aleatória (grátis)
 registerExec("improvise", (player, sk) => {
   const d = getData(player), s = getStats(player);
-  const pool = d.unlockedSkills.filter((id) => { const k = SKILLS[id]; return k && k.type === "active" && id !== sk.id && !["improvise", "buff", "summon", "devour", "heal", "teleport", "sense", "mark", "feast"].includes(k.exec.kind) && cdLeft(player, id) <= 0; });
+  const pool = d.unlockedSkills.filter((id) => { const k = SKILLS[id]; return k && k.type === "active" && id !== sk.id && !["improvise", "buff", "barrier", "summon", "devour", "heal", "teleport", "sense", "mark", "feast"].includes(k.exec.kind) && cdLeft(player, id) <= 0; });
   if (!pool.length) return "Nenhuma habilidade ofensiva disponível para improvisar.";
   const id = pick(pool), k = SKILLS[id];
   const r = castSkill(player, id, { free: true });   // improvisação: o custo é o da própria habilidade de improviso

@@ -30,6 +30,7 @@ export const STAGE_RULES = {
   teleport: { windup: 8 },
   aoe_self: { windup: 7 },
   buff: { windup: 7 },
+  barrier: { windup: 7 },
   heal: { windup: 6 },
   summon: { windup: 12 },
 };

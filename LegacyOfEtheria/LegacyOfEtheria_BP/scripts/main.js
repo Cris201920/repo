@@ -12,7 +12,8 @@ import { startUltimates } from "./systems/ultimates.js";
 import { startGrandSpells } from "./systems/grandspells.js";
 import { startColossal } from "./systems/colossal.js";
 import { startStomach } from "./systems/stomach.js";
-import { startBarrier } from "./systems/barrier.js";
+import { startBarrier } from "./systems/barriercharges.js";
+import { startBarrierWorld } from "./systems/barrier.js";   // 10.x: barreiras reais (domo/muralha) com vida
 import { startDrops } from "./systems/drops.js";
 import { startBosses } from "./systems/bosses.js";
 import { startMobAI } from "./systems/mobai.js";
@@ -154,7 +155,7 @@ system.run(() => {
   for (const p of world.getAllPlayers()) { initPlayer(p, false); updateRanking(p); }
   startAutosave();
   startCombat();
-  startPower(); startBarrier(); startCastAnim(); startUltimates(); startGrandSpells(); startColossal(); startStomach();   // 6.55: classe de poder, auras, pressão e Barreira passiva
+  startPower(); startBarrier(); startBarrierWorld(); startCastAnim(); startUltimates(); startGrandSpells(); startColossal(); startStomach();   // 6.55: classe de poder, auras, pressão e Barreira passiva
   startDrops();
   startBosses();
   startMobAI();

@@ -7,6 +7,7 @@ import { MOBS } from "../data/mobs.gen.js";
 import { isValid, rand, norm, healthComp, heal, dist } from "../core/utils.js";
 import { burst, ringFlat, column, bolt, fan, implode, streak, after, ctx, T } from "./fxlib.js";
 import { sealPlayer, strip, openField, CLASS } from "./antiskill.js";
+import { openBarrier } from "./barrier.js";   // 10.x: Barreira do Sábio / Sagrada viram barreiras reais (domo com vida)
 import { dmgMul, phaseData, profileOf, spawnMinions, minionsOf, stateOf, feed } from "./bossfight.js";
 
 const D = (e, p) => (MOBS[e.typeId]?.dmg ?? 20) * dmgMul(e) * p;
@@ -157,13 +158,13 @@ export const BA = {
   tidal_pull: { min: 0, max: 16, cd: 14, wind: 16, tele: (e, t, c) => implode(c, e.location, { col: "water", n: 16, radius: 7 }), run(e, t, c) { pulls(e, c, { col: "water", radius: 14, pulses: 2, pull: 1.4, dmg: 0.35, eff: [["slowness", 3, 1]] }); } },
   slime_split: { min: 0, max: 26, cd: 18, wind: 12, cond: canSummon, tele: (e, t, c) => burst(c, e.location, { col: "water", n: 12, up: 1 }), run(e, t, c) { doSummon(e); burst(c, e.location, { col: "foam", n: 16, up: 1.5 }); sound(e, "ambient", 1, 1.4); } },
   sage_barrier: { min: 0, max: 30, cd: 30, wind: 8, tele: (e, t, c) => implode(c, eye(e), { col: "arcane", n: 12, radius: 2 }),
-    run(e, t, c) { eff(e, "absorption", 10, 4); eff(e, "resistance", 6, 2); ringFlat(c, e.location, { col: "arcane", n: 24, radius: 4, life: 0.6 }); sound(e, "ambient", 1, 1.2); } },
+    run(e, t, c) { eff(e, "absorption", 10, 4); eff(e, "resistance", 6, 2); try { openBarrier(e, { shape: "dome", radius: 4, sec: 8, hp: 0.8, follow: true, id: "sage_barrier" }); } catch { /* ignore */ } ringFlat(c, e.location, { col: "arcane", n: 24, radius: 4, life: 0.6 }); sound(e, "ambient", 1, 1.2); } },
   water_prison: { min: 2, max: 14, cd: 15, wind: 14, tele: (e, t, c) => implode(c, t.location, { col: "water", n: 12, radius: 2 }),
     run(e, t, c) { for (let i = 0; i < 3; i++) after(1 + i * 14, () => { if (!isValid(t)) return; ringFlat(c, t.location, { col: "water", n: 14, radius: 1.8, life: 0.4 }); column(c, t.location, { col: "foam", n: 8, h: 3, tile: T.bubble }); eff(t, "slowness", 3, 4); eff(t, "mining_fatigue", 3, 1); hurt(t, e, D(e, 0.22)); }); sound(e, "attack", 1, 1.1); } },
   // ------------------------------------------------------------ Michael / Luminous
   judgement: STRIKE({ cd: 14, wind: 30, max: 22, n: 3, spread: 4, radius: 2.4, dmg: 0.9, col: "holy", col2: "gold", eff: [["blindness", 2, 0]] }),
   holy_barrier: { min: 0, max: 30, cd: 24, wind: 10, tele: (e, t, c) => ringFlat(c, e.location, { col: "gold", n: 14, radius: 3 }),
-    run(e, t, c) { eff(e, "resistance", 5, 2); ringFlat(c, e.location, { col: "holy", n: 28, radius: 6, life: 0.6 }); column(c, e.location, { col: "light", n: 14, h: 6 }); for (const pl of near(e, e.location, 5.5)) { push(pl, e.location, 1.5, 0.4); hurt(pl, e, D(e, 0.3)); } sound(e, "ambient", 1.1, 1.2); } },
+    run(e, t, c) { eff(e, "resistance", 5, 2); try { openBarrier(e, { shape: "dome", radius: 5.5, sec: 8, hp: 1, id: "holy_barrier" }); } catch { /* ignore */ } ringFlat(c, e.location, { col: "holy", n: 28, radius: 6, life: 0.6 }); column(c, e.location, { col: "light", n: 14, h: 6 }); for (const pl of near(e, e.location, 5.5)) { push(pl, e.location, 1.5, 0.4); hurt(pl, e, D(e, 0.3)); } sound(e, "ambient", 1.1, 1.2); } },
   holy_cross: { min: 0, max: 22, cd: 15, wind: 26, tele: (e, t, c) => { const p = here(t); pend.set(e.id, [p]); for (let k = -3; k <= 3; k++) { ringFlat(c, { x: p.x + k * 2, y: p.y, z: p.z }, { col: "gold", n: 2, radius: 0.8, life: 1 }); ringFlat(c, { x: p.x, y: p.y, z: p.z + k * 2 }, { col: "gold", n: 2, radius: 0.8, life: 1 }); } },
     run(e, t, c) { const p = pend.get(e.id)?.[0]; pend.delete(e.id); if (!p) return; column(c, p, { col: "light", n: 24, h: 8 });
       for (const pl of near(e, p, 9)) { const dx = Math.abs(pl.location.x - p.x), dz = Math.abs(pl.location.z - p.z); if ((dx < 1.6 && dz < 8) || (dz < 1.6 && dx < 8)) { hurt(pl, e, D(e, 1.0) * (isMarked(pl) ? 1.4 : 1)); eff(pl, "blindness", 2, 0); } } sound(e, "attack", 1.2, 1.2); } },

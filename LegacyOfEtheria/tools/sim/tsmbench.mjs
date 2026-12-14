@@ -62,7 +62,7 @@ const head = player.getHeadLocation(), feet = player.location, fwd = (p, k) => (
 function geoOf(sk) {
   const ex = sk.exec, R = Math.min(14, ex.range ?? 14);
   switch (ex.kind) {
-    case "aoe_self": case "buff": case "summon": return { from: feet, to: feet, at: feet };
+    case "aoe_self": case "buff": case "barrier": case "summon": return { from: feet, to: feet, at: feet };
     case "storm": case "field": case "target_aoe": case "projectile": return { from: head, to: fwd({ x: 0.5, y: 65, z: 0.5 }, R), at: fwd({ x: 0.5, y: 65, z: 0.5 }, R) };
     case "teleport": return { from: feet, to: fwd(feet, Math.min(10, ex.range ?? 10)), at: fwd(feet, Math.min(10, ex.range ?? 10)) };
     case "cone": return { from: head, to: fwd(head, ex.range ?? 6), at: fwd(head, ex.range ?? 6) };

@@ -54,7 +54,7 @@ export function stageSpec(sk) {
     if (!rule) return null;
     if (sk.cat === "Combate" || sk.cat === "Racial") return null;                               // golpes e rugidos: instantâneos
     if (sk.element === "physical" && sk.cat !== "Extra") return null;
-    if (ex.kind === "buff" && sk.element !== "arcane" && sk.element !== "light") return null;   // fúrias e gritos: instantâneos
+    if ((ex.kind === "buff" || ex.kind === "barrier") && sk.element !== "arcane" && sk.element !== "light") return null;   // fúrias e gritos: instantâneos
     if (ex.kind === "aoe_self" && (sk.element === "blood" || sk.element === "physical")) return null;
   }
   return { windup: own?.windup ?? rule?.windup ?? 6, speed: own?.speed ?? rule?.speed ?? 0, minT: own?.minT ?? 1, timing: own?.timing ?? rule?.timing ?? "arrive", ch: own ?? derive(sk), kind: ex.kind, hand: own ? !!own.hand : HANDED.has(ex.kind) };
