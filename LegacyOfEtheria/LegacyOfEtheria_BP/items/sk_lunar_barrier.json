@@ -1,0 +1,26 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:sk_lunar_barrier",
+   "menu_category": {
+    "category": "none"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_sk_lunar_barrier"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§5Barreira Lunar"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:cooldown": {
+    "category": "etheria_cd_lunar_barrier",
+    "duration": 0.05
+   }
+  }
+ }
+}

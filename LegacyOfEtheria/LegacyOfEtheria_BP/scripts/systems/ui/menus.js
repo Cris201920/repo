@@ -1,5 +1,6 @@
 import { openSummonAltar } from "../bossspawn.js";
 import { openInfusion } from "../infusion.js";
+import { openBonds } from "./bondmenus.js";   // 10.x: Nomeação e Pactos
 import { system } from "@minecraft/server";
 // systems/ui/menus.js - Menus principais do jogador (celular: botões grandes, textos curtos, sempre com "Voltar")
 import { ModalFormData } from "@minecraft/server-ui";
@@ -61,6 +62,7 @@ export function openMain(player) {
     { text: "§lGuilda", icon: "menu_guild", run: () => openGuild(player) },
     { text: "§lMundo e Facções\n§r§7Reputação, diplomacia e territórios", icon: "menu_ranking", run: () => openWorld(player) },
     { text: "§lAltar de Invocação\n§r§7invoque chefes liberados pelo nível", icon: "menu_ranking", run: () => openSummonAltar(player) },
+    { text: "§lNomeação e Pactos\n§r§7nomear amigos, Corredor da Alma, demônios", icon: "menu_race", run: () => openBonds(player, () => openMain(player)) },
     { text: "§lConquistas e Títulos", icon: "menu_ranking", run: () => openAchievements(player) },
     { text: "§lRanking", icon: "menu_ranking", run: () => openRanking(player) },
     { text: "§lConfigurações", icon: "menu_settings", run: () => openSettings(player) },

@@ -1729,6 +1729,45 @@
   },
   "etheria_holy_armaments_boots": {
    "textures": "textures/items/etheria_holy_armaments_boots"
+  },
+  "etheria_sk_heat_wave": {
+   "textures": "textures/items/etheria_sk_heat_wave"
+  },
+  "etheria_sk_water_prison": {
+   "textures": "textures/items/etheria_sk_water_prison"
+  },
+  "etheria_sk_spatial_move": {
+   "textures": "textures/items/etheria_sk_spatial_move"
+  },
+  "etheria_sk_mist_sword": {
+   "textures": "textures/items/etheria_sk_mist_sword"
+  },
+  "etheria_sk_spirit_summon": {
+   "textures": "textures/items/etheria_sk_spirit_summon"
+  },
+  "etheria_sk_multi_barrier": {
+   "textures": "textures/items/etheria_sk_multi_barrier"
+  },
+  "etheria_sk_dark_flare": {
+   "textures": "textures/items/etheria_sk_dark_flare"
+  },
+  "etheria_sk_holy_wall": {
+   "textures": "textures/items/etheria_sk_holy_wall"
+  },
+  "etheria_sk_lunar_barrier": {
+   "textures": "textures/items/etheria_sk_lunar_barrier"
+  },
+  "etheria_sk_sakura": {
+   "textures": "textures/items/etheria_sk_sakura"
+  },
+  "etheria_sk_dimension_cut": {
+   "textures": "textures/items/etheria_sk_dimension_cut"
+  },
+  "etheria_sk_hell_gate": {
+   "textures": "textures/items/etheria_sk_hell_gate"
+  },
+  "etheria_sk_meteor_rain": {
+   "textures": "textures/items/etheria_sk_meteor_rain"
   }
  }
 }

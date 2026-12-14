@@ -50,6 +50,20 @@ export class MolangVariableMap {
   setVector3(k, p) { this.v[k + ".x"] = p.x; this.v[k + ".y"] = p.y; this.v[k + ".z"] = p.z; }
   setSpeedAndDirection(k, s, d) { this.v[k + ".speed"] = s; this.setVector3(k + ".direction", d); }
 }
+// 10.x: formulários "reais" (registram o que foi montado e respondem por SIM.answer). Padrão: fechado pelo jogador (canceled), como antes nada era mostrado.
+// Teste: SIM.answer = (form, player) => ({ selection: 0 }) | ({ formValues: ["nome"] }) | undefined (= cancelado). SIM.forms guarda os últimos mostrados.
+SIM.forms = []; SIM.answer = null;
+class FormBase {
+  constructor() { this.kind = this.constructor.name; this.parts = []; this.buttons = []; }
+  title(t) { this._title = String(t); return this; } body(t) { this._body = String(t); return this; }
+  button(t, i) { this.buttons.push(String(t)); return this; } button1(t) { this.b1 = String(t); return this; } button2(t) { this.b2 = String(t); return this; }
+  textField(l, p, d) { this.parts.push(["text", l]); return this; } dropdown(l, o) { this.parts.push(["dropdown", l, o]); return this; } slider(l) { this.parts.push(["slider", l]); return this; }
+  toggle(l) { this.parts.push(["toggle", l]); return this; } label(l) { this.parts.push(["label", l]); return this; } divider() { return this; } header(l) { this.parts.push(["header", l]); return this; } submitButton() { return this; }
+  show(player) { SIM.forms.push({ form: this, player }); if (SIM.forms.length > 50) SIM.forms.shift(); const r = SIM.answer ? SIM.answer(this, player) : undefined; return Promise.resolve(r ? { canceled: false, ...r } : { canceled: true, cancelationReason: "UserClosed" }); }
+}
+export class ActionFormData extends FormBase {}
+export class ModalFormData extends FormBase {}
+export class MessageFormData extends FormBase {}
 // Player real (classe vazia): `x instanceof Player` funciona nos testes de acerto (hitsim.mjs) com jogadores falsos criados por Object.create(Player.prototype)
 export class Player {}
-export default new Proxy({ system, world, SIM, MolangVariableMap, Player }, handler);
+export default new Proxy({ system, world, SIM, MolangVariableMap, Player, ActionFormData, ModalFormData, MessageFormData }, handler);

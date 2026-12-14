@@ -1,0 +1,51 @@
+// data/skillmods/tensura.js - 10.x: MAGIAS DO TENSURA que faltavam (docs/tensura_pesquisa.md §2 e §8, lista priorizada).
+// Os nomes/usuários vêm de MEMÓRIA (a wiki não pôde ser lida); efeitos, custos e recargas são escolhas de jogo. Nada de lógica nova:
+// cada magia usa um tipo de execução que o motor já roda (target_aoe, cone, beam, buff, teleport, summon), então a visual vem do elemento.
+// Já existiam e NÃO foram duplicadas: Chama Negra (black_flame), Chama Infernal (hellflame ~ Hell Flare), Viagem Espacial (space_travel,
+// teleporte LONGO), Meteoro Celestial (gs_meteor, grande feitiço), Invocar Demônios (summon_demons).
+// icon = habilidade existente cujo ícone é copiado (tools/tensura_spells.py gera itens sk_<id>, texturas e traduções).
+const S = (o) => ({ type: "active", ...o });
+export default {
+  id: "tensura", name: "Magias do Tensura", color: "§5",
+  skills: [
+    S({ id: "heat_wave", icon: "dragon_breath", sp: 2, req: ["fireball"], name: "Onda de Calor", cat: "Magia", element: "fire", rarity: "rare", mana: 24, cd: 8, level: 18,
+      desc: "Heat Wave: uma onda de calor em leque largo que queima e empurra tudo à frente.",
+      exec: { kind: "cone", range: 9, angle: 100, power: 2.0, stat: "intelligence", burn: 6, knock: 1.0, snd: "mob.blaze.shoot" } }),
+    S({ id: "water_prison", icon: "water_surge", sp: 2, req: ["water_surge"], name: "Prisão de Água", cat: "Magia", element: "water", rarity: "rare", mana: 22, cd: 10, level: 16,
+      desc: "Water Prison: uma esfera de água prende os inimigos no ponto mirado e os deixa paralisados.",
+      exec: { kind: "target_aoe", range: 22, radius: 3.5, power: 1.6, stat: "intelligence", debuff: { id: "paralyze", sec: 3 }, snd: "random.splash" } }),
+    S({ id: "spatial_move", icon: "teleport", sp: 2, req: ["teleport"], name: "Movimento Espacial", cat: "Mobilidade", element: "arcane", rarity: "rare", mana: 14, cd: 4, level: 20,
+      desc: "Spatial Movement: teleporte CURTO e rápido (até 10 blocos) para reposicionar no meio da luta.",
+      exec: { kind: "teleport", range: 10, snd: "mob.endermen.portal" } }),
+    S({ id: "mist_sword", icon: "sword_whirl", sp: 2, req: ["dark_slash"], name: "Espada da Névoa", cat: "Combate", element: "wind", rarity: "rare", mana: 18, cd: 6, level: 22,
+      desc: "Mist Sword (estilo de Hakurou): cortes envoltos em névoa num arco amplo; os alvos ficam lentos.",
+      exec: { kind: "cone", range: 5.5, angle: 110, power: 2.4, stat: "agility", debuff: { id: "chill", sec: 3 }, snd: "mob.player.attack.sweep" } }),
+    S({ id: "spirit_summon", icon: "summon_guardian", sp: 3, req: ["summon_guardian"], name: "Invocação de Espírito", cat: "Invocação", element: "fire", rarity: "epic", mana: 40, cd: 40, level: 26,
+      desc: "Spirit Summoning: chama 2 espíritos do fogo aliados por 45s (magia espiritual, como a de Shizu).",
+      exec: { kind: "summon", sec: 45, entity: "etheria:spirit_flame", count: 2, cap: 2, name: "§6Espírito do Fogo", snd: "mob.evocation_illager.prepare_summon" } }),
+    S({ id: "multi_barrier", icon: "range_barrier", sp: 3, req: ["barrier"], name: "Barreira Múltipla", cat: "Suporte", element: "arcane", rarity: "epic", mana: 35, cd: 30, level: 30,
+      desc: "Multi Barrier: camadas de barreira sobrepostas; grande absorção e resistência física e mágica por 12s.",
+      exec: { kind: "buff", sec: 12, absorb: 10, buff: { id: "multi_barrier", stats: { defense: 8, res_magic: 20, res_physical: 15 } }, snd: "beacon.activate" } }),
+    S({ id: "dark_flare", icon: "black_flame", sp: 3, req: ["black_flame"], name: "Chama Sombria", cat: "Magia", element: "shadow", rarity: "epic", mana: 40, cd: 12, level: 32,
+      desc: "Dark Flare (magia dos demônios): explosão de fogo negro no ponto mirado que queima e degenera.",
+      exec: { kind: "target_aoe", range: 24, radius: 6, power: 3.2, stat: "intelligence", burn: 8, debuff: { id: "degenerate", sec: 4 }, snd: "mob.wither.shoot" } }),
+    S({ id: "holy_wall", icon: "holy_light", sp: 3, req: ["holy_light"], name: "Muralha Sagrada", cat: "Suporte", element: "light", rarity: "epic", mana: 40, cd: 28, level: 34,
+      desc: "Holy Wall: muralha de luz sagrada; absorção e forte resistência a magia e trevas por 12s.",
+      exec: { kind: "buff", sec: 12, absorb: 6, buff: { id: "holy_wall", stats: { defense: 6, res_magic: 30, res_shadow: 30, res_void: 20 } }, snd: "beacon.power_select" } }),
+    S({ id: "lunar_barrier", icon: "absolute_barrier", sp: 3, req: ["holy_wall"], name: "Barreira Lunar", cat: "Suporte", element: "light", rarity: "epic", mana: 30, cd: 26, level: 38,
+      desc: "Lunar Barrier (estilo Moonlight de Hinata): barreira prateada que reforça a esquiva e bloqueia projéteis por 10s.",
+      exec: { kind: "buff", sec: 10, absorb: 8, buff: { id: "lunar_barrier", stats: { agility: 6, res_physical: 25, res_projectile: 30 } }, snd: "beacon.activate" } }),
+    S({ id: "sakura", icon: "sword_flash", sp: 3, req: ["mist_sword"], name: "Sakura", cat: "Combate", element: "physical", rarity: "epic", mana: 30, cd: 12, level: 40,
+      desc: "Arte de Hakurou: uma tempestade de cortes em pétalas ao seu redor; os alvos sangram.",
+      exec: { kind: "aoe_self", radius: 5.5, power: 3.4, stat: "agility", debuff: { id: "bleed", sec: 5 }, knock: 0.4, snd: "mob.player.attack.sweep" } }),
+    S({ id: "dimension_cut", icon: "void_rift", sp: 4, req: ["spatial_move"], name: "Corte Dimensional", cat: "Magia", element: "void", rarity: "legendary", mana: 55, cd: 16, level: 50,
+      desc: "Dimension Cut: corta o próprio espaço em linha, atravessando todos os inimigos no caminho.",
+      exec: { kind: "beam", range: 26, width: 1.6, power: 4.8, stat: "intelligence", pierce: true, snd: "mob.endermen.portal" } }),
+    S({ id: "hell_gate", icon: "gs_demonic_inferno", sp: 4, req: ["dark_flare"], name: "Portão do Inferno", cat: "Magia", element: "void", rarity: "legendary", mana: 80, cd: 35, level: 55,
+      desc: "Hell Gate: abre um portão de morte no ponto mirado que puxa, queima e degenera os inimigos.",
+      exec: { kind: "target_aoe", range: 26, radius: 8, power: 4.6, stat: "intelligence", pull: 1.4, burn: 6, debuff: { id: "degenerate", sec: 5 }, snd: "mob.wither.spawn" } }),
+    S({ id: "meteor_rain", icon: "gs_meteor", sp: 4, req: ["heat_wave"], name: "Chuva de Meteoros", cat: "Magia", element: "fire", rarity: "legendary", mana: 90, cd: 40, level: 60,
+      desc: "Meteor Rain: meteoros caem sobre a área mirada, queimando e arremessando os inimigos.",
+      exec: { kind: "target_aoe", range: 30, radius: 9, power: 5.2, stat: "intelligence", burn: 8, knock: 1.2, snd: "random.explode" } }),
+  ],
+};

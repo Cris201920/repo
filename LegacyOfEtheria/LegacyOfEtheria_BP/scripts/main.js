@@ -84,6 +84,9 @@ import { startProtect } from "./systems/protect.js";
 import { startWeaponFx } from "./systems/weaponfx.js";
 import { startTrident } from "./systems/trident.js";
 import { startSkillBar, onPlayerReady, dropSkillBar } from "./systems/skillbar/index.js";
+import { startNaming } from "./systems/naming.js";   // 10.x: Nomeação v2, Corredor da Alma e ritual de demônios (Tensura)
+import { startSoulCorridor } from "./systems/soulcorridor.js";
+import { startDemonSummon } from "./systems/demonsummon.js";
 
 /** Coloca o item num slot específico se estiver vazio; senão usa o primeiro espaço livre do inventário (nunca sobrescreve). */
 function placeAt(player, stack, slot) {
@@ -200,6 +203,7 @@ system.run(() => {
   startSageCore();
   startForge();
   startDiscovery();
+  try { startNaming(); startSoulCorridor(); startDemonSummon(); } catch (e) { console.warn(`[Etheria] nomeação/demônios: ${e}`); }
   startLoop();
   registerCommands();
   console.warn(`[Etheria] v${VERSION} carregado.`);

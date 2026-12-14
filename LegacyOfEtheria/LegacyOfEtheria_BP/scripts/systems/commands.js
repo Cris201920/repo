@@ -37,6 +37,10 @@ import { placeArena, anchorFromPlayer, keyOfBoss, arenaKeys, verifyAll, ARENAS, 
 import { pvpOn, setPvp, teamOf, setTeam } from "./combat.js";
 import { structCmd } from "./structcmd.js";
 import { canBuild, canSpawnStructures, CREATIVE_ONLY } from "../core/perm.js";
+import { namingCmd } from "./naming.js";
+import { whisper, soulTeleport, openSoul } from "./soulcorridor.js";
+import { ritualCmd } from "./demonsummon.js";
+import { openBonds } from "./ui/bondmenus.js";
 
 export function registerCommands() {
   // O evento de chat só existe em beta no @minecraft/server 1.17.0: detectar antes de assinar.
@@ -85,6 +89,10 @@ function run(p, cmd, args, trusted = false) {
     case "guerra": return warCmd(p, args);
     case "mundo": case "reputacao": return openWorld(p);
     case "invocar": case "altar": return openSummonAltar(p);   // 6.99: Altar de Invocação
+    case "nomear": case "nomeacao": case "nomeação": case "naming": return namingCmd(p, args, (q) => openBonds(q));   // 10.x: Nomeação v2
+    case "sussurro": case "sussurrar": case "w": return whisper(p, args.join(" "));
+    case "alma": case "corredor": return (args[0] ?? "").toLowerCase() === "tp" ? soulTeleport(p, args[1]) : openSoul(p);
+    case "ritual": case "demonio": case "demônio": case "pacto": return ritualCmd(p, args);
     case "boss": return bossCmd(p, args);
     case "nucleo": return coreCmd(p);
     case "pvp": {
@@ -132,7 +140,7 @@ function run(p, cmd, args, trusted = false) {
       if (q === "verificar") { const r = verifyWgen(), bad = r.filter((x) => !x.ok), a2 = verifyAll(), bad2 = a2.filter((x) => !x.ok); return say(p, `§6[Etheria] §7Estruturas: §a${r.length + a2.length - bad.length - bad2.length} OK§7, ${bad.length + bad2.length ? "§c" + (bad.length + bad2.length) + " com problema: §f" + [...bad.map((b) => `${b.id} (${b.why})`), ...bad2.map((b) => b.id)].join(", ") : "§a0 com problema"}§7.`); }
       return structCmd(p, args, trusted);
     }
-    case "help": case "ajuda": return say(p, "§6[Etheria] §7Use o §fRelógio§7 para abrir o menu. Comandos: §f!menu !status !lord !arena !octagrama !inferno !ceu !espiritos !voltar !voo !cratera !poderes !criar !skills !hotbar !cast N !quests !tempest !gerar !mundo !aldeia !guerra !invocar !pvp !time§7. Suas habilidades são §fitens na hotbar§7: selecione o slot e use. Sem chat de comandos? Use §f/scriptevent etheria:cmd menu§7.");
+    case "help": case "ajuda": return say(p, "§6[Etheria] §7Use o §fRelógio§7 para abrir o menu. Comandos: §f!menu !status !lord !arena !octagrama !inferno !ceu !espiritos !voltar !voo !cratera !poderes !criar !skills !hotbar !cast N !quests !tempest !gerar !mundo !aldeia !guerra !invocar !pvp !time !nomear !alma !sussurro !ritual§7. Suas habilidades são §fitens na hotbar§7: selecione o slot e use. Sem chat de comandos? Use §f/scriptevent etheria:cmd menu§7.");
   }
   if (!p.hasTag(ADMIN_TAG)) return say(p, `§cSem permissão para !${cmd}. Admin: /tag @s add ${ADMIN_TAG}`);
   const d = getData(p);

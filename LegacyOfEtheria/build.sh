@@ -9,6 +9,8 @@ python3 tools/tensura_armor_sets.py || echo "AVISO: tools/tensura_armor_sets.py 
 # texturas/modelos de reserva desenhados por código para o que o RP referencia e não existe (eram derivados de jars, fora do git);
 # só cria o que falta — se os originais estiverem na pasta, eles ganham
 python3 tools/fill_missing_textures.py || true
+# 10.x: itens/ícones/traduções das magias do Tensura (data/skillmods/tensura.js); idempotente
+python3 tools/tensura_spells.py || echo "AVISO: tools/tensura_spells.py falhou - magias do Tensura sem item na hotbar"
 # dragões verdadeiros (Veldora, Velgrynd, Velzard, Veldanava): modelos/texturas/animações desenhados por código (prefixo etheria_ref_)
 python3 tools/dragons_ref.py || echo "AVISO: tools/dragons_ref.py falhou - dragões verdadeiros ficam como estavam"
 SAGEUI=""

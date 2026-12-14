@@ -1,0 +1,26 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:sk_spatial_move",
+   "menu_category": {
+    "category": "none"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_sk_spatial_move"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§9Movimento Espacial"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:cooldown": {
+    "category": "etheria_cd_spatial_move",
+    "duration": 0.05
+   }
+  }
+ }
+}

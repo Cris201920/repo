@@ -46,7 +46,7 @@ export function failChance(player, R) {
   const s = getStats(player); return Math.max(R.failChance * 0.5, R.failChance - (s.int ?? 0) * DEMONS.intFailCut);
 }
 
-// ---------------------------------------------------------------- canalização
+// ---------------------------------------------------------------- canalização (o tamanho do disco é meia-largura: size = raio)
 export function startRitual(player, rankId, primKey) {
   rankId = RANK_ALIAS[rankId] ?? rankId;
   const why = ritualRefusal(player, rankId, primKey); if (why) { say(player, `${P}§c${why}`); return { ok: false, msg: why }; }
@@ -76,13 +76,13 @@ function step(player, st) {
 export function drawCircle(player, st) {
   const R = DEMON_RANKS[st.rank], c = ctx(player, 1), col = st.prim ? PRIMORDIALS[st.prim].col : R.circle === "blood" ? "blood" : R.circle === "void" ? "void" : "shadow";
   const C = st.center, k = st.t / st.len, r = R.ring;
-  if (st.t % 20 === 5) { disc(c, C, { col, circle: CIRCLE[R.circle] ?? CIRCLE.shadow, size: r * 2.1, life: 1.15, rot: 25 + k * 60 }); disc(c, C, { col: "ember", circle: CIRCLE.blood, size: r * 1.2, life: 1.15, rot: -40, y: 0.1 }); }
-  if (st.t % 10 === 0) ringFlat(c, C, { col, n: 10, radius: r, size: 0.14, life: 0.5, tile: 13 });
+  if (st.t % 20 === 5) { disc(c, C, { col, circle: CIRCLE[R.circle] ?? CIRCLE.shadow, size: r * 1.05, life: 1.15, rot: 25 + k * 60 }); disc(c, C, { col: "ember", circle: CIRCLE.blood, size: r * 0.6, life: 1.15, rot: -40, y: 0.1 }); }
+  if (st.t % 10 === 0) ringFlat(c, C, { col, n: 14, radius: r, size: 0.18, life: 0.6, tile: 13 });
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + k * 0.6, p = { x: C.x + Math.cos(a) * r * 0.92, y: C.y, z: C.z + Math.sin(a) * r * 0.92 };
-    if ((st.t / 5 + i) % 2 === 0) column(c, p, { col: i % 2 ? "ember" : col, n: 2, h: 1.2 + k * 2.2, life: 0.7, r: 0.15, size: 0.14, tile: 8 });
+    column(c, p, { col: i % 2 ? "ember" : col, n: 2, h: 1.2 + k * 2.4, life: 0.7, r: 0.18, size: 0.2, tile: 8 });
   }
-  const a = st.t * 0.25; mote(c, { x: C.x + Math.cos(a) * r * 0.55, y: C.y + 1.2 + Math.sin(a * 0.7) * 0.3, z: C.z + Math.sin(a) * r * 0.55 }, { col: "black", size: 0.3, life: 0.8, tile: 13 + (st.t / 5) % 3 });
+  for (let j = 0; j < 3; j++) { const a = st.t * 0.25 + (j * Math.PI * 2) / 3; mote(c, { x: C.x + Math.cos(a) * r * 0.55, y: C.y + 1.2 + Math.sin(a * 0.7) * 0.3, z: C.z + Math.sin(a) * r * 0.55 }, { col: j ? col : "gold", size: 0.32, life: 0.8, tile: 13 + (st.t / 5 + j) % 3 }); }
   if (k > 0.75 && st.t % 10 === 0) implode(c, { x: C.x, y: C.y + 1, z: C.z }, { col, n: 10, radius: r, size: 0.16, tile: 1 });
   if (st.t % 40 === 0) snd(c, "mob.wither.ambient", { pitch: 0.6 + k * 0.4, vol: 0.5 });
 }
@@ -94,8 +94,9 @@ export function complete(player, st, roll = Math.random()) {
   if ((d.mana ?? 0) < R.mana) { say(player, `${P}§cA mana se esgotou antes do fim.`); return { ok: false, msg: "sem mana" }; }
   for (const [id, n] of R.offerings) removeItem(player, id, n);
   d.mana -= R.mana; markDirty(player);
-  const C = st.center, c = ctx(player, 1.3);
-  burst(c, { x: C.x, y: C.y + 1, z: C.z }, { col: st.prim ? PRIMORDIALS[st.prim].col : "shadow", n: 26, spd: 4, size: 0.22, tile: 9 });
+  const C = st.center, c = ctx(player, 1.3), col = st.prim ? PRIMORDIALS[st.prim].col : "shadow";
+  burst(c, { x: C.x, y: C.y + 1, z: C.z }, { col, n: 26, spd: 4, size: 0.22, tile: 9 });
+  disc(c, C, { col, circle: CIRCLE[R.circle] ?? CIRCLE.shadow, size: R.ring * 1.05, life: 2.6, rot: 12, a: 0.8 });   // o círculo apaga devagar
   if (roll < failChance(player, R)) return failRitual(player, st);
   const e = spawnDemon(player, st, false); if (!e) { say(player, `${P}§cO demônio não encontrou espaço para surgir aqui.`); return { ok: false, msg: "sem espaço" }; }
   demons.set(e.id, { owner: player.id, rank: st.rank, prim: st.prim, until: system.currentTick + DEMONS.stayAfterSec * 20, contracted: false, name: demonName(st) });
@@ -108,8 +109,11 @@ const demonName = (st) => st.prim ? `${PRIMORDIALS[st.prim].color}${PRIMORDIALS[
 function spawnDemon(player, st, hostile) {
   const R = DEMON_RANKS[st.rank], C = st.center;
   const type = hostile && st.prim && DEMONS.primordialFailBoss && PRIMORDIALS[st.prim].boss ? PRIMORDIALS[st.prim].boss : R.mob;
-  let e; try { e = player.dimension.spawnEntity(type, { x: C.x, y: C.y + 0.2, z: C.z }); } catch { return null; }
+  let v = { x: 0, z: 1 }; try { const w = player.getViewDirection(), l = Math.hypot(w.x, w.z); if (l > 0.1) v = { x: w.x / l, z: w.z / l }; } catch { /* ignore */ }
+  const at = { x: C.x + v.x * 2.5, y: C.y + 0.2, z: C.z + v.z * 2.5 };   // surge no círculo, à frente do invocador (não dentro dele)
+  let e; try { e = player.dimension.spawnEntity(type, at); } catch { return null; }
   if (!e || !isValid(e)) return null;
+  try { const c = ctx(player, 1.2); column(c, at, { col: hostile ? "blood" : "violet", n: 16, h: 3.5, life: 0.9, r: 0.7, size: 0.24, tile: 9 }); disc(c, at, { col: hostile ? "blood" : "void", circle: CIRCLE.void, size: 1.6, life: 1.6, rot: 90 }); } catch { /* ignore */ }
   try { e.setDynamicProperty("etheria:demon_rank", st.rank); if (!hostile) e.setDynamicProperty("etheria:demon_owner", player.id); } catch { /* ignore */ }
   if (!hostile) {
     try { e.nameTag = demonName(st); e.addTag(ALLY_TAG); e.addTag("etheria_demon"); e.addTag("etheria_demon_temp"); } catch { /* ignore */ }

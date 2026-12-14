@@ -108,7 +108,7 @@ export function requestPlayerNaming(namer, target, rawName) {
     .body(`§f${namer.name}§7 quer te dar um nome:\n\n§e§l「${name}」§r\n\n§7Ao aceitar você recebe:\n §a+${NAMING.bonusAttr} pontos de atributo, +${NAMING.bonusSkill} de habilidade${lvlUp ? `, +${lvlUp} nível` : ""}\n`
       + ` §a${NAMING.raceStep ? "evolução de raça (se o seu nível permitir)" : "bênção do nomeador"}\n §dCorredor da Alma§7: mana e vida compartilhadas, teleporte e sussurro\n`
       + ` §7Vocês viram aliados: as habilidades de um não ferem o outro.\n\n§8O pedido expira em ${NAMING.requestSec}s. Você pode romper o vínculo depois (!nomear romper).`)
-    .button1("§a§lAceitar o nome").button2("§c§lRecusar");
+    .button1("§2§lAceitar o nome").button2("§4§lRecusar");   // tons escuros: o botão do jogo é cinza-claro
   show(target, f, (r) => answer(target, r.selection === 0));
   system.runTimeout(() => { const p = pending.get(target.id); if (p === req) { pending.delete(target.id); const n = byId(req.from); if (n) say(n, `${P}§f${target.name}§7 não respondeu a tempo. Nada foi gasto.`); } }, NAMING.requestSec * 20 + 2);
   return { ok: true, msg: "pedido enviado" };

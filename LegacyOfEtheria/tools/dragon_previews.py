@@ -1,6 +1,6 @@
 """Prévias dos dragões remodelados (tools/dragons_ref.py) no renderizador do simulador (tools/dragon_render.py).
 Uso: python3 tools/dragon_previews.py SAIDA [nome ...] [--refs DIR_DAS_IMAGENS_DE_REFERENCIA] [--fast]
-Gera em SAIDA: <n>_angulos.png (3 ângulos + referência), <n>_idle/voo/ataque .gif e .mp4 (ffmpeg)."""
+Gera em SAIDA: <n>_angulos.png (4 ângulos + referência), <n>_idle/voo/ataque .gif e .mp4 (ffmpeg)."""
 import json, os, sys, math
 import numpy as np
 from PIL import Image, ImageDraw
@@ -9,7 +9,8 @@ from dragon_render import Rig, pose_of, to_mp4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); RP = os.path.join(ROOT, "LegacyOfEtheria_RP")
 REFS = {"veldora": ["55887fb1-image.jpg", "a34a53be-image.jpg"], "velgrynd": ["1a0e31c9-image.jpg", "ff06dede-image.jpg"],
-        "velzard": ["11c36f0b-image.jpg", "62f5e5fd-image.jpg"], "veldanava": ["c955ffc8-image.png"]}
+        "velzard": ["11c36f0b-image.jpg", "61d24075-image.jpg"], "veldanava": ["c955ffc8-image.png"]}
+CROP = {"a34a53be": (0.1, 0.33, 0.85, 0.62), "ff06dede": (0.1, 0.3, 0.8, 0.62), "61d24075": (0.37, 0.46, 0.7, 0.58), "1a0e31c9": (0, 0.2, 1, 0.8)}   # recorte do modelo nas capturas
 
 def load(n):
     geo = json.load(open(os.path.join(RP, "models", "entity", f"etheria_ref_{n}.geo.json")))
@@ -46,19 +47,21 @@ def gif(R, A, seq, out, yaw, pitch, size, fps=12, title=""):
 
 def run(n, outdir, refdir, fast):
     R, A = load(n)
-    size = 360 if fast else 440
+    size = 360 if fast else 520
     idle = [(("idle", 0.6, 1),)]
     # 3 ângulos + referência
     p0 = pose_of([(A["idle"], 0.6, 1)], ctx())
-    views = [R.render(p0, y, p, size) for y, p in ((35, 14), (95, 6), (205, 22))]
+    views = [R.render(p0, y, p, size) for y, p in ((35, 14), (95, 6), (0, 8), (205, 22))]
     refs = []
     for r in REFS.get(n, []):
         f = os.path.join(refdir, r) if refdir else None
         if f and os.path.exists(f):
-            im = Image.open(f).convert("RGB"); im.thumbnail((size, size)); bg = Image.new("RGB", (size, size), (46, 50, 58)); bg.paste(im, ((size - im.width) // 2, (size - im.height) // 2)); refs.append(bg)
-    sheet = Image.new("RGB", (size * (3 + len(refs)), size + 24), (30, 32, 38))
+            im = Image.open(f).convert("RGB"); k = r.split("-")[0]
+            if k in CROP: w_, h_ = im.size; a_, b_, c_, d_ = CROP[k]; im = im.crop((int(a_ * w_), int(b_ * h_), int(c_ * w_), int(d_ * h_)))
+            im.thumbnail((size, size)); bg = Image.new("RGB", (size, size), (46, 50, 58)); bg.paste(im, ((size - im.width) // 2, (size - im.height) // 2)); refs.append(bg)
+    sheet = Image.new("RGB", (size * (len(views) + len(refs)), size + 24), (30, 32, 38))
     for i, v in enumerate(refs + views): sheet.paste(v, (i * size, 24))
-    d = ImageDraw.Draw(sheet); d.text((8, 5), f"{n}: referência(s) | modelo remodelado (simulador, 3 ângulos, idle)", fill=(235, 235, 235), font=FONT)
+    d = ImageDraw.Draw(sheet); d.text((8, 5), f"{n}: referência(s) | modelo remodelado (simulador, 4 ângulos, idle)", fill=(235, 235, 235), font=FONT)
     sheet.save(os.path.join(outdir, f"{n}_angulos.png"))
     fps = 12; st = 1 / fps
     # idle (2,5 s) + andar

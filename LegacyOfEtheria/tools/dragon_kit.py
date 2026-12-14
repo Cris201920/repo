@@ -98,18 +98,26 @@ class Geo:
         cb = Cube(bone, c, M, size, faces, zone); self.cubes.append(cb); return cb
 
     def tube(self, bone, A, B, rw, rh, zone, dorsal=(0, 1, 0), octa=True, ext=0.0, roll=0.0, faces=None):
-        """segmento A->B; seção 2rw (lado) x 2rh (dorso-barriga); octa: + caixa girada 45° (seção octogonal)"""
+        """segmento A->B; seção elíptica rw (lado) x rh (dorso-barriga).
+        octa: False/1 = uma caixa 2rw x 2rh; True/2 = 2 caixas a 0°/45°; 3 = 3 caixas a 0°/30°/60° (quase cilindro).
+        Com n > 1 cada caixa é inscrita na elipse (o contorno visto de qualquer lado fica a ~4-8% do círculo)."""
         A = np.asarray(A, float); B = np.asarray(B, float); d = nz(B - A); L = float(np.linalg.norm(B - A)) + 2 * ext
         M = tube_frame(d, dorsal)
         if roll: M = rot_axis(M[:, 1], roll) @ M
         c = (A + B) / 2
         z = dict(zone); z.setdefault("kind", "tube")
         z.update(A=A - d * ext, d=d, dors=-M[:, 2], side=M[:, 0], L=L, R=(rw + rh) / 2)
-        out = [self.box(bone, c, M, (2 * rw, L, 2 * rh), z, faces)]
-        if octa and min(rw, rh) > 0.9:
-            k = math.sqrt(2) * min(rw, rh) * 0.96
-            M2 = rot_axis(M[:, 1], 45) @ M
-            out.append(self.box(bone, c, M2, (k, L - 0.02, k), z, [f for f in ("north", "south", "east", "west")]))
+        n = 1 if not octa else (2 if octa is True else int(octa))
+        if min(rw, rh) <= 0.9: n = 1
+        if n == 1: return [self.box(bone, c, M, (2 * rw, L, 2 * rh), z, faces)]
+        k = {2: 0.84, 3: 0.8}.get(n, 0.8)
+        rho = lambda t: 1.0 / math.sqrt((math.cos(t) / rw) ** 2 + (math.sin(t) / rh) ** 2)
+        out = []
+        for j in range(n):
+            th = math.radians(j * 90.0 / n)
+            Mj = rot_axis(M[:, 1], j * 90.0 / n) @ M if j else M
+            a, b = rho(th) * k, rho(th + math.pi / 2) * k
+            out.append(self.box(bone, c, Mj, (2 * a, L - 0.01 * j, 2 * b), z, faces if j == 0 else [f for f in FACE_N if f in ("north", "south", "east", "west")] + ([] if faces else ["up", "down"])))
         return out
 
     def plate(self, bone, pts, zone, normal_hint=None):

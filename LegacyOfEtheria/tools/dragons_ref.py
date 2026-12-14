@@ -94,6 +94,22 @@ def horn(g, bone, base, pts_dir, L, r0, part="horn", n=3, curl=(0, 0, 0), up=(0,
     zz["tip1"] = p
     for a, b, r in segs: g.tube(bone, a, b, r, r, zz, dorsal=up, octa=r > 1.2, ext=0.15)
 
+def crescent(g, bone, base, out, back, L, W, up, part="blade2", n=10, hook=0.9, thin=0.35):
+    """lâmina em foice/crescente (placa): sai em 'out', curva para 'back'; borda convexa grossa, côncava fina"""
+    base = np.asarray(base, float); out = nz(out); back = nz(back)
+    P0, P1, P2 = base, base + out * L * 0.75, base + out * L * 0.55 + back * L * hook
+    cur = lambda t: (1 - t) ** 2 * P0 + 2 * (1 - t) * t * P1 + t * t * P2
+    tan = lambda t: nz(2 * (1 - t) * (P1 - P0) + 2 * t * (P2 - P1))
+    nrm = nz(np.cross(out, back)); nrm = nrm if nrm @ np.asarray(up, float) >= 0 else -nrm
+    A_, B_ = [], []
+    for i in range(n + 1):
+        t = i / n; c = cur(t); w = nz(np.cross(nrm, tan(t)))
+        if w @ (P1 - (P0 + P2) / 2) < 0: w = -w            # w aponta para o lado convexo
+        hw = W / 2 * math.sin(math.pi * min(1.0, t * 1.08)) ** 0.6 * (1 - 0.55 * t) if t < 0.99 else 0
+        A_.append(c + w * hw); B_.append(c - w * hw * thin)
+    pts = A_ + B_[::-1]
+    return g.plate(bone, pts, {"part": part, "axis": (P0, P2)}, normal_hint=nrm)
+
 # ==================================================================== pintura
 def C(*h):
     """cores em hex -> np.array 0..1"""
@@ -109,7 +125,8 @@ class Shader:
     def __call__(self, z, P, N, loc, face, cb):
         n = len(P); out = np.ones((n, 4))
         k = z.get("kind", "box"); part = z.get("part", "body")
-        if k == "plate": return self.plate(z, P, part)
+        if k == "plate": return self.plate(z, P, part, face)
+        if part == "grin": out[:, :3] = self.grin(z, P); return out
         if part in ("claw", "horn", "tooth", "spikecone", "nail"): out[:, :3] = self.cone(z, P, part); return out
         if part == "eye": out[:, :3] = self.eye(z, P, loc, face, cb); return out
         if part in ("mouth", "palate"): out[:, :3] = self.p["mouth"] * (0.75 + 0.3 * fbm(P[:, 0] * 0.4, P[:, 2] * 0.4 + P[:, 1] * 0.3, 3)[:, None]); return out
@@ -133,9 +150,11 @@ class Shader:
         var = (cid - 0.5) * p.get("var", 0.18)
         pat = p.get("pattern", "rhomb")
         if pat == "mottle":                                     # Veldora: manchas reticuladas (células azuis com bordas negras)
-            ed, cell = voronoi(s / p["cell"], w / p["cell"], 5)
+            cs = p["cell"] * (0.6 if part in ("head", "jaw", "finger") else 0.8 if part in ("limb", "toe") else 1.0) * (max(0.5, min(1.0, R / 10)) if part == "tail" else 1.0)
+            ed, cell = voronoi(s / cs, w / cs, 5)
             blue = lerpc(p["spot"], p["spot2"], cell ** 2)
-            m = smooth(0.08, 0.2, ed) * (cell > p.get("spot_th", 0.5)) * smooth(0.0, 0.25, a + 0.1) * (0.55 + 0.45 * cell)
+            netw = p.get("net", 0.16) * (1.6 - 0.9 * smooth(0.0, 0.5, a))          # rede mais grossa no dorso
+            m = smooth(netw, netw + 0.08, ed) * (cell > p.get("spot_th", 0.5)) * (0.75 + 0.25 * cell)
             base = base * (1 - m[:, None]) + blue * m[:, None]
         elif pat == "armor":                                    # Velzard: placas de armadura com bevel e sulcos escuros
             L = p["plate"]; f = (s / L) % 1.0; band = np.floor(s / L)
@@ -146,12 +165,18 @@ class Shader:
             groove = np.exp(-((np.abs(ang) - 1.15) / 0.06) ** 2)
             pl = pl * (1 - 0.65 * np.clip(seam + groove, 0, 1))[:, None] + p["seam"] * (0.65 * np.clip(seam + groove, 0, 1))[:, None]
             base = pl * (0.95 + 0.1 * hash2(band, np.floor(w / 8), 3))[:, None]
-        elif pat == "net":                                      # Velgrynd: rede em losango bem marcada
-            pass
+        elif pat == "chev":                                     # Velzard: segmentos em V (como a arte), sulco escuro entre eles
+            L = p["plate"]; f = ((s + np.abs(w) * 0.55) / L) % 1.0
+            side = smooth(0.15, 0.6, a)
+            pl = lerpc(p["dorsal"], p["flank"], side) * (0.86 + 0.2 * (1 - f))[:, None]
+            seam = smooth(0.93, 0.99, f) + smooth(0.03, 0.0, f) * 0.5
+            base = pl * (1 - 0.55 * seam)[:, None] + p["seam"] * (0.55 * seam)[:, None]
         col = base * (1 + var)[:, None]
         # escamas: sombra na sobreposição, sulco escuro, brilho na borda livre
         ek = p.get("edge", 0.55)
-        if pat != "armor":
+        if pat == "chev":
+            col = col * (0.96 + 0.06 * (1 - gr))[:, None]
+        elif pat != "armor":
             shade = 0.8 + 0.32 * (1 - gr)
             col = col * shade[:, None]
             col = col * (1 - ek * smooth(0.62, 0.97, e))[:, None] + p["edgec"] * (ek * 0.6 * smooth(0.75, 1.0, e))[:, None]
@@ -161,6 +186,7 @@ class Shader:
         # barriga em placas (chevron) — tronco, pescoço, cauda e mandíbula
         if part in ("body", "neck", "tail", "jaw", "head", "limb") and p.get("belly_from", 0.62) < 1:
             b0 = p.get("belly_from", 0.62) + (0.08 if part in ("limb", "head") else 0)
+            if part == "limb" and "limb_belly_from" in p: b0 = p["limb_belly_from"]
             bm = smooth(b0, b0 + 0.06, a)
             pw = p["bplate"] * (0.5 if part in ("head", "jaw") else 1.0) * max(0.5, min(1.2, R / 14))
             k = (s + np.abs(w) * 0.35) / pw; fk = k % 1.0
@@ -201,16 +227,41 @@ class Shader:
         col = col * (1 - 0.5 * smooth(0.85, 1.0, r))[:, None]
         return np.clip(col, 0, 1)
 
+    def grin(self, z, P):
+        """faixa da boca sorrindo: gengiva escura com fileira de dentes em serra (cima e baixo)"""
+        s, ang, r = tube_coords(z, P); h = ((P - z["A"]) @ z["dors"]) / max(0.5, z["R"])
+        saw = np.abs(((s / 2.0) % 1.0) - 0.5) * 2
+        teeth = np.abs(h) > 0.12 + 0.75 * saw
+        col = np.where(teeth[:, None], self.p["tooth1"][None, :] * (0.85 + 0.15 * np.abs(h))[:, None], self.p["mouth"][None, :] * (0.6 + 0.6 * np.abs(h))[:, None])
+        col = np.where((np.abs(h) > 0.92)[:, None], self.p["flank"][None, :] * 0.7, col)
+        return np.clip(col, 0, 1)
+
     def gem(self, z, P, loc):
         p = self.p; t = fbm(P[:, 0] * 0.8, P[:, 1] * 0.8 + P[:, 2] * 0.6, 21)
         col = lerpc(p["gem0"], p["gem1"], t)
         return np.clip(col, 0, 1)
 
     # ---- placas (membranas, penas, espinhos, barbatanas, juba)
-    def plate(self, z, P, part):
+    def plate(self, z, P, part, face="south"):
         p = self.p; out = np.ones((len(P), 4))
         L2 = (P - z["pc"]) @ z["pM"]; q = L2[:, :2]
         ins, dist = poly_inside_dist(q, z["poly"])
+        if part == "gem":
+            d = smooth(0, 2.5, dist); f = fbm(q[:, 0] * 0.6, q[:, 1] * 0.6, 21)
+            col = lerpc(p["gem0"], p["gem1"], np.clip(d * 0.7 + 0.3 * f, 0, 1)) * (0.7 + 0.3 * d)[:, None]
+            out[:, :3] = np.clip(col, 0, 1); out[:, 3] = ins.astype(float); return out
+        if part == "blade2":   # lâmina em crescente: face de cima clara (lilás-branca), face de baixo escura (como a arte)
+            a, b = z["axis"]; d3 = b - a; t = np.clip(((P - a) @ d3) / (d3 @ d3), 0, 1)
+            top = face == "south"
+            c0, c1 = (p["blade1"], p["bladeT"]) if top else (p["bladeU"], p["blade1"])
+            col = lerpc(c0, c1, t ** 0.7) * (1.0 if top else 0.85)
+            # faixa escura (sombra da arte) ao longo do eixo, do lado côncavo
+            lat = (q - z["poly"].mean(0)) @ np.array([0.0, 1.0])
+            band = np.exp(-((dist - 2.2) / 1.6) ** 2) * (0.75 if not top else 0.35)
+            col = col * (1 - band)[:, None] + p["blade0"] * band[:, None]
+            rim = smooth(0.9, 0.0, dist)
+            col = col * (1 - 0.5 * rim)[:, None] + p["seam"] * (0.5 * rim)[:, None]
+            out[:, :3] = np.clip(col, 0, 1); out[:, 3] = ins.astype(float); return out
         if part == "membrane":
             root = z["root2"]; d = q - root; rr = np.hypot(d[:, 0], d[:, 1]); ph = np.arctan2(d[:, 1], d[:, 0])
             veins = np.zeros(len(P)); va = z.get("veins", [])
@@ -323,7 +374,7 @@ def leg(g, side, parent, pts, radii, toes, toe_len, claw_len, pre="rb_l", part="
     for i in range(len(pts) - 1):
         nm = f"{pre}{side}{i}"; g.bone(nm, par, pts[i]); names.append(nm); par = nm
         rw0, rh0 = radii[i]; rw1, rh1 = radii[i + 1]
-        g.tube(nm, pts[i], pts[i + 1], (rw0 + rw1) / 2, (rh0 + rh1) / 2, {"part": part, "s0": 0}, dorsal=V(0, 0, -1) if abs(nz(pts[i + 1] - pts[i])[2]) < 0.7 else V(0, 1, 0), ext=1.2)
+        g.tube(nm, pts[i], pts[i + 1], (rw0 + rw1) / 2, (rh0 + rh1) / 2, {"part": part, "s0": 0}, dorsal=V(0, 0, -1) if abs(nz(pts[i + 1] - pts[i])[2]) < 0.7 else V(0, 1, 0), ext=max(1.2, rw0 * 0.45), octa=3)
     foot = f"{pre}{side}f"; g.bone(foot, par, pts[-1]); names.append(foot)
     base = pts[-1]; fwd = nz(toe_dir if toe_dir is not None else V(0, 0, -1))
     g.tube(foot, base + V(0, 0.5, 0), base + fwd * toe_len * 0.45 + V(0, -radii[-1][1] * 0.4, 0), radii[-1][0] * 1.05, radii[-1][1] * 0.8, {"part": part, "s0": 0}, dorsal=foot_up)
@@ -373,11 +424,11 @@ def body_tubes(g, bone, ctrl, radii, part="body", up=V(0, 1, 0), s0=0.0, n=None)
     rh = np.interp(np.linspace(0, 1, len(pts)), np.linspace(0, 1, len(radii)), [r[1] for r in radii])
     ups = transport(pts, up); s = s0
     for i in range(len(pts) - 1):
-        g.tube(bone, pts[i], pts[i + 1], (rr[i] + rr[i + 1]) / 2, (rh[i] + rh[i + 1]) / 2, {"part": part, "s0": s}, dorsal=(ups[i] + ups[i + 1]) / 2, ext=1.0)
+        g.tube(bone, pts[i], pts[i + 1], (rr[i] + rr[i + 1]) / 2, (rh[i] + rh[i + 1]) / 2, {"part": part, "s0": s}, dorsal=(ups[i] + ups[i + 1]) / 2, ext=2.5, octa=3)
         s += float(np.linalg.norm(pts[i + 1] - pts[i]))
     return pts, ups, s
 
-def spine_chain(g, prefix, parent, ctrl, nseg, radii, part, up0=V(0, 1, 0), s0=0.0, sub=2, ext=0.8):
+def spine_chain(g, prefix, parent, ctrl, nseg, radii, part, up0=V(0, 1, 0), s0=0.0, sub=2, ext=0.8, octa=True):
     """cadeia de nseg ossos, cada um com 'sub' tubos (curva suave)"""
     pts = catmull(ctrl, nseg * sub)
     rr = np.interp(np.linspace(0, 1, len(pts)), np.linspace(0, 1, len(radii)), [r[0] for r in radii])
@@ -387,17 +438,17 @@ def spine_chain(g, prefix, parent, ctrl, nseg, radii, part, up0=V(0, 1, 0), s0=0
         nm = f"{prefix}{i}"; g.bone(nm, par, pts[i * sub]); names.append(nm); par = nm; bone_pts.append(pts[i * sub])
         for j in range(sub):
             k = i * sub + j
-            g.tube(nm, pts[k], pts[k + 1], (rr[k] + rr[k + 1]) / 2, (rh[k] + rh[k + 1]) / 2, {"part": part, "s0": s}, dorsal=(ups[k] + ups[k + 1]) / 2, ext=ext)
+            g.tube(nm, pts[k], pts[k + 1], (rr[k] + rr[k + 1]) / 2, (rh[k] + rh[k + 1]) / 2, {"part": part, "s0": s}, dorsal=(ups[k] + ups[k + 1]) / 2, ext=ext, octa=octa)
             s += float(np.linalg.norm(pts[k + 1] - pts[k]))
     return names, pts, ups, rr, rh, s
 
 # ==================================================================== VELDANAVA (ocidental, quadrúpede, crista de penas)
 PAL_VELDANAVA = dict(
-    dorsal=C("#1f5584"), flank=C("#3f93bd"), belly=C("#f3d6c6"), belly2=C("#dcb0a0"), bseam=C("#8c5c58"), rim=C("#355f82"), edgec=C("#10263e"),
+    dorsal=C("#245f8a"), flank=C("#4ea2c8"), belly=C("#f0d2c2"), belly2=C("#c9a596"), bseam=C("#7a5a56"), rim=C("#2f5a7a"), edgec=C("#0f2436"),
     scale=3.4, bplate=6.5, belly_from=0.6, var=0.16, edge=0.62, shine=0.16, ridge=0.25,
     claw0=C("#3a3640"), claw1=C("#15131a"), horn0=C("#2d6c9a"), horn1=C("#b9e2f2"), tooth0=C("#ece6d4"), tooth1=C("#fffdf6"), spike0=C("#1f4f7a"), spike1=C("#9fd6ee"),
-    mem0=C("#a6cdea"), mem1=C("#d4e8f6"), vein=C("#4a7cab"), mem_a=0.48, eye0=C("#e8f6ff"), eye1=C("#7fd8ff"), mouth=C("#5c1f2a"),
-    crest0=C("#174a78"), crest1=C("#7ccbe8"), fea0=C("#1d5a8a"), fea1=C("#8ad3ef"), plume0=C("#ffffff"), plume1=C("#ffffff"),
+    mem0=C("#8ec2dc"), mem1=C("#cfe6f0"), vein=C("#2f6a92"), mem_a=0.62, eye0=C("#e8f6ff"), eye1=C("#7fd8ff"), mouth=C("#5c1f2a"),
+    crest0=C("#163e5e"), crest1=C("#6fbfe0"), fea0=C("#1d5a8a"), fea1=C("#8ad3ef"), plume0=C("#ffffff"), plume1=C("#ffffff"),
     fin0=C("#1f5584"), fin1=C("#8ad3ef"), spk0=C("#1a4670"), spk1=C("#9adcf2"), hair0=C("#1b4f7e"), hair1=C("#8ad3ef"), blade0=C("#1f5584"), blade1=C("#bfe8f6"),
     gem0=C("#ffd34d"), gem1=C("#fff3b0"), plate=10, seam=C("#10263e"))
 
@@ -413,7 +464,7 @@ def build_veldanava():
         g.tube("rb_hips", V(sx * 15, 62, 26), V(sx * 19, 42, 20), 13, 14, {"part": "body", "s0": 0}, dorsal=V(sx, 0.4, 0))
     # pescoço em arco (6 ossos), pendendo para a cabeça
     neck_ctrl = [(0, 64, -38), (0, 84, -46), (0, 108, -44), (0, 130, -48), (0, 145, -60), (0, 147, -76), (0, 138, -90), (0, 122, -98), (0, 106, -104)]
-    nk, npts, nups, nrr, nrh, s = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 6, [(15, 17), (13.5, 15), (12, 13), (10.5, 11), (9.5, 10), (8.5, 9)], "neck", up0=V(0, 0.3, 1), sub=4, ext=0.5)
+    nk, npts, nups, nrr, nrh, s = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 6, [(18, 20), (16, 18), (14.5, 16), (12.5, 13.5), (11, 12), (9.5, 10)], "neck", up0=V(0, 0.3, 1), sub=4, ext=1.5, octa=3)
     # cabeça apontando para baixo e para a frente
     hd = npts[-1]; fwd = nz(npts[-1] - npts[-3]); fwd = nz(fwd + V(0, 0, -0.35))
     g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
@@ -442,7 +493,7 @@ def build_veldanava():
         for j in range(4):
             k = i * 4 + j; p = npts[k]; d = nz(npts[k] - npts[min(k + 1, len(npts) - 1)]) if k < len(npts) - 1 else nz(npts[k - 1] - npts[k])
             up = nups[k]; r = nrh[k]
-            crest_row(nb, p + up * (r * 0.7), nz(d * 0.8 + up * 0.1), up, 30 - i * 1.6, 8.5, 0.75, n_side=3 if j % 2 == 0 else 2)
+            crest_row(nb, p + up * (r * 0.7), nz(d * 0.8 + up * 0.1), up, 30 - i * 1.6, 8.5, 0.3, n_side=2 if j % 2 == 0 else 1)
     for z0 in (-30, -16, -2, 12, 26):   # espinhos baixos no dorso
         y = 82 if z0 < 0 else 80
         g.blade("rb_chest" if z0 < 8 else "rb_hips", V(0, y - 4, z0), V(0, y + 6, z0 + 10), 6, {"part": "spike"}, up=V(0, 0, 1), shape="spike")
@@ -456,8 +507,8 @@ def build_veldanava():
             crest_row(tb, p + up * r * 0.8, nz(d + up * 0.1), up, Lc, 4.2, 0.6, n_side=1 if i < 7 else 2)
     # pernas
     for sx, sd in ((1, "l"), (-1, "r")):
-        leg(g, sd, "rb_chest", [V(sx * 19, 54, -28), V(sx * 24, 30, -22), V(sx * 23, 10, -27)], [(10.5, 11), (8, 8.5), (6, 6.2)], 4, 13, 6.5, pre="rb_a", spread=20, digit_r=2.0)
-        leg(g, sd, "rb_hips", [V(sx * 20, 56, 22), V(sx * 26, 32, 10), V(sx * 24, 16, 30), V(sx * 24, 5, 26)], [(12.5, 13.5), (8.5, 9), (6.2, 6.5), (5.4, 5.6)], 4, 14, 7, pre="rb_g", spread=20, digit_r=2.1)
+        leg(g, sd, "rb_chest", [V(sx * 20, 56, -28), V(sx * 25, 30, -20), V(sx * 24, 9, -27)], [(13, 14), (10, 10.5), (7.5, 7.8)], 4, 15, 8, pre="rb_a", spread=20, digit_r=2.4)
+        leg(g, sd, "rb_hips", [V(sx * 21, 58, 22), V(sx * 27, 32, 8), V(sx * 25, 16, 30), V(sx * 25, 5, 26)], [(16, 17), (11, 11.5), (7.8, 8), (6.6, 6.8)], 4, 16, 8.5, pre="rb_g", spread=20, digit_r=2.5)
     # asas grandes
     W2 = {"E": (52, -6), "W": (118, 4), "tips": [(222, 40), (205, 112), (156, 150), (100, 148)], "X": (52, 108), "B": (4, 66)}
     wings = {}
@@ -550,6 +601,13 @@ def wing_folded(w, lift=1.0):
     m = V(-sg, -0.05, 0)
     return wing_pose(w, he, m, fe, m, hae, m)
 
+def wing_cape(w, hi=1.0):
+    """asas abertas em 'capa' de frente (Veldora da referência): pulso alto e para fora, dedos caindo para fora e para baixo"""
+    sg = w["sg"]
+    he = nz(V(sg * 0.6, 0.65 * hi + 0.1, 0.25)); fe = nz(V(sg * 0.4, 0.92, 0.12)); hae = nz(V(sg * 0.75, -0.45, 0.15))
+    m = V(0, 0.15, 1.0)
+    return wing_pose(w, he, m, fe, m, hae, m)
+
 def wing_tucked(w):
     """asa recolhida junto ao corpo (mergulho)"""
     sg = w["sg"]
@@ -592,7 +650,7 @@ def anims_western(name, info):
     ab.add("rb_jaw", rot=(f"math.pow(math.max(0, math.sin({T} * 37)), 6) * 16", 0, 0))
     for i, b in enumerate(tk): ab.add(b, rot=(S_(60, -i * 25, 0.8 + 0.1 * i), S_(55, -i * 28, 2 + 0.35 * i), 0))
     for sd, w in W.items():
-        add_wing(ab, w, wing_folded(w))
+        add_wing(ab, w, wing_cape(w) if biped else wing_folded(w))
         ab.add(w["hum"], rot=(0, 0, S_(80, 20, -w["sg"] * 2.5)))
         ab.add(w["hand"], rot=(0, 0, S_(80, -20, -w["sg"] * 3)))
     if biped:
@@ -714,26 +772,27 @@ def anims_western(name, info):
     return A
 
 # ==================================================================== VELDORA (alado bípede agachado, negro com manchas azuis, plumas brancas)
-PAL_VELDORA = dict(
-    dorsal=C("#0a0d18"), flank=C("#121a2e"), spot=C("#223f80"), spot2=C("#5f86d0"), cell=5.5, pattern="mottle", spot_th=0.45, bone0=C("#05070d"), bone1=C("#1d2a4a"),
-    belly=C("#2b3854"), belly2=C("#18213a"), bseam=C("#05070d"), rim=C("#3f5f9e"), edgec=C("#020308"),
-    scale=3.2, bplate=6.0, belly_from=0.64, var=0.12, edge=0.6, shine=0.22, ridge=0.2,
-    claw0=C("#20263a"), claw1=C("#05060a"), horn0=C("#0c101c"), horn1=C("#6f8fd0"), tooth0=C("#e6ecf4"), tooth1=C("#ffffff"),
-    spike0=C("#090c16"), spike1=C("#5b7dc4"), mem0=C("#2f58ae"), mem1=C("#5c86d6"), vein=C("#13234e"), mem_a=0.78,
+PAL_VELDORA = dict(   # cores amostradas da arte (k-means): azul-claro #8ea9de/#8596b8, negro #12182b/#0a1022, meio-tom #485c83
+    dorsal=C("#141b30"), flank=C("#1c2640"), spot=C("#7f9bd6"), spot2=C("#a9bdea"), cell=7.0, pattern="mottle", spot_th=0.0, net=0.16,
+    bone0=C("#0a1022"), bone1=C("#2f3952"),
+    belly=C("#9fb2dc"), belly2=C("#6f82ae"), bseam=C("#0a1022"), rim=C("#0a1022"), edgec=C("#05070d"),
+    scale=3.2, bplate=6.0, belly_from=0.7, var=0.1, edge=0.3, shine=0.12, ridge=0.35,
+    claw0=C("#2f3952"), claw1=C("#05060a"), horn0=C("#0a1022"), horn1=C("#8596b8"), tooth0=C("#e6ecf4"), tooth1=C("#ffffff"),
+    spike0=C("#0a1022"), spike1=C("#485c83"), mem0=C("#8ea9de"), mem1=C("#a9bdea"), vein=C("#1e263d"), mem_a=0.9,
     eye0=C("#bfe6ff"), eye1=C("#ffffff"), mouth=C("#3a0c1c"),
-    crest0=C("#070a14"), crest1=C("#4f73bf"), fea0=C("#dfe8ff"), fea1=C("#ffffff"), plume0=C("#c9d6f2"), plume1=C("#ffffff"),
-    fin0=C("#0b0f1c"), fin1=C("#5b7dc4"), spk0=C("#06080f"), spk1=C("#4d6fb8"), hair0=C("#0b1020"), hair1=C("#5574c0"), blade0=C("#0b0f1c"), blade1=C("#6f8fd0"),
+    crest0=C("#0a1022"), crest1=C("#485c83"), fea0=C("#dfe8ff"), fea1=C("#ffffff"), plume0=C("#c9d4ea"), plume1=C("#ffffff"),
+    fin0=C("#0b0f1c"), fin1=C("#5b7dc4"), spk0=C("#06080f"), spk1=C("#3a4b6d"), hair0=C("#0b1020"), hair1=C("#5574c0"), blade0=C("#0b0f1c"), blade1=C("#6f8fd0"),
     gem0=C("#7fb6ff"), gem1=C("#e6f4ff"), plate=10, seam=C("#020308"), plate_edge=0.55)
 
 def build_veldora():
     g = Geo("geometry.etheria_ref_veldora"); info = {"kind": "western", "biped": True, "ground_drop": 34}
     g.bone("rb_root", None, (0, 62, 4)); g.bone("rb_body", "rb_root", (0, 60, 10))
     g.bone("rb_hips", "rb_body", (0, 58, 16)); g.bone("rb_chest", "rb_body", (0, 70, 4))
-    body_tubes(g, "rb_hips", [(0, 52, 30), (0, 58, 16), (0, 68, 4)], [(14, 14), (17, 16), (19, 18)], up=V(0, 0.4, 1))
-    body_tubes(g, "rb_chest", [(0, 68, 4), (0, 80, -6), (0, 92, -14), (0, 100, -20)], [(19, 18), (21, 19), (19, 17), (13, 12)], up=V(0, 0.6, 1), s0=30)
+    body_tubes(g, "rb_hips", [(0, 52, 30), (0, 58, 16), (0, 68, 4)], [(16, 15), (20, 18), (22, 20)], up=V(0, 0.4, 1))
+    body_tubes(g, "rb_chest", [(0, 68, 4), (0, 80, -6), (0, 92, -14), (0, 100, -20)], [(22, 20), (25, 21), (23, 19), (15, 13)], up=V(0, 0.6, 1), s0=30)
     for sx in (1, -1):   # peitorais, ombros e coxas musculosos
-        g.tube("rb_chest", V(sx * 8, 86, -20), V(sx * 9, 74, -18), 9, 6, {"part": "body", "s0": 0}, dorsal=V(sx * 0.3, 0, -1))
-        g.tube("rb_chest", V(sx * 18, 92, -12), V(sx * 22, 84, -12), 8, 8, {"part": "limb", "s0": 0}, dorsal=V(sx, 0.5, 0))
+        g.tube("rb_chest", V(sx * 9, 90, -24), V(sx * 10, 76, -22), 10, 6.5, {"part": "body", "s0": 0}, dorsal=V(sx * 0.3, 0, -1))
+        g.tube("rb_chest", V(sx * 20, 94, -12), V(sx * 24, 84, -12), 10, 10, {"part": "limb", "s0": 0}, dorsal=V(sx, 0.5, 0))
         g.tube("rb_hips", V(sx * 13, 60, 18), V(sx * 17, 48, 10), 11, 12, {"part": "limb", "s0": 0}, dorsal=V(sx, 0.3, 0.2))
     neck_ctrl = [(0, 98, -18), (0, 104, -28), (0, 108, -40), (0, 108, -52), (0, 105, -60)]
     nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 4, [(12, 12), (10.5, 10.5), (9.5, 9.5), (8.5, 8.5)], "neck", up0=V(0, 1, 0.3), sub=2)
@@ -782,9 +841,10 @@ def build_veldora():
                     g.blade(tb, p + side * r * 0.8, p + side * (r + 7) + d * 5, 3.5, {"part": "spike"}, up=side, shape="spike")
     # pernas (dígitígradas, joelho à frente) e braços com garras
     for sx, sd in ((1, "l"), (-1, "r")):
-        leg(g, sd, "rb_hips", [V(sx * 15, 56, 16), V(sx * 22, 36, -4), V(sx * 20, 16, 20), V(sx * 20, 5, 14)], [(11, 11), (8, 8.5), (5.5, 6), (5, 5)], 4, 12, 6.5, pre="rb_g", spread=22)
-        leg(g, sd, "rb_chest", [V(sx * 20, 86, -12), V(sx * 28, 68, -6), V(sx * 26, 56, -24)], [(7.5, 7.5), (6, 6.5), (4.8, 5)], 4, 9, 5.5, pre="rb_a", spread=18, toe_dir=V(0, -0.6, -1), foot_up=V(0, 0.6, -1))
+        leg(g, sd, "rb_hips", [V(sx * 16, 58, 16), V(sx * 34, 38, -8), V(sx * 32, 15, 20), V(sx * 32, 4, 12)], [(14, 14.5), (10, 10.5), (7, 7.5), (6, 6.2)], 4, 15, 8, pre="rb_g", spread=24, digit_r=2.3)
+        leg(g, sd, "rb_chest", [V(sx * 21, 90, -12), V(sx * 34, 70, -16), V(sx * 22, 74, -42)], [(10, 10), (8, 8.5), (6.2, 6.5)], 4, 12, 7.5, pre="rb_a", spread=20, digit_r=1.9, toe_dir=V(-sx * 0.2, 0.1, -1), foot_up=V(0, 1, 0.2))
     W2 = {"E": (50, -10), "W": (106, -4), "tips": [(206, 32), (196, 100), (150, 140), (98, 142)], "X": (46, 104), "B": (4, 52)}
+    W2 = {k: ([(x * 0.74, z * 0.74) for x, z in v] if k == "tips" else (v[0] * 0.74, v[1] * 0.74)) for k, v in W2.items()}
     wings = {}
     for sd in ("l", "r"):
         sx = 1 if sd == "l" else -1
@@ -803,7 +863,8 @@ def build_serpent(name, pal, head_kind):
     g.bone("rb_root", None, (0, 70, 24)); g.bone("rb_chest", "rb_root", COIL[0])
     NB = 40
     radii = [(9, 9.5), (10.5, 11), (11.5, 12), (11.5, 12), (11, 11.5), (10, 10.5), (9, 9.5), (7.5, 8), (6, 6.3), (4.2, 4.4), (2.4, 2.6)]
-    sk, spts, sups, srr, srh, slen = spine_chain(g, "rb_s", "rb_chest", COIL, NB, radii, "body", up0=V(0, 0, -1), sub=1, ext=1.4)
+    if head_kind == "velzard": radii = [(r0 * 0.85, r1 * 0.85) for r0, r1 in radii]
+    sk, spts, sups, srr, srh, slen = spine_chain(g, "rb_s", "rb_chest", COIL, NB, radii, "body", up0=V(0, 0, -1), sub=1, ext=2.2, octa=3)
     # a cauda: últimos ossos são 'tail' para a pintura (afinar escamas)
     c0 = np.asarray(COIL[0]); neck_ctrl = [c0, c0 + V(0, 14, -4), c0 + V(0, 26, -10), c0 + V(0, 32, -19)]
     nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 3, [(9, 9.5), (8.5, 9), (8, 8.5), (7.5, 8)], "neck", up0=V(0, 0.2, 1), sub=2)
@@ -811,11 +872,11 @@ def build_serpent(name, pal, head_kind):
     g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
     hf = HF(hd + fwd * 1.5, fwd, V(0, 1, 0))
     if head_kind == "velgrynd":
-        head_western(g, "rb_head", hf, L=40, W=8.5, Hh=7.5, snout=0.62, jaw_bone="rb_jaw", teeth=8, eye_y=4.6, tooth_len=2.8, nose_up=1.2)
+        head_western(g, "rb_head", hf, L=46, W=10, Hh=8.5, snout=0.62, jaw_bone="rb_jaw", teeth=8, eye_y=5.2, tooth_len=3.2, nose_up=1.2)
         for sx in (1, -1):
-            # chifres claros para trás e para cima, com ramo
-            horn(g, "rb_head", hf.p(sx * 5, 7, 4), -hf.f + hf.y * 0.65 + hf.x * sx * 0.2, 30, 2.8, n=4, curl=(sx * 0, 0, 0))
-            horn(g, "rb_head", hf.p(sx * 6.5, 9 + 0.0, -6), -hf.f * 0.3 + hf.y + hf.x * sx * 0.3, 10, 1.4, n=2)
+            # chifres claros longos varrendo para trás e curvando para cima na ponta (5 segmentos), com ramo
+            horn(g, "rb_head", hf.p(sx * 5.5, 8, 6), -hf.f + hf.y * 0.22 + hf.x * sx * 0.25, 44, 3.2, n=5, curl=tuple(hf.x * 4))
+            horn(g, "rb_head", hf.p(sx * 6.5, 8.5, -2), -hf.f * 0.6 + hf.y * 0.6 + hf.x * sx * 0.45, 14, 1.6, n=2)
             # cristas vermelhas pontiagudas (cabeça/bochechas) e sobrancelhas
             for k in range(5):
                 q = hf.p(sx * (4 + k * 1.3), 6 - k * 2.2, 8 - k * 2.6)
@@ -825,34 +886,42 @@ def build_serpent(name, pal, head_kind):
             p0 = hf.p(sx * 4.5, 2.5, 38); pts = [p0]
             for k in range(4): pts.append(pts[-1] + nz(-hf.f * 1 + hf.x * sx * 0.5 - hf.y * (0.2 + 0.25 * k)) * 9)
             for a, b in zip(pts, pts[1:]): g.tube("rb_head", a, b, 0.9, 0.9, {"part": "whisker", "s0": 0}, dorsal=hf.y, octa=False)
-    else:   # velzard
-        head_western(g, "rb_head", hf, L=36, W=8.5, Hh=7.5, snout=0.55, jaw_bone="rb_jaw", teeth=11, eye_y=4.4, tooth_len=3.0)
-        # cristal dourado na testa (losango) e placas de armadura
-        Mg = np.column_stack([hf.x, hf.y, hf.f]) @ rot_axis(V(0, 0, 1), 45)
-        g.box("rb_head", hf.p(0, 10.5, 14), np.column_stack([hf.x, nz(hf.y * 0.9 - hf.f * 0.45), np.cross(hf.x, nz(hf.y * 0.9 - hf.f * 0.45))]) @ rot_axis(V(0, 0, 1), 45),
-              (5.5, 5.5, 2.2), {"part": "gem"})
-        g.box("rb_head", hf.p(0, 15.5, 11.5), np.column_stack([hf.x, nz(hf.y * 0.9 - hf.f * 0.45), np.cross(hf.x, nz(hf.y * 0.9 - hf.f * 0.45))]) @ rot_axis(V(0, 0, 1), 45),
-              (3.0, 3.0, 1.6), {"part": "gem"})
+    else:   # velzard: cabeça curta e larga, sorriso de dentes, gema alta dourada, cabeleira azul longa, lâminas na face
+        head_western(g, "rb_head", hf, L=30, W=9, Hh=8, snout=0.62, jaw_bone="rb_jaw", teeth=0, eye_y=4.6, tooth_len=2.6, brow=True)
+        for sx in (1, -1):    # sorriso: faixa de dentes ao longo da boca (dos dois lados) + frente
+            g.tube("rb_head", hf.p(sx * 7.4, -2.6, 4), hf.p(sx * 5.4, -2.2, 29.5), 0.35, 2.6, {"part": "grin"}, dorsal=hf.y, octa=False)
+        g.tube("rb_head", hf.p(-5.6, -2.2, 30.2), hf.p(5.6, -2.2, 30.2), 0.35, 2.6, {"part": "grin"}, dorsal=hf.y, octa=False)
+        # gema: losango alto na testa (placa dourada com moldura escura atrás)
+        gc = hf.p(0, 8.6, 13); gu = nz(hf.y * 0.55 - hf.f * 0.83); gn = nz(np.cross(hf.x, gu))
+        dia = [gc + gu * 11, gc + hf.x * 3.6, gc - gu * 6, gc - hf.x * 3.6]
+        g.plate("rb_head", [q + gn * 0.6 for q in dia], {"part": "gem"}, normal_hint=-gn if (gn @ hf.f) < 0 else gn)
+        g.plate("rb_head", [gc + (q - gc) * 1.18 + gn * 0.2 for q in dia], {"part": "blade2", "axis": (gc - gu * 6, gc + gu * 11)}, normal_hint=gn)
         for sx in (1, -1):
-            for k in range(3):   # lâminas de armadura na bochecha e atrás do crânio
-                q = hf.p(sx * (8 - k), 2 - k * 2.5, 12 - k * 5)
-                g.blade("rb_head", q, q - hf.f * (16 + 3 * k) + hf.x * sx * (8 + 2 * k) + hf.y * (3 - 2 * k), 6.5, {"part": "blade"}, up=hf.x * sx, shape="spike")
-            g.blade("rb_head", hf.p(sx * 5, 7, 22), hf.p(sx * 7, 11, 6), 4.5, {"part": "blade"}, up=hf.x * sx, shape="spike")   # sobrancelha
-        # juba azul (cabelo) para trás e para cima
-        for k in range(16):
-            a = (k / 15 - 0.5) * 150
-            d = rot_axis(-hf.f, a) @ nz(hf.y * 0.85 - hf.f * 0.7)
-            base = hf.p(0, 6, 2) + (rot_axis(-hf.f, a) @ hf.y) * 4
-            L = 26 + 8 * math.cos(math.radians(a)) + (k % 3) * 3
-            g.blade("rb_head", base, base + d * L + (-hf.f) * 8, 7.5, {"part": "hair"}, up=nz(np.cross(d, hf.f)), shape="leaf", curve=0.08)
+            # lâminas da face (bochecha e atrás do olho) apontando para trás
+            crescent(g, "rb_head", hf.p(sx * 8, 0, 14), hf.x * sx * 0.8 - hf.f * 0.6 + hf.y * 0.1, -hf.f, 18, 7, hf.y, hook=0.6)
+            crescent(g, "rb_head", hf.p(sx * 6, 6, 8), hf.x * sx * 0.5 - hf.f * 0.6 + hf.y * 0.6, -hf.f - hf.y * 0.3, 22, 7, hf.y, hook=0.7)
+            g.blade("rb_head", hf.p(sx * 6.5, 6.8, 24), hf.p(sx * 7.5, 10.5, 10), 4.5, {"part": "blade"}, up=hf.x * sx, shape="spike")   # sobrancelha
+            # 'bigodes' laterais pendentes (como na arte)
+            p0 = hf.p(sx * 7, -5, 20); pts = [p0]
+            for k in range(3): pts.append(pts[-1] + nz(-hf.f * 0.6 + hf.x * sx * 0.2 - hf.y * (0.8 + 0.1 * k)) * 6)
+            for a_, b_ in zip(pts, pts[1:]): g.tube("rb_head", a_, b_, 1.0, 1.0, {"part": "finger", "s0": 0}, dorsal=hf.y, octa=False)
+        # cabeleira azul: mechas longas do alto da cabeça para cima/trás, caindo pelas costas
+        for k in range(22):
+            a = (k / 21 - 0.5) * 170
+            R_ = rot_axis(hf.f, a)
+            base = hf.p(0, 7.5, 6 - abs(a) * 0.03) + (R_ @ hf.y) * 3.5
+            up_ = R_ @ hf.y
+            d = nz(up_ * (0.9 - 0.25 * (k % 2)) - hf.f * 0.95 + hf.y * 0.2)
+            L = 34 + 12 * math.cos(math.radians(a)) + (k % 3) * 5
+            g.blade("rb_head", base, base + d * L - hf.y * L * 0.25, 9.0, {"part": "hair"}, up=nz(np.cross(d, hf.f)) if abs(a) > 5 else hf.x, shape="leaf", curve=0.12)
     # braços finos com garras (no peito) e pernas traseiras
     g.bone("rb_arms", sk[1], spts[1])
     for sx, sd in ((1, "l"), (-1, "r")):
         p0 = spts[1] + V(sx * 11, -2, -2)
-        leg(g, sd, "rb_arms", [p0, p0 + V(sx * 10, -12, -6), p0 + V(sx * 12, -20, -20)], [(4.6, 4.6), (3.8, 3.8), (3.2, 3.2)], 4, 8, 6, pre="rb_a", spread=22, digit_r=1.2,
+        leg(g, sd, "rb_arms", [p0, p0 + V(sx * 12, -16, -4), p0 + V(sx * 15, -24, -24)], [(7.2, 7.2), (5.8, 5.8), (4.6, 4.6)], 4, 12, 8.5, pre="rb_a", spread=24, digit_r=1.5,
             toe_dir=V(0, -0.4, -1), part="limb")
         q0 = spts[13] + nz(np.cross(sups[13], nz(spts[14] - spts[13]))) * sx * 12
-        leg(g, sd, sk[13], [q0, q0 + V(sx * 8, -10, -4), q0 + V(sx * 9, -18, -14)], [(4.4, 4.4), (3.6, 3.6), (3, 3)], 4, 7, 5, pre="rb_k", spread=22, digit_r=1.1,
+        leg(g, sd, sk[13], [q0, q0 + V(sx * 10, -13, -4), q0 + V(sx * 12, -22, -18)], [(5.8, 5.8), (4.6, 4.6), (3.8, 3.8)], 4, 10, 7, pre="rb_k", spread=24, digit_r=1.4,
             toe_dir=V(0, -0.5, -1), part="limb")
     # espinhos dorsais / lâminas de armadura / barbatanas da cauda
     for i, b in enumerate(sk):
@@ -865,12 +934,18 @@ def build_serpent(name, pal, head_kind):
                 for sx in (1, -1):
                     g.blade(b, p + side * sx * r * 0.85 + up * r * 0.2, p + side * sx * (r + 6) + up * 2 + d * 8, 3.2, {"part": "spike"}, up=side * sx, shape="spike")
         else:
-            if i % 2 == 0:
-                for sx in (1, -1):    # lâminas laterais da armadura apontando para trás e para fora
-                    Lb = 28 * (1 - 0.55 * u) + 6
-                    g.blade(b, p + side * sx * r * 0.6 + up * r * 0.3, p + side * sx * (r + Lb * 0.5) + up * (r * 0.5 + Lb * 0.3) + d * Lb, 10 * (1 - 0.5 * u) + 3,
-                            {"part": "blade"}, up=side * sx, shape="spike")
-            g.blade(b, p + up * r * 0.7, p + up * (r + 13 * (1 - 0.6 * u) + 3) + d * 12, 6.5 * (1 - 0.5 * u) + 2, {"part": "blade"}, up=d, shape="spike")
+            if i % 4 == 1 and u < 0.8:      # grandes lâminas em crescente (claras em cima, escuras embaixo) saindo dos flancos
+                for sx in (1, -1):
+                    Lb = 40 * (1 - 0.6 * u) + 10
+                    crescent(g, b, p + side * sx * r * 0.7 + up * r * 0.3, side * sx * 0.75 + up * 0.55, -d * 0.6 + up * 0.25 - side * sx * 0.1, Lb, Lb * 0.55, up, hook=0.8, thin=0.6)
+            if i % 2 == 0:                  # escamas-lâmina pequenas no dorso
+                g.blade(b, p + up * r * 0.6, p + up * (r + 8 * (1 - 0.5 * u) + 2) + d * 9, 5 * (1 - 0.5 * u) + 2, {"part": "blade"}, up=d, shape="spike")
+    if head_kind == "velzard":   # 'asas' de lâminas em leque nos ombros (3 por lado, como na arte)
+        p, d, up = spts[2], nz(spts[3] - spts[2]), sups[2]; side = nz(np.cross(d, up))
+        for sx in (1, -1):
+            for k, (o, bk, L_) in enumerate(((0.9, 0.2, 70), (0.6, 0.6, 62), (0.2, 0.95, 54))):
+                outd = side * sx * o + up * (0.55 + 0.25 * k) - d * 0.15
+                crescent(g, sk[2], p + side * sx * srr[2] * 0.6 + up * (srh[2] * 0.4 + 2 * k), outd, -d * bk + up * 0.3 - side * sx * 0.2, L_, L_ * 0.5, up, hook=0.75, thin=0.6)
     for k, i in enumerate((NB - 6, NB - 4, NB - 2, NB - 1)):   # barbatanas na ponta da cauda
         p = spts[i]; d = nz(spts[i + 1] - spts[i]); up = sups[i]; side = nz(np.cross(d, up))
         for sx in (1, -1):
@@ -884,26 +959,27 @@ def build_serpent(name, pal, head_kind):
     info.update(body=sk, body_pts=spts, neck=nk, neck_pts=npts[::2], head_fwd=fwd, tail=sk[-12:], tail_pts=spts[-13:], NB=NB)
     return g, info
 
-PAL_VELGRYND = dict(
-    dorsal=C("#7c0b14"), flank=C("#c01c22"), belly=C("#f2e4c6"), belly2=C("#d6c08e"), bseam=C("#8a6a2a"), rim=C("#e2b545"), edgec=C("#3a0306"),
-    scale=3.0, bplate=7.0, belly_from=0.62, var=0.14, edge=0.78, shine=0.2, ridge=0.2, bone0=C("#5a0a10"), bone1=C("#b02028"),
-    claw0=C("#2a1a1c"), claw1=C("#060304"), horn0=C("#a8a684"), horn1=C("#f6f4e2"), tooth0=C("#efe8d4"), tooth1=C("#fffdf4"),
-    spike0=C("#2c2622"), spike1=C("#eef0d6"), mem0=C("#c02020"), mem1=C("#ff6040"), vein=C("#600a0a"), mem_a=0.7,
-    eye0=C("#ffcf2e"), eye1=C("#fff8c8"), mouth=C("#3a0a10"),
-    crest0=C("#4a0408"), crest1=C("#e8322c"), fea0=C("#7c0b14"), fea1=C("#ff6a4a"), plume0=C("#ffffff"), plume1=C("#ffffff"),
-    fin0=C("#6a0810"), fin1=C("#ff7a4a"), spk0=C("#3a332c"), spk1=C("#f0f2d8"), hair0=C("#4a0408"), hair1=C("#e8322c"), blade0=C("#6a0810"), blade1=C("#ffb070"),
-    gem0=C("#ffcf2e"), gem1=C("#fff3b0"), plate=10, seam=C("#3a0306"), plate_edge=0.5)
+PAL_VELGRYND = dict(   # cores amostradas da arte (k-means): vermelho #730c1a/#ba2333, creme #e3bcaf/#e7e0d6, sombra #31101a
+    dorsal=C("#6e0a17"), flank=C("#c0202e"), belly=C("#eedfd2"), belly2=C("#d9b8aa"), bseam=C("#8b3a47"), rim=C("#e0b060"), edgec=C("#2a0610"),
+    scale=3.2, bplate=7.0, belly_from=0.6, limb_belly_from=0.12, var=0.12, edge=0.85, shine=0.22, ridge=0.18, bone0=C("#5a0a10"), bone1=C("#b02028"),
+    claw0=C("#3a2228"), claw1=C("#08040a"), horn0=C("#b9b39a"), horn1=C("#fbf8ea"), tooth0=C("#efe8d4"), tooth1=C("#fffdf4"),
+    spike0=C("#5a4c48"), spike1=C("#f7f4ea"), mem0=C("#c02020"), mem1=C("#ff6040"), vein=C("#600a0a"), mem_a=0.7,
+    eye0=C("#ffc21e"), eye1=C("#fff6c0"), mouth=C("#3a0a10"),
+    crest0=C("#31101a"), crest1=C("#d82a34"), fea0=C("#7c0b14"), fea1=C("#ff6a4a"), plume0=C("#ffffff"), plume1=C("#ffffff"),
+    fin0=C("#8b3a47"), fin1=C("#f4ece4"), spk0=C("#3a332c"), spk1=C("#f0f2d8"), hair0=C("#31101a"), hair1=C("#d82a34"), blade0=C("#6a0810"), blade1=C("#ffb070"),
+    gem0=C("#ffcf2e"), gem1=C("#fff3b0"), plate=10, seam=C("#2a0610"), plate_edge=0.5)
 
-PAL_VELZARD = dict(
-    dorsal=C("#f3f6fb"), flank=C("#b6c5de"), belly=C("#d4e6f7"), belly2=C("#a9c3df"), bseam=C("#2a3d66"), rim=C("#1d2a4a"), edgec=C("#1d2a4a"),
-    scale=3.0, bplate=7.5, belly_from=0.66, var=0.06, edge=0.4, shine=0.1, ridge=0.1, pattern="armor", plate=11, seam=C("#17223d"),
-    bone0=C("#dfe8f4"), bone1=C("#9fb4d4"),
-    claw0=C("#2a3048"), claw1=C("#05060c"), horn0=C("#e6edf6"), horn1=C("#ffffff"), tooth0=C("#f4f6fa"), tooth1=C("#ffffff"),
-    spike0=C("#1c2848"), spike1=C("#ffffff"), mem0=C("#bcd4f0"), mem1=C("#e6f2ff"), vein=C("#2a3e6a"), mem_a=0.6,
-    eye0=C("#ffc62a"), eye1=C("#fff6c8"), mouth=C("#070912"),
-    crest0=C("#1c2848"), crest1=C("#ffffff"), fea0=C("#2a4fc8"), fea1=C("#9cc0ff"), plume0=C("#ffffff"), plume1=C("#ffffff"),
-    fin0=C("#9fb6d8"), fin1=C("#ffffff"), spk0=C("#1c2848"), spk1=C("#ffffff"), hair0=C("#2244b8"), hair1=C("#8fb6ff"), blade0=C("#16203c"), blade1=C("#ffffff"),
-    gem0=C("#c88a12"), gem1=C("#ffe680"), plate_edge=0.6)
+PAL_VELZARD = dict(   # cores amostradas da arte (k-means): lilás-branco #e2e1f2/#cfc3d6, corpo #abb8e2/#c1d5f6, sombra #57526d/#23202f
+    dorsal=C("#b4c2ec"), flank=C("#e6e6f6"), belly=C("#f2f2fb"), belly2=C("#c9cfe8"), bseam=C("#57526d"), rim=C("#7c7b9a"), edgec=C("#57526d"),
+    scale=3.0, bplate=6.5, belly_from=0.66, var=0.05, edge=0.4, shine=0.1, ridge=0.12, pattern="chev", plate=12.0, seam=C("#4a4562"),
+    bone0=C("#c1d5f6"), bone1=C("#8fa3d8"),
+    claw0=C("#3a3654"), claw1=C("#0c0a14"), horn0=C("#e6edf6"), horn1=C("#ffffff"), tooth0=C("#f4f6fa"), tooth1=C("#ffffff"),
+    spike0=C("#57526d"), spike1=C("#ffffff"), mem0=C("#bcd4f0"), mem1=C("#e6f2ff"), vein=C("#2a3e6a"), mem_a=0.6,
+    eye0=C("#ffb21e"), eye1=C("#fff4b0"), mouth=C("#7a0d22"),
+    crest0=C("#57526d"), crest1=C("#ffffff"), fea0=C("#2a4fc8"), fea1=C("#9cc0ff"), plume0=C("#ffffff"), plume1=C("#ffffff"),
+    fin0=C("#cfc3d6"), fin1=C("#ffffff"), spk0=C("#57526d"), spk1=C("#ffffff"), hair0=C("#4a5ed2"), hair1=C("#aab9f6"), blade0=C("#1e1a2c"), blade1=C("#e4e1f4"),
+    bladeT=C("#ffffff"), bladeU=C("#9a94bc"),
+    gem0=C("#b06a08"), gem1=C("#ffe066"), plate_edge=0.45)
 
 def build_velgrynd(): return build_serpent("velgrynd", PAL_VELGRYND, "velgrynd")
 def build_velzard(): return build_serpent("velzard", PAL_VELZARD, "velzard")
@@ -1077,7 +1153,8 @@ def build(name, tex=True):
     pngp = os.path.join(RP, "textures", "entity", f"etheria_ref_{name}.png")
     pack(g, TEX, TEX, 2.0)
     if tex:
-        paint(g, TEX, TEX, Shader(PALS[name])).save(pngp, optimize=True)
+        # paleta de 256 cores (com alfa): ~250-350 KB em vez de ~2 MB, sem perda visível nas escamas
+        paint(g, TEX, TEX, Shader(PALS[name])).quantize(256, method=Image.FASTOCTREE, dither=Image.Dither.NONE).save(pngp, optimize=True)
     geo = g.to_json(TEX, TEX, visible=(48, 30, 6))
     open(os.path.join(RP, "models", "entity", f"etheria_ref_{name}.geo.json"), "w").write(json.dumps(geo, separators=(",", ":")) + "\n")
     anim = {"format_version": "1.8.0", "animations": {f"animation.etheria_ref_{name}.{k}": A[k] for k in ANIM_KEYS}}

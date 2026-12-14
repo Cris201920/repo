@@ -1,0 +1,26 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:sk_mist_sword",
+   "menu_category": {
+    "category": "none"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_sk_mist_sword"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§9Espada da Névoa"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:cooldown": {
+    "category": "etheria_cd_mist_sword",
+    "duration": 0.05
+   }
+  }
+ }
+}
