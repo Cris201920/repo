@@ -162,6 +162,7 @@ class Shader:
                     ao = np.minimum(self.ao(P, N), self.ao(P, -np.asarray(N)))
                     ao = 1 - (1 - ao) * (0.45 if part == "membrane" else 0.8)
                 else: ao = self.ao(P, N)
+                ao = 1 - (1 - ao) * self.p.get("ao_k", 1.0)
                 out[:, :3] = out[:, :3] * ao[:, None]
         return out
     def base(self, z, P, N, loc, face, cb):
@@ -381,7 +382,7 @@ def write_tex(geo, shader, path):
     return dens
 
 # ==================================================================== asas articuladas (úmero -> antebraço -> mão/dedos + membranas)
-def wing(g, side, parent, S, dih, pts, r_arm, claw_len, n_scallop=4, sag=0.16, zone_extra=None):
+def wing(g, side, parent, S, dih, pts, r_arm, claw_len, n_scallop=6, sag=0.26, zone_extra=None):
     """pts (2D no plano da asa: x para fora, z para trás): E, W, tips[...], X (borda de fuga perto do corpo), B (raiz no corpo).
     Ossos rb_w{s}_hum (ombro) > rb_w{s}_fore (cotovelo) > rb_w{s}_hand (pulso) > rb_w{s}_f{k} (dedos); membranas em mem_w{s}_*."""
     sg = 1 if side == "l" else -1
@@ -403,7 +404,7 @@ def wing(g, side, parent, S, dih, pts, r_arm, claw_len, n_scallop=4, sag=0.16, z
     for k, t in enumerate(tips):
         fb = g.bone(f"rb_w{side}_f{k}", hand, W); fingers.append(fb)
         m = lerp(W, t, 0.5) + nz(np.cross(ez, t - W) if sg > 0 else np.cross(t - W, ez)) * 0 - ez * np.linalg.norm(t - W) * 0.03
-        rf = r_arm * (0.48 - 0.04 * k)
+        rf = r_arm * (0.3 - 0.03 * k)                   # 8.28: dedos ósseos finos
         g.tube(fb, W, m, rf, rf * 0.9, {"part": "finger", "s0": 0}, dorsal=up, octa=False, ext=0.5)
         g.tube(fb, m, t, rf * 0.75, rf * 0.65, {"part": "finger", "s0": 0}, dorsal=up, octa=False, ext=0.5)
         if k == 0: claw(g, fb, t - nz(t - W) * 1.0, nz(t - W), claw_len * 0.45, rf * 0.55, down=-ez, bend=30)
@@ -460,30 +461,34 @@ def leg(g, side, parent, pts, radii, toes, toe_len, claw_len, pre="rb_l", part="
 def head_western(g, bone, hf, L=40, W=8, Hh=7, snout=0.55, jaw_bone=None, teeth=8, eye_y=4.2, brow=True, part_skin="head", tooth_len=2.4, nose_up=0.0):
     """crânio + focinho afinando + sobrancelhas + mandíbula (osso próprio) + dentes + olhos + narinas"""
     zs = {"part": part_skin, "s0": 0}
-    g.tube(bone, hf.p(0, 1, -4), hf.p(0, 1.5, L * 0.32), W, Hh, zs, dorsal=hf.y)
-    g.tube(bone, hf.p(0, 1.2, L * 0.3), hf.p(0, 0.5 + nose_up * 0.5, L * 0.66), W * 0.78, Hh * 0.72, zs, dorsal=hf.y)
-    g.tube(bone, hf.p(0, 0.5 + nose_up * 0.5, L * 0.64), hf.p(0, 0.2 + nose_up, L), W * snout, Hh * 0.55, zs, dorsal=hf.y)
+    # 8.28: crânio arredondado atrás -> cunha afinando até o focinho (4 seções), ossos da face salientes
+    g.tube(bone, hf.p(0, 1.2, -6), hf.p(0, 1.6, L * 0.3), W, Hh, zs, dorsal=hf.y, octa=3, ext=1.0)
+    g.tube(bone, hf.p(0, 1.4, L * 0.28), hf.p(0, 0.6 + nose_up * 0.3, L * 0.56), W * 0.82, Hh * 0.74, zs, dorsal=hf.y, octa=3, ext=0.6)
+    g.tube(bone, hf.p(0, 0.6 + nose_up * 0.3, L * 0.54), hf.p(0, 0.3 + nose_up * 0.7, L * 0.84), W * (0.4 + snout * 0.45), Hh * 0.6, zs, dorsal=hf.y, octa=3, ext=0.5)
+    g.tube(bone, hf.p(0, 0.4 + nose_up * 0.7, L * 0.82), hf.p(0, 0.6 + nose_up, L), W * snout * 0.82, Hh * 0.5, zs, dorsal=hf.y, ext=0.4)
+    g.tube(bone, hf.p(0, Hh * 0.42 + nose_up * 0.8, L * 0.78), hf.p(0, Hh * 0.38 + nose_up, L * 0.96), W * 0.3, Hh * 0.16, zs, dorsal=hf.y, octa=False)  # nariz
     # 8.26: sobrancelhas (rb_brow_l/r) e olhos (rb_eye_l/r, material emissivo) em ossos próprios -> expressão (bravo, surpreso, piscar)
     if brow:
         for sx in (1, -1):
             bb = g.bone(f"rb_brow_{'l' if sx > 0 else 'r'}", bone, hf.p(sx * W * 0.62, Hh * 0.85, L * 0.06))
-            g.tube(bb, hf.p(sx * W * 0.62, Hh * 0.85, L * 0.06), hf.p(sx * W * 0.5, Hh * 0.75, L * 0.42), 2.0, 1.8, zs, dorsal=hf.y, octa=False)
-            g.tube(bone, hf.p(sx * W * 0.8, -Hh * 0.3, -2), hf.p(sx * W * 0.6, -Hh * 0.35, L * 0.4), 2.4, 2.6, zs, dorsal=hf.y)   # bochechas
+            g.tube(bb, hf.p(sx * W * 0.7, Hh * 0.98, -L * 0.04), hf.p(sx * W * 0.52, Hh * 0.72, L * 0.42), W * 0.2, Hh * 0.17, zs, dorsal=hf.y + hf.x * sx * 0.3, octa=True)
+            g.tube(bone, hf.p(sx * W * 0.9, -Hh * 0.15, -4), hf.p(sx * W * 0.66, -Hh * 0.32, L * 0.42), W * 0.24, Hh * 0.28, zs, dorsal=hf.y)   # bochechas/zigoma
     # palato (visível com a boca aberta)
     g.tube(bone, hf.p(0, -Hh * 0.55, L * 0.2), hf.p(0, -Hh * 0.5, L * 0.95), W * 0.55, 0.6, {"part": "palate"}, dorsal=hf.y, octa=False)
     for sx in (1, -1):
-        eb = g.bone(f"rb_eye_{'l' if sx > 0 else 'r'}", bone, hf.p(sx * W * 0.72, eye_y, L * 0.3))
-        g.box(eb, hf.p(sx * W * 0.72, eye_y, L * 0.3), np.column_stack([hf.x, hf.y, hf.f]) if sx > 0 else np.column_stack([-hf.x, hf.y, -hf.f]),
-              (1.0, 2.4, 4.6), {"part": "eye"})
-        g.box(bone, hf.p(sx * W * snout * 0.55, 0.4 + nose_up + Hh * 0.45, L * 0.96), np.column_stack([hf.x, hf.y, hf.f]), (1.2, 0.8, 1.6), {"part": "nostril"})
+        ex_ = W * 0.74 + 0.3
+        eb = g.bone(f"rb_eye_{'l' if sx > 0 else 'r'}", bone, hf.p(sx * ex_, eye_y, L * 0.28))
+        g.box(eb, hf.p(sx * ex_, eye_y, L * 0.28), np.column_stack([hf.x, hf.y, hf.f]) if sx > 0 else np.column_stack([-hf.x, hf.y, -hf.f]),
+              (1.2, max(2.4, Hh * 0.3), max(4.6, Hh * 0.6)), {"part": "eye"})
+        g.box(bone, hf.p(sx * W * snout * 0.5, 0.6 + nose_up + Hh * 0.42, L * 0.95), np.column_stack([hf.x, hf.y, hf.f]), (1.6, 1.0, 2.2), {"part": "nostril"})
         for k in range(teeth):
             zt = L * (0.3 + 0.68 * k / max(1, teeth - 1))
             tl = tooth_len * (1.3 if k == teeth - 2 else 1.0)
             horn(g, bone, hf.p(sx * W * (0.58 - 0.2 * k / teeth), -Hh * 0.45, zt), -hf.y + hf.f * 0.1, tl, 0.55, part="tooth", n=1)
     jb = jaw_bone
     if jb:
-        g.tube(jb, hf.p(0, -Hh * 0.6, 0), hf.p(0, -Hh * 0.85, L * 0.55), W * 0.72, 2.2, {"part": "jaw", "s0": 0}, dorsal=hf.y)
-        g.tube(jb, hf.p(0, -Hh * 0.85, L * 0.53), hf.p(0, -Hh * 0.7 + nose_up * 0.3, L * 0.97), W * 0.5, 1.7, {"part": "jaw", "s0": 0}, dorsal=hf.y)
+        g.tube(jb, hf.p(0, -Hh * 0.62, -2), hf.p(0, -Hh * 0.88, L * 0.55), W * 0.76, max(2.2, Hh * 0.3), {"part": "jaw", "s0": 0}, dorsal=hf.y, octa=3)
+        g.tube(jb, hf.p(0, -Hh * 0.88, L * 0.53), hf.p(0, -Hh * 0.72 + nose_up * 0.3, L * 0.97), W * 0.5, max(1.7, Hh * 0.22), {"part": "jaw", "s0": 0}, dorsal=hf.y)
         g.tube(jb, hf.p(0, -Hh * 0.55, L * 0.15), hf.p(0, -Hh * 0.5, L * 0.9), W * 0.45, 0.5, {"part": "mouth"}, dorsal=hf.y, octa=False)
         for sx in (1, -1):
             for k in range(teeth - 2):
@@ -538,10 +543,10 @@ def build_veldanava():
     neck_ctrl = [(0, 64, -38), (0, 84, -46), (0, 108, -44), (0, 130, -48), (0, 145, -60), (0, 147, -76), (0, 138, -90), (0, 122, -98), (0, 106, -104)]
     nk, npts, nups, nrr, nrh, s = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 6, [(18, 20), (16, 18), (14.5, 16), (12.5, 13.5), (11, 12), (9.5, 10)], "neck", up0=V(0, 0.3, 1), sub=4, ext=1.5, octa=3)
     # cabeça apontando para baixo e para a frente
-    hd = npts[-1]; fwd = nz(npts[-1] - npts[-3]); fwd = nz(fwd + V(0, 0, -0.35))
+    hd = npts[-1]; fwd = nz(npts[-1] - npts[-3]); fwd = nz(fwd + V(0, 0, -0.9))      # 8.28: focinho mais para a frente (como a arte)
     g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
     hf = HF(hd + fwd * 2, fwd, nz(np.cross(np.cross(fwd, nups[-1]), fwd) * -1 if False else nups[-1]))
-    head_western(g, "rb_head", hf, L=36, W=7.5, Hh=6.5, snout=0.5, jaw_bone="rb_jaw", teeth=7, eye_y=3.8)
+    head_western(g, "rb_head", hf, L=38, W=9.5, Hh=8.2, snout=0.52, jaw_bone="rb_jaw", teeth=7, eye_y=5.0, tooth_len=2.8)   # 8.28: cabeça maior
     # crista de penas/espinhos: cabeça + pescoço (fileira central + laterais abertas) + dorso + cauda
     def crest_row(bone, p, d_back, up, L, Wd, splay, n_side=1, part="crest", shape="leaf", rr=99.0):
         g.blade(bone, p + up * 1.0, p + d_back * L * 0.75 + up * L * 0.7, Wd, {"part": part}, up=d_back, shape=shape)
@@ -563,10 +568,10 @@ def build_veldanava():
     for k in range(3):
         g.blade("rb_crest", hf.p(0, 6.5, 10 - k * 6), hf.p(0, 13 - k, -14 - k * 6), 6.5, {"part": "crest"}, up=-hf.f)
     for i, nb in enumerate(nk):
-        for j in range(4):
+        for j in range(4):   # 8.28: 1 fileira lateral por ponto (menos ruído, mais texels por pena)
             k = i * 4 + j; p = npts[k]; d = nz(npts[k] - npts[min(k + 1, len(npts) - 1)]) if k < len(npts) - 1 else nz(npts[k - 1] - npts[k])
             up = nups[k]; r = nrh[k]
-            crest_row(nb, p + up * (r * 0.7), nz(d * 0.8 + up * 0.1), up, 30 - i * 1.6, 8.5, 0.3, n_side=2 if j % 2 == 0 else 1)
+            crest_row(nb, p + up * (r * 0.7), nz(d * 0.8 + up * 0.1), up, 31 - i * 1.6, 9.5, 0.3, n_side=1)
     for z0 in (-30, -16, -2, 12, 26):   # espinhos baixos no dorso
         y = 82 if z0 < 0 else 80
         g.blade("rb_chest" if z0 < 8 else "rb_hips", V(0, y - 4, z0), V(0, y + 6, z0 + 10), 6, {"part": "spike"}, up=V(0, 0, 1), shape="spike")
@@ -873,34 +878,31 @@ def build_veldora():
         g.tube("rb_chest", V(sx * 20, 94, -12), V(sx * 24, 84, -12), 10, 10, {"part": "limb", "s0": 0}, dorsal=V(sx, 0.5, 0))
         g.tube("rb_hips", V(sx * 13, 60, 18), V(sx * 17, 48, 10), 11, 12, {"part": "limb", "s0": 0}, dorsal=V(sx, 0.3, 0.2))
     neck_ctrl = [(0, 98, -18), (0, 104, -28), (0, 108, -40), (0, 108, -52), (0, 105, -60)]
-    nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 4, [(12, 12), (10.5, 10.5), (9.5, 9.5), (8.5, 8.5)], "neck", up0=V(0, 1, 0.3), sub=2)
+    nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 4, [(15, 14), (12.5, 12), (11, 10.5), (10, 9.5)], "neck", up0=V(0, 1, 0.3), sub=2, octa=3)
     hd = npts[-1]; fwd = nz(V(0, -0.22, -1))
     g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
     hf = HF(hd + fwd * 1, fwd, V(0, 1, 0))
-    head_western(g, "rb_head", hf, L=36, W=10, Hh=8.5, snout=0.58, jaw_bone="rb_jaw", teeth=7, eye_y=5.0, tooth_len=3.0)
+    head_western(g, "rb_head", hf, L=44, W=12.5, Hh=10.5, snout=0.6, jaw_bone="rb_jaw", teeth=7, eye_y=6.4, tooth_len=3.6)   # 8.28: cabeça maior
     # chifres e coroa de espinhos para trás (crista)
     for sx in (1, -1):
-        horn(g, "rb_head", hf.p(sx * 5.5, 6.5, 6), -hf.f * 1 + hf.y * 0.55 + hf.x * sx * 0.25, 22, 2.6, n=4, curl=(sx * 0, 0, 0))
-        horn(g, "rb_head", hf.p(sx * 7.5, 2.5, 2), -hf.f + hf.y * 0.1 + hf.x * sx * 0.55, 14, 1.8, n=3)
+        horn(g, "rb_head", hf.p(sx * 6.5, 8.5, 7), -hf.f * 1 + hf.y * 0.5 + hf.x * sx * 0.25, 32, 3.6, n=5, curl=tuple(hf.x * 7))
+        horn(g, "rb_head", hf.p(sx * 9.5, 3.0, 3), -hf.f + hf.y * 0.05 + hf.x * sx * 0.6, 17, 2.2, n=3)
         if "rb_crest" not in g.bones: g.bone("rb_crest", "rb_head", hf.p(0, 7, 4))   # 8.26: coroa de espinhos eriça
         for k in range(4):
-            q = hf.p(sx * (3 + k * 1.6), 7 - k * 1.8, 4 - k * 2.5)
-            g.blade("rb_crest", q, q - hf.f * (15 + 2 * k) + hf.y * (6 - 2 * k) + hf.x * sx * (4 + 3 * k), 5.0, {"part": "crest"}, up=hf.x * sx, shape="spike")
+            q = hf.p(sx * (4 + k * 2.0), 8.5 - k * 2.2, 4 - k * 3)
+            g.blade("rb_crest", q, q - hf.f * (17 + 2 * k) + hf.y * (6 - 2 * k) + hf.x * sx * (5 + 3 * k), 6.0, {"part": "crest"}, up=hf.x * sx, shape="spike")
         for k in range(3):   # espinhos na bochecha
-            q = hf.p(sx * 9, -1 - k * 2, 10 - k * 4); g.blade("rb_head", q, q - hf.f * 11 + hf.x * sx * 6 - hf.y * 2, 3.5, {"part": "crest"}, up=hf.x * sx, shape="spike")
-    for k in range(3): g.blade("rb_crest", hf.p(0, 7.5, 12 - k * 6), hf.p(0, 14 - k, -6 - k * 6), 6, {"part": "crest"}, up=-hf.f, shape="spike")
+            q = hf.p(sx * 11, -1.5 - k * 2.5, 12 - k * 5); g.blade("rb_head", q, q - hf.f * 13 + hf.x * sx * 7 - hf.y * 2, 4.5, {"part": "crest"}, up=hf.x * sx, shape="spike")
+    for k in range(3): g.blade("rb_crest", hf.p(0, 9.5, 14 - k * 7), hf.p(0, 17 - k, -6 - k * 7), 7, {"part": "crest"}, up=-hf.f, shape="spike")
     for i, nb in enumerate(nk):   # espinhos dorsais no pescoço e costas
         for j in range(2):
             k = i * 2 + j; p = npts[k]; up = nups[k]; d = nz(npts[k] - npts[k + 1])
-            g.blade(nb, p + up * nrh[k] * 0.7, p + up * (nrh[k] + 11) + d * 7, 6.5, {"part": "spike"}, up=d, shape="spike")
-            for sx in (1, -1):
-                side = nz(np.cross(d, up)) * sx
-                g.blade(nb, p + up * nrh[k] * 0.5 + side * 4, p + up * (nrh[k] + 6) + side * 9 + d * 7, 4.5, {"part": "spike"}, up=side, shape="spike")
+            g.blade(nb, p + up * nrh[k] * 0.7, p + up * (nrh[k] + 12) + d * 8, 7.5, {"part": "spike"}, up=d, shape="spike")
     for z0, y0 in ((-14, 106), (-4, 98), (6, 88), (14, 76), (22, 66)):
         g.blade("rb_chest" if z0 < 8 else "rb_hips", V(0, y0 - 6, z0 + 4), V(0, y0 + 6, z0 + 14), 7, {"part": "spike"}, up=V(0, 0, 1), shape="spike")
     # plumas brancas nos ombros (leque)
     for sx in (1, -1):
-        for row, (yy, ln, wd) in enumerate(((100, 34, 8.5), (95, 28, 7.5), (90, 22, 6.5))):
+        for row, (yy, ln, wd) in enumerate(((100, 44, 10), (95, 36, 9), (90, 28, 7.5))):
             for k in range(7):
                 a = (k - 3) * 16
                 d = rot_axis(V(sx * 1, 0, 0), -a * 0.8) @ nz(V(sx * (0.35 + 0.15 * row), 0.85 - 0.12 * row, 0.4))
@@ -912,9 +914,9 @@ def build_veldora():
     for i, tb in enumerate(tk):
         for j in range(2):
             k = i * 2 + j; p = tpts[k]; d = nz(tpts[k + 1] - tpts[k]); up = tups[k]; r = trh[k]
-            L = 6 + 4 * (1 - i / 10)
-            g.blade(tb, p + up * r * 0.7, p + up * (r + L) - d * 0.5 + d * L * 0.6, 3.5 + r * 0.25, {"part": "spike"}, up=d, shape="spike")
-            if i >= 7:
+            L = 7 + 5 * (1 - i / 10)
+            if j == 0: g.blade(tb, p + up * r * 0.7, p + up * (r + L) - d * 0.5 + d * L * 0.6, 4.5 + r * 0.3, {"part": "spike"}, up=d, shape="spike")
+            if i >= 8 and j == 0:
                 for sx in (1, -1):
                     side = nz(np.cross(d, up)) * sx
                     g.blade(tb, p + side * r * 0.8, p + side * (r + 7) + d * 5, 3.5, {"part": "spike"}, up=side, shape="spike")
@@ -1387,7 +1389,8 @@ def build(name, tex=True):
     pack(g, TEX, TEX, 2.0)
     if tex:
         # paleta de 256 cores (com alfa): ~250-350 KB em vez de ~2 MB, sem perda visível nas escamas
-        shd = info.get("shader", Shader)(PALS[name], load_swatches(name)); shd.ao = DSK.AOField(g)
+        pal = dict(PALS[name]); pal.update(DSK.SKIN_PAL.get(name, {}))
+        shd = info.get("shader", Shader)(pal, load_swatches(name)); shd.ao = DSK.AOField(g)
         paint(g, TEX, TEX, shd).quantize(256, method=Image.FASTOCTREE, dither=Image.Dither.NONE).save(pngp, optimize=True)
     geo = g.to_json(TEX, TEX, visible=(48, 30, 6))
     open(os.path.join(RP, "models", "entity", f"etheria_ref_{name}.geo.json"), "w").write(json.dumps(geo, separators=(",", ":")) + "\n")

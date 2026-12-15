@@ -9,7 +9,7 @@ Substitui o padrão antigo (manchas voronoi / losangos chapados / recortes da ar
 Também: placas (membranas, penas, espinhos, cabelo...) usam UM retângulo do atlas para as duas faces (a de trás com uv_size negativo,
 espelhada -> mesma pintura no mesmo ponto) e faces de cubo totalmente escondidas dentro de outro cubo do mesmo osso saem do modelo
 (o atlas sobra para mais texels por unidade nas partes visíveis)."""
-import math
+import math, zlib
 import numpy as np
 from dragon_kit import hash2, fbm, vnoise, smooth, tube_coords, face_local, face_dims, FACE_N, poly_inside_dist
 
@@ -25,8 +25,11 @@ def orient(g, kind):
     """sentido das escamas por tubo: z['dirk'] = +1 (borda livre para +s) ou -1"""
     for cb in g.cubes:
         z = cb.zone
+        if z.get("kind", "box") == "box" and z.get("part") == "eye" and kind == "western": z["dens"] = 3.0
         if z.get("kind") != "tube" or "dirk" in z: continue
         part = z.get("part", "body")
+        if kind == "western" and part in ("head", "jaw", "eye", "tooth", "horn"):
+            z["dens"] = {"eye": 3.0, "tooth": 1.6}.get(part, 1.7)          # rosto com mais texels
         if part in HEAD_WARD: z["dirk"] = -1.0
         elif part == "body" and kind == "western": z["dirk"] = -1.0 if z["d"][2] < 0.15 else 1.0
         else: z["dirk"] = 1.0
@@ -107,7 +110,7 @@ class AOField:
     def __call__(self, P, N):
         N = np.asarray(N, float); N = N / (np.linalg.norm(N) + 1e-9)
         o = 0.4 * self._s(self.o1, P + N * 3.0) + 0.35 * self._s(self.o2, P + N * 7.5) + 0.25 * self._s(self.o3, P + N * 14.0)
-        return np.clip(1.0 - 1.55 * np.maximum(0, o - 0.04), 0.32, 1.0)
+        return np.clip(1.0 - 1.25 * np.maximum(0, o - 0.05), 0.42, 1.0)
 
 # ==================================================================== padrões
 def imbricated(u, w, ls, ws, seed=0, lt=1.75, flat=0.32, pointed=0.0):
@@ -162,15 +165,17 @@ def belly_plates(u, w, R, pw, belly, belly2, seam, curv=0.35):
 def skin(sh, z, P, part):
     p = sh.p; s, ang, r = tube_coords(z, P); R = max(0.6, z["R"]); a = np.abs(ang) / math.pi
     u = s * z.get("dirk", 1.0); w = ang * R
-    ws = p.get("ws", 5.0) * {"head": 0.48, "jaw": 0.48, "limb": 0.72, "toe": 0.45, "finger": 0.4, "whisker": 0.4, "neck": 0.85}.get(part, 1.0)
+    hk = p.get("head_ws", 0.48)
+    ws = p.get("ws", 5.0) * {"head": hk, "jaw": hk, "limb": 0.72, "toe": 0.45, "finger": 0.4, "whisker": 0.4, "neck": 0.85}.get(part, 1.0)
     if part in ("tail", "body", "neck"): ws *= max(0.42, min(1.0, R / p.get("ws_r", 11.0)))
     if part == "limb": ws *= max(0.5, min(1.0, R / 7.0))
     ls = ws * p.get("ls_k", 0.52)
-    seed = 7 + hash(part) % 50
+    seed = 7 + zlib.crc32(part.encode()) % 50
     S = imbricated(u, w, ls, ws, seed, pointed=p.get("pointed", 0.0))
     # cor base: dorso -> flanco -> barriga (antes das placas), variação por escama
     t = smooth(p.get("f0", 0.08), p.get("f1", 0.55), a)
-    base = lerpc(p["dorsal"], p["flank"], t)
+    dors, flk = (p.get("limb_dorsal", p["dorsal"]), p.get("limb_flank", p["flank"])) if part in p.get("limb_parts", ("limb", "toe")) else (p["dorsal"], p["flank"])
+    base = lerpc(dors, flk, t)
     if "flank2" in p: base = base * (1 - smooth(0.45, 0.75, a))[:, None] + p["flank2"][None, :] * smooth(0.45, 0.75, a)[:, None]
     var = (S["cid"] - 0.5) * p.get("var", 0.14)
     base = base * (1 + var)[:, None]
@@ -185,8 +190,10 @@ def skin(sh, z, P, part):
     col = scale_shade(S, base, p.get("rimc", p["flank"] * 1.3), p.get("gapc", p["dorsal"] * 0.35), spec=p.get("spec", 0.12),
                       rim=p.get("rim_k", 0.3), gap=p.get("gap_k", 0.6), shadow=p.get("sh_k", 0.5), dome=p.get("dome", 0.3))
     # barriga em placas
-    if part in ("body", "neck", "tail", "jaw") and p.get("belly_from", 0.62) < 1:
+    belly_parts = ("body", "neck", "tail", "jaw") + (("limb",) if "limb_belly_from" in p else ())
+    if part in belly_parts and p.get("belly_from", 0.62) < 1:
         b0 = p.get("belly_from", 0.62) + (0.05 if part == "jaw" else 0)
+        if part == "limb": b0 = p["limb_belly_from"]
         bm = smooth(b0, b0 + 0.04, a)
         pw = p.get("bplate", 6.0) * (0.45 if part == "jaw" else 1.0) * max(0.45, min(1.15, R / p.get("ws_r", 11.0)))
         bl = belly_plates(u, (math.pi - np.abs(ang)) * R, R, pw, p["belly"], p["belly2"], p["bseam"])
@@ -195,7 +202,7 @@ def skin(sh, z, P, part):
         col = col * (1 - bm[:, None]) + bl * bm[:, None]
         rim = np.exp(-((a - b0 - 0.005) / 0.012) ** 2)
         col = col * (1 - 0.55 * rim)[:, None] + p.get("rim", p["bseam"])[None, :] * (0.55 * rim)[:, None]
-    elif part == "limb" and p.get("limb_in") is not None:      # face interna dos membros mais clara
+    elif part in ("limb", "toe") and p.get("limb_in") is not None:      # face interna dos membros mais clara
         li = smooth(0.55, 0.9, a) * 0.35
         col = col * (1 - li)[:, None] + p["limb_in"][None, :] * li[:, None]
     # crista dorsal escura + leve gradiente de volume (luz de cima)
@@ -234,17 +241,23 @@ def cone(sh, z, P, part):
     return np.clip(col, 0, 1)
 
 def eye(sh, z, P, loc, face, cb):
+    """olho: esclera brilhante (cor clara), íris redonda saturada com fibras, pupila em fenda, reflexo, contorno escuro"""
     p = sh.p; sx, sy, sz = cb.size
-    if face in ("east", "west"): u, v = loc[:, 2] / max(sz, 1e-6) * 2, loc[:, 1] / max(sy, 1e-6) * 2
-    elif face in ("north", "south"): u, v = loc[:, 0] / max(sx, 1e-6) * 2, loc[:, 1] / max(sy, 1e-6) * 2
-    else: u, v = loc[:, 0] / max(sx, 1e-6) * 2, loc[:, 2] / max(sz, 1e-6) * 2
-    rr = np.hypot(u * 0.9, v)
-    col = lerpc(p["eye1"], p["eye0"], smooth(0.0, 0.95, rr))                       # íris: centro claro, anel saturado
-    col = col * (0.85 + 0.25 * (0.5 + 0.5 * np.cos(np.arctan2(v, u) * 9)))[:, None] ** 0.5  # fibras da íris
-    pupil = np.exp(-(u / 0.12) ** 2) * smooth(0.95, 0.7, np.abs(v))
-    col = col * (1 - 0.9 * pupil)[:, None]
-    col = col + 0.55 * np.exp(-((u + 0.35) ** 2 + (v - 0.4) ** 2) / 0.015)[:, None]  # reflexo
-    col = col * (1 - 0.75 * smooth(0.8, 1.0, rr))[:, None]                        # contorno escuro
+    if face in ("east", "west"): u, v, hu, hv = loc[:, 2], loc[:, 1], sz / 2, sy / 2
+    elif face in ("north", "south"): u, v, hu, hv = loc[:, 0], loc[:, 1], sx / 2, sy / 2
+    else: u, v, hu, hv = loc[:, 0], loc[:, 2], sx / 2, sz / 2
+    ri = 0.92 * min(hu, hv)
+    ell = np.hypot(u / max(hu, 1e-6), v / max(hv, 1e-6))                        # 1 = contorno do olho
+    rr = np.hypot(u, v) / max(ri, 1e-6)                                          # 1 = borda da íris
+    col = lerpc(p["eye1"], p["eye0"], smooth(0.2, 1.0, ell) * 0.6)                # esclera
+    iris = lerpc(p["eye1"], p["eye0"], smooth(0.0, 0.9, rr)) * (0.85 + 0.15 * np.cos(np.arctan2(v, u) * 11))[:, None]
+    im = smooth(1.0, 0.9, rr)
+    col = col * (1 - im)[:, None] + iris * im[:, None]
+    col = col * (1 - 0.45 * np.exp(-((rr - 1.0) / 0.08) ** 2))[:, None]          # anel escuro da íris
+    pupil = smooth(0.2, 0.1, np.abs(u) / max(ri, 1e-6)) * smooth(0.95, 0.75, np.abs(v) / max(ri, 1e-6))
+    col = col * (1 - 0.92 * pupil)[:, None]
+    col = col + 0.6 * np.exp(-(((u + 0.35 * ri) / (0.18 * ri)) ** 2 + ((v - 0.4 * ri) / (0.18 * ri)) ** 2))[:, None]
+    col = col * (1 - 0.8 * smooth(0.82, 1.0, ell))[:, None]
     return np.clip(col, 0, 1)
 
 def membrane(sh, z, P, q, ins, dist):
@@ -271,7 +284,7 @@ def membrane(sh, z, P, q, ins, dist):
                     veins = np.maximum(veins, np.exp(-((dbr * rr) / wd) ** 2) * smooth(rb, rb + 5, rr) * 0.35)
     cell = fbm(q[:, 0] * 0.09, q[:, 1] * 0.09, 31, 3)
     col = col * (0.93 + 0.1 * cell)[:, None]
-    col = col * (1 - 0.32 * veins)[:, None] + p["vein"][None, :] * (0.32 * veins)[:, None]
+    col = col * (1 - 0.5 * veins)[:, None] + p["vein"][None, :] * (0.5 * veins)[:, None]
     rimv = smooth(1.6, 0.2, dist)
     col = col * (1 - 0.35 * rimv)[:, None] + p["vein"][None, :] * (0.35 * rimv)[:, None]
     base_dark = smooth(0.35, 0.0, tr) * 0.25                                       # escurece perto do corpo
@@ -286,3 +299,33 @@ def plate_volume(col, t, dist, lat, k=0.25):
     col = col * (1 - k * smooth(0.25, 0.0, t))[:, None]
     col = col * (1 - 0.4 * smooth(0.9, 0.0, dist))[:, None]
     return col
+
+# ==================================================================== cores/medidas da pele nova por dragão (somadas à paleta antiga)
+def C(h): return np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+SKIN_PAL = {
+    # Veldora: escamas negro-azuladas com reflexo azul elétrico na borda livre, aglomerados de escamas azul-claras (como a arte),
+    # barriga cinza-azulada em placas
+    "veldora": dict(pattern="scales", dorsal=C("#090e1d"), flank=C("#142040"), flank2=C("#22345e"), tipc=C("#3a78ff"), tip_k=0.38,
+                    rimc=C("#8cb8ff"), gapc=C("#020309"), head_ws=0.62, spot=C("#3b5ca6"), spot2=C("#7f9fe0"), patch=16.0, patch_th=0.62,
+                    belly=C("#aebbd6"), belly2=C("#6c7c9e"), bseam=C("#151c30"), rim=C("#0a0f1e"), belly_from=0.7,
+                    ws=8.0, ws_r=14.0, ls_k=0.5, spec=0.16, rim_k=0.45, gap_k=0.8, sh_k=0.6, dome=0.35, var=0.18, ridge=0.25,
+                    bone0=C("#141d36"), bone1=C("#3a4f86"), limb_in=C("#3a4f80"),
+                    mem0=C("#22366a"), mem1=C("#86a6de"), vein=C("#121d40"), mem_a=0.86,
+                    eye0=C("#2f8cff"), eye1=C("#eaf8ff")),
+    "veldanava": dict(pattern="scales", dorsal=C("#1b557f"), flank=C("#3488b8"), flank2=C("#5aaad0"), tipc=C("#86d0ee"), tip_k=0.4,
+                      rimc=C("#c4ecfa"), gapc=C("#0a2236"), head_ws=0.6, belly=C("#f4ddcd"), belly2=C("#cfa894"), bseam=C("#7f5a50"), rim=C("#1a4a6c"),
+                      ws=7.0, ws_r=14.0, ls_k=0.52, spec=0.16, rim_k=0.4, gap_k=0.75, sh_k=0.55, dome=0.32, var=0.14, ridge=0.2,
+                      bone0=C("#1d5a88"), bone1=C("#5aa6cc"), limb_in=C("#6db6d8"),
+                      mem0=C("#2f78a8"), mem1=C("#a9d6ee"), vein=C("#1f5a82"), mem_a=0.8),
+    # Velgrynd: vermelho carmesim com rede escura (escamas com ponta em losango, contorno forte), barriga creme
+    "velgrynd": dict(pattern="scales", dorsal=C("#6a0814"), flank=C("#b81a2a"), flank2=C("#cf2a36"), tipc=C("#ff4a44"), tip_k=0.35,
+                     rimc=C("#ff8a78"), gapc=C("#22040b"), belly=C("#f2e6d8"), belly2=C("#d6b8a6"), bseam=C("#9a4650"), rim=C("#3a0610"),
+                     ws=5.6, ws_r=11.0, ls_k=0.55, pointed=0.65, spec=0.12, rim_k=0.35, gap_k=0.9, sh_k=0.5, dome=0.3, var=0.12, ridge=0.18,
+                     limb_belly_from=0.22),
+    # Velzard: armadura branco-lilás em placas em V (escamas grandes com ponta de losango), sombras lilases, corpo/braços azul-gelo,
+    # contorno escuro forte como a arte cel-shaded
+    "velzard": dict(pattern="scales", dorsal=C("#f4f2fc"), flank=C("#d6cfee"), flank2=C("#b4c4ee"), tipc=C("#ffffff"), tip_k=0.3,
+                    rimc=C("#ffffff"), gapc=C("#5d5782"), belly=C("#dfe8fb"), belly2=C("#b3c3ec"), bseam=C("#5a5578"), rim=C("#57526d"),
+                    belly_from=0.66, ws=13.0, ws_r=10.0, ls_k=0.42, pointed=1.0, spec=0.1, rim_k=0.3, gap_k=0.75, sh_k=0.3, dome=0.12,
+                    var=0.05, ridge=0.1, ao_k=0.45, head_ws=0.75, limb_parts=("limb", "toe", "neck"), limb_dorsal=C("#a9c0f2"), limb_flank=C("#d3e2fc"), limb_in=C("#e8f0ff"), f1=0.7),
+}
