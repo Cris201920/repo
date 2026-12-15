@@ -110,6 +110,22 @@ class Geo:
         n = 1 if not octa else (2 if octa is True else int(octa))
         if min(rw, rh) <= 0.9: n = 1
         if n == 1: return [self.box(bone, c, M, (2 * rw, L, 2 * rh), z, faces)]
+        if n in (6, 8):
+            # 8.25.4: prisma CONVEXO exato (hexágono com 3 caixas a 0/60/120, octógono com 4 caixas a 0/45/90/135).
+            # Cada caixa é a 'faixa' entre dois lados opostos do polígono (largura = 2 x apótema, espessura = lado), então a união
+            # é o polígono regular sem as pontas de estrela das caixas quadradas giradas (sem sulcos/caneluras ao longo do tubo).
+            m = 3 if n == 6 else 4; step = 180.0 / m; half = math.pi / n
+            rho = lambda t: 1.0 / math.sqrt((math.cos(t) / rw) ** 2 + (math.sin(t) / rh) ** 2)
+            out = []
+            for j in range(m):
+                ang = j * step + (90.0 if n == 6 else 0.0)     # hexágono: lado chato no dorso e na barriga
+                th = math.radians(ang); Rr = rho(th) * 1.02
+                Mj = rot_axis(M[:, 1], ang) @ M if ang else M
+                a_, b_ = Rr * math.cos(half), Rr * math.sin(half)
+                # só as 2 faces estreitas de cada caixa ficam à vista (os lados do polígono); as largas são internas -> fora do atlas
+                fj = [f for f in ("east", "west", "up", "down") if faces is None or f in faces]
+                out.append(self.box(bone, c, Mj, (2 * a_, L - 0.05 * j, 2 * b_), z, fj))   # tampas escalonadas: sem z-fighting
+            return out
         k = {2: 0.84, 3: 0.8}.get(n, 0.8)
         rho = lambda t: 1.0 / math.sqrt((math.cos(t) / rw) ** 2 + (math.sin(t) / rh) ** 2)
         out = []

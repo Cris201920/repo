@@ -45,6 +45,26 @@ def gif(R, A, seq, out, yaw, pitch, size, fps=12, title=""):
     frames[0].save(out, save_all=True, append_images=frames[1:], duration=int(1000 / fps), loop=0)
     to_mp4(out, out[:-4] + ".mp4")
 
+HEADREF = {"velgrynd": ("1a0e31c9-image.jpg", (0.15, 0.2, 0.8, 0.45)), "velzard": ("11c36f0b-image.jpg", (0.3, 0.0, 0.62, 0.55))}
+def head_zoom(R, pose, n, outdir, refs, size=420, rad=46):
+    """<n>_cabeca.png: recorte da cabeça na arte | cabeça do modelo em 3 ângulos (3/4, perfil, frente)"""
+    if "rb_head" not in R.bones: return
+    W = R.matrices(pose); M = W["rb_head"]; c = M[:3, :3] @ np.array(R.bones["rb_head"]["pivot"], float) + M[:3, 3] + np.array([0, 6, -22])
+    ims = []
+    ref = HEADREF.get(n)
+    if ref and REFDIR_ and os.path.exists(os.path.join(REFDIR_, ref[0])):
+        im = Image.open(os.path.join(REFDIR_, ref[0])).convert("RGB"); w_, h_ = im.size; a_, b_, c_, d_ = ref[1]
+        im = im.crop((int(a_ * w_), int(b_ * h_), int(c_ * w_), int(d_ * h_))); im.thumbnail((size, size))
+        bg = Image.new("RGB", (size, size), (46, 50, 58)); bg.paste(im, ((size - im.width) // 2, (size - im.height) // 2)); ims.append(label(bg, "referência"))
+    for yaw, pitch, t in ((35, 10, "3/4"), (95, 4, "perfil"), (0, 6, "frente")):
+        cy, sy_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); cp, sp = math.cos(math.radians(-pitch)), math.sin(math.radians(-pitch))
+        V = np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]) @ np.array([[cy, 0, sy_], [0, 1, 0], [-sy_, 0, cy]])
+        ims.append(label(R.render(pose, yaw, pitch, size, center=V @ c, scale=size / (2 * rad)), f"{n}: cabeça ({t})"))
+    sheet = Image.new("RGB", (size * len(ims), size), (30, 32, 38))
+    for i, im in enumerate(ims): sheet.paste(im, (i * size, 0))
+    sheet.save(os.path.join(outdir, f"{n}_cabeca.png"))
+
+REFDIR_ = None
 def run(n, outdir, refdir, fast):
     R, A = load(n)
     size = 360 if fast else 520
@@ -63,6 +83,7 @@ def run(n, outdir, refdir, fast):
     for i, v in enumerate(refs + views): sheet.paste(v, (i * size, 24))
     d = ImageDraw.Draw(sheet); d.text((8, 5), f"{n}: referência(s) | modelo remodelado (simulador, 4 ângulos, idle)", fill=(235, 235, 235), font=FONT)
     sheet.save(os.path.join(outdir, f"{n}_angulos.png"))
+    head_zoom(R, p0, n, outdir, refs)
     if ANGLES_ONLY: return
     fps = 12; st = 1 / fps
     # idle (2,5 s) + andar
@@ -86,4 +107,5 @@ if __name__ == "__main__":
     a = sys.argv[1:]; out = a[0]; os.makedirs(out, exist_ok=True)
     refdir = a[a.index("--refs") + 1] if "--refs" in a else None
     names = [x for x in a[1:] if not x.startswith("--") and x != refdir] or list(REFS)
+    REFDIR_ = refdir
     for n in names: run(n, out, refdir, "--fast" in a); print("ok", n)

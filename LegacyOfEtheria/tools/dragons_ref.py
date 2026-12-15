@@ -132,10 +132,11 @@ SWATCH = {
     "veldanava": {"skin": ("c955ffc8-image.png", (0.40, 0.42, 0.48, 0.52), 24, 0.5),
                   "belly": ("c955ffc8-image.png", (0.268, 0.49, 0.298, 0.555), 18, 0.45), "mem": ("c955ffc8-image.png", (0.71, 0.15, 0.84, 0.33), 90, 0.75),
                   "crest": ("c955ffc8-image.png", (0.04, 0.40, 0.10, 0.50), 26, 0.7)},
-    "velgrynd": {"skin": ("1a0e31c9-image.jpg", (0.915, 0.455, 0.985, 0.52), 14, 0.85), "belly": ("1a0e31c9-image.jpg", (0.55, 0.40, 0.63, 0.46), 24, 0.7),
-                 "crest": ("1a0e31c9-image.jpg", (0.36, 0.25, 0.48, 0.30), 24, 0.6)},
-    "velzard": {"skin": ("11c36f0b-image.jpg", (0.74, 0.30, 0.79, 0.42), 26, 0.45), "hair": ("11c36f0b-image.jpg", (0.40, 0.01, 0.55, 0.10), 40, 0.8),
-                "gem": ("11c36f0b-image.jpg", (0.475, 0.12, 0.50, 0.22), 14, 0.8), "torso": ("11c36f0b-image.jpg", (0.34, 0.28, 0.42, 0.40), 30, 0.4)},
+    # 8.25.4: na Velgrynd/Velzard a arte entra com peso baixo (variação de cor); o desenho nítido das escamas/placas é procedural
+    "velgrynd": {"skin": ("1a0e31c9-image.jpg", (0.915, 0.455, 0.985, 0.52), 14, 0.22), "belly": ("1a0e31c9-image.jpg", (0.55, 0.40, 0.63, 0.46), 24, 0.25),
+                 "crest": ("1a0e31c9-image.jpg", (0.36, 0.25, 0.48, 0.30), 24, 0.3)},
+    "velzard": {"skin": ("11c36f0b-image.jpg", (0.74, 0.30, 0.79, 0.42), 26, 0.15), "hair": ("11c36f0b-image.jpg", (0.40, 0.01, 0.55, 0.10), 40, 0.3),
+                "gem": ("11c36f0b-image.jpg", (0.475, 0.12, 0.50, 0.22), 14, 0.5), "torso": ("11c36f0b-image.jpg", (0.34, 0.28, 0.42, 0.40), 30, 0.12)},
 }
 
 def load_swatches(name):
@@ -176,7 +177,7 @@ class Shader:
     # ---- pele (tubos)
     def skin(self, z, P, part):
         p = self.p; s, ang, r = tube_coords(z, P); R = z["R"]; w = ang * R; a = np.abs(ang) / math.pi
-        sc = p["scale"] * (0.55 if part in ("head", "jaw", "finger", "whisker") else 0.8 if part in ("limb", "toe") else 1.0)
+        sc = p["scale"] * (p.get("head_k", 0.55) if part in ("head", "jaw", "finger", "whisker") else 0.8 if part in ("limb", "toe") else 1.0)
         if part == "tail": sc *= max(0.55, min(1.0, R / 10))
         e, gr, cid = rhombs(s, w, sc, sc * 0.9)
         dors, flank, belly = p["dorsal"], p["flank"], p["belly"]
@@ -262,7 +263,7 @@ class Shader:
                   "tooth": (p["tooth0"], p["tooth1"]), "spikecone": (p["spike0"], p["spike1"])}[part]
         col = lerpc(c0, c1, t ** 0.8)
         if part == "horn":
-            ring = 0.9 + 0.1 * np.cos(t * 60)
+            ring = 0.9 + 0.1 * np.cos(t * 60) if p.get("horn_ring", 1) else 0.97 + 0.06 * smooth(0.3, 1.0, t)
             col = col * ring[:, None]
         col = col * (0.9 + 0.15 * fbm(P[:, 0] * 0.7, P[:, 1] * 0.7 + P[:, 2] * 0.5, 4))[:, None]
         return np.clip(col, 0, 1)
@@ -1064,8 +1065,10 @@ PAL_VELZARD = dict(   # cores amostradas da arte (k-means): lilás-branco #e2e1f
     bladeT=C("#ffffff"), bladeU=C("#9a94bc"),
     gem0=C("#b06a08"), gem1=C("#ffe066"), plate_edge=0.45)
 
-def build_velgrynd(): return build_serpent("velgrynd", PAL_VELGRYND, "velgrynd")
-def build_velzard(): return build_serpent("velzard", PAL_VELZARD, "velzard")
+def build_velgrynd():   # 8.25.4: modelo de alta qualidade em tools/dragon_serpents.py (build_serpent fica como referência)
+    import dragon_serpents as DS; PALS["velgrynd"] = DS.PAL_G; return DS.build_velgrynd()
+def build_velzard():
+    import dragon_serpents as DS; PALS["velzard"] = DS.PAL_Z; return DS.build_velzard()
 
 def serpent_stretch(info, amp=0.55, lam=9.0, drop=0.05, phase=0.0):
     """direções de um 'S' esticado para trás do peito (voo/rastejar)"""
@@ -1098,7 +1101,7 @@ def anims_serpent(name, info):
     A["idle"] = ab.json()
     # rastejar/nadar no chão: 'S' esticado com onda viajante
     def stretched(ab, amp, lam, drop, k_wave, f):
-        eul, _ = chain_targets(info["body_pts"], serpent_stretch(info, amp, lam, drop))
+        eul, _ = info.get("chain_fn", chain_targets)(info["body_pts"], serpent_stretch(info, amp, lam, drop))
         for b, e in zip(sk, eul): ab.add(b, rot=e)
         wave(ab, f, k_wave, ph_step=34, ax=(0.15, 1.0, 0.2), grow=0.6)
     ab = AB(); stretched(ab, 0.45, 10, 0.03, 7, 260); head_life(ab, 0.6); limbs_paddle(ab, 260, 1.0, 0.3)
@@ -1240,7 +1243,7 @@ def wire_bp(name):
 VARIANTS = {
     "dragon_carmim":     ("veldanava", "CRIMSON", "FIRE_GOLD", 1.7, 1.55, (91, 20), (6.0, 6.0)),
     "void_dragon":       ("veldanava", "VOID_DRAGON", "VOID_DRAGON", 1.25, 1.55, (91, 20), (6.0, 6.0)),
-    "dragon_gelo":       ("velzard", "ICE", "ICE", 1.0, 1.37, (95, 24), (6.0, 5.0)),
+    "dragon_gelo":       ("velzard", "ICE", "ICE", 1.0, 1.37, (87, 24), (6.0, 5.0)),   # 8.25.4: dorso do modelo novo no planeio
     "dragon_tempestade": ("velgrynd", "STORM", "STORM_GOLD", 1.0, 1.43, (97, 24), (6.0, 5.0)),
 }
 KIND = {"veldora": "western", "veldanava": "western", "velgrynd": "serpent", "velzard": "serpent"}
@@ -1343,11 +1346,13 @@ def wire_player():
 def build(name, tex=True):
     g, info = DRAGONS[name]()
     A = (anims_western if info["kind"] == "western" else anims_serpent)(name, info)
+    if "extra_bones" in info:
+        import dragon_serpents as DS; DS.anims_extra(A, info)
     pngp = os.path.join(RP, "textures", "entity", f"etheria_ref_{name}.png")
     pack(g, TEX, TEX, 2.0)
     if tex:
         # paleta de 256 cores (com alfa): ~250-350 KB em vez de ~2 MB, sem perda visível nas escamas
-        paint(g, TEX, TEX, Shader(PALS[name], load_swatches(name))).quantize(256, method=Image.FASTOCTREE, dither=Image.Dither.NONE).save(pngp, optimize=True)
+        paint(g, TEX, TEX, info.get("shader", Shader)(PALS[name], load_swatches(name))).quantize(256, method=Image.FASTOCTREE, dither=Image.Dither.NONE).save(pngp, optimize=True)
     geo = g.to_json(TEX, TEX, visible=(48, 30, 6))
     open(os.path.join(RP, "models", "entity", f"etheria_ref_{name}.geo.json"), "w").write(json.dumps(geo, separators=(",", ":")) + "\n")
     anim = {"format_version": "1.8.0", "animations": {f"animation.etheria_ref_{name}.{k}": A[k] for k in ANIM_KEYS}}
