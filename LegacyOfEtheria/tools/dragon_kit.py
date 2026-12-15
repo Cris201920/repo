@@ -210,6 +210,7 @@ def pack(geo, W, H, base_dens=2.0, gutter=1):
     for cb in geo.cubes:
         dm = cb.zone.get("dens", 1.0)
         for f in cb.faces:
+            if f == "south" and cb.zone.get("share"): continue      # 8.28: placa usa o retângulo da 'north' espelhado
             ul, vl = face_dims(f, *cb.size)
             items.append((cb, f, ul, vl, dm))
     def attempt(dens):
@@ -235,12 +236,14 @@ def pack(geo, W, H, base_dens=2.0, gutter=1):
     for i, (cb, f, ul, vl, dm) in enumerate(items):
         (du, dv), (x, y) = rects[i], pos[i]
         cb.uv[f] = (x + gutter, y + gutter, du, dv)
+        if f == "north" and cb.zone.get("share"): cb.uv["south"] = (x + gutter + du, y + gutter, -du, dv)
     return dens
 
 def paint(geo, W, H, shader, gutter=1):
     img = np.zeros((H, W, 4), np.float32)
     for cb in geo.cubes:
         for f in cb.faces:
+            if f == "south" and cb.zone.get("share"): continue
             x, y, du, dv = cb.uv[f]
             x0, y0 = int(x) - gutter, int(y) - gutter
             nx_, ny_ = du + 2 * gutter, dv + 2 * gutter

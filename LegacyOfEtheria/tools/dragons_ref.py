@@ -14,6 +14,7 @@ import json, math, os, sys
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dragon_skin as DSK
 from dragon_kit import (Geo, V, nz, pack, paint, tube_coords, rhombs, voronoi, fbm, vnoise, hash2, smooth, poly_inside_dist,
                         rot_axis, frame)
 
@@ -126,18 +127,9 @@ def lerpc(a, b, t):
 # nas coordenadas do tubo/placa (sem costura). Sem as imagens, a textura é 100% procedural (é o que vai para o git/build limpo).
 REFDIR = os.environ.get("ETHERIA_DRAGON_REFS", os.path.join(ROOT, "tools", "dragon_refimg"))
 # nome -> chave -> (arquivo, recorte [x0,y0,x1,y1] em fração da imagem, tamanho do ladrilho em unidades do modelo, peso da arte)
-SWATCH = {
-    "veldora": {"skin": ("55887fb1-image.jpg", (0.31, 0.57, 0.39, 0.69), 34, 0.3),
-                "belly": ("55887fb1-image.jpg", (0.29, 0.42, 0.38, 0.52), 26, 0.85), "mem": ("55887fb1-image.jpg", (0.48, 0.60, 0.60, 0.72), 70, 0.8)},
-    "veldanava": {"skin": ("c955ffc8-image.png", (0.40, 0.42, 0.48, 0.52), 24, 0.5),
-                  "belly": ("c955ffc8-image.png", (0.268, 0.49, 0.298, 0.555), 18, 0.45), "mem": ("c955ffc8-image.png", (0.71, 0.15, 0.84, 0.33), 90, 0.75),
-                  "crest": ("c955ffc8-image.png", (0.04, 0.40, 0.10, 0.50), 26, 0.7)},
-    # 8.25.4: na Velgrynd/Velzard a arte entra com peso baixo (variação de cor); o desenho nítido das escamas/placas é procedural
-    "velgrynd": {"skin": ("1a0e31c9-image.jpg", (0.915, 0.455, 0.985, 0.52), 14, 0.22), "belly": ("1a0e31c9-image.jpg", (0.55, 0.40, 0.63, 0.46), 24, 0.25),
-                 "crest": ("1a0e31c9-image.jpg", (0.36, 0.25, 0.48, 0.30), 24, 0.3)},
-    "velzard": {"skin": ("11c36f0b-image.jpg", (0.74, 0.30, 0.79, 0.42), 26, 0.15), "hair": ("11c36f0b-image.jpg", (0.40, 0.01, 0.55, 0.10), 40, 0.3),
-                "gem": ("11c36f0b-image.jpg", (0.475, 0.12, 0.50, 0.22), 14, 0.5), "torso": ("11c36f0b-image.jpg", (0.34, 0.28, 0.42, 0.40), 30, 0.12)},
-}
+# 8.28: os recortes da arte (dorso/barriga/membrana) liam como textura de pedra -> a pele agora é 100% procedural (escamas imbricadas).
+# O mecanismo continua aqui (e o fallback sem imagens é o mesmo resultado); só pequenos detalhes ainda podem vir da arte.
+SWATCH = {}
 
 def load_swatches(name):
     """recortes da arte (arrays 0..1) ou None se as imagens não estiverem na máquina"""
@@ -160,17 +152,30 @@ def sw_sample(sw, u, v):
     return (A[y0, x0] * (1 - fx_) * (1 - fy_) + A[y0, x0 + 1] * fx_ * (1 - fy_) + A[y0 + 1, x0] * (1 - fx_) * fy_ + A[y0 + 1, x0 + 1] * fx_ * fy_)
 
 class Shader:
-    def __init__(self, pal, sw=None): self.p = pal; self.sw = sw
+    def __init__(self, pal, sw=None): self.p = pal; self.sw = sw; self.ao = None
     def __call__(self, z, P, N, loc, face, cb):
+        out = self.base(z, P, N, loc, face, cb)
+        if self.ao is not None:                     # 8.28: oclusão ambiente pintada
+            part = z.get("part", "body")
+            if part not in ("eye", "gem", "gemframe"):
+                if z.get("kind") == "plate":
+                    ao = np.minimum(self.ao(P, N), self.ao(P, -np.asarray(N)))
+                    ao = 1 - (1 - ao) * (0.45 if part == "membrane" else 0.8)
+                else: ao = self.ao(P, N)
+                out[:, :3] = out[:, :3] * ao[:, None]
+        return out
+    def base(self, z, P, N, loc, face, cb):
         n = len(P); out = np.ones((n, 4))
         k = z.get("kind", "box"); part = z.get("part", "body")
         if k == "plate": return self.plate(z, P, part, face)
         if part == "grin": out[:, :3] = self.grin(z, P); return out
-        if part in ("claw", "horn", "tooth", "spikecone", "nail"): out[:, :3] = self.cone(z, P, part); return out
-        if part == "eye": out[:, :3] = self.eye(z, P, loc, face, cb); out[:, 3] = 0.6; return out   # 8.26: alfa 153 = brilho (entity_emissive_alpha)
+        if part in ("claw", "horn", "tooth", "spikecone", "nail"): out[:, :3] = DSK.cone(self, z, P, part); return out
+        if part == "eye": out[:, :3] = DSK.eye(self, z, P, loc, face, cb); out[:, 3] = 0.6; return out   # 8.26: alfa 153 = brilho (entity_emissive_alpha)
         if part in ("mouth", "palate"): out[:, :3] = self.p["mouth"] * (0.75 + 0.3 * fbm(P[:, 0] * 0.4, P[:, 2] * 0.4 + P[:, 1] * 0.3, 3)[:, None]); return out
         if part == "nostril": out[:, :3] = self.p["mouth"] * 0.3; return out
         if part == "gem": out[:, :3] = self.gem(z, P, loc); return out
+        if part in ("finger", "whisker") and z.get("kind") == "tube": out[:, :3] = DSK.finger(self, z, P, part); return out
+        if self.p.get("pattern", "scales") not in ("chev", "armor"): out[:, :3] = DSK.skin(self, z, P, part); return out
         out[:, :3] = self.skin(z, P, part)
         return out
 
@@ -318,6 +323,7 @@ class Shader:
             col = col * (1 - 0.5 * rim)[:, None] + p["seam"] * (0.5 * rim)[:, None]
             out[:, :3] = np.clip(col, 0, 1); out[:, 3] = ins.astype(float); return out
         if part == "membrane":
+            return DSK.membrane(self, z, P, q, ins, dist)
             root = z["root2"]; d = q - root; rr = np.hypot(d[:, 0], d[:, 1]); ph = np.arctan2(d[:, 1], d[:, 0])
             veins = np.zeros(len(P)); va = z.get("veins", [])
             if va:   # veias radiais finas entre as principais
@@ -1377,10 +1383,12 @@ def build(name, tex=True):
     import dragon_states as DSt
     NEWA = DSt.build_states(name, info, A)          # 8.26: estados que faltavam + expressão/dedos/velocidade nas existentes
     pngp = os.path.join(RP, "textures", "entity", f"etheria_ref_{name}.png")
+    DSK.orient(g, info["kind"]); DSK.cull_hidden(g); DSK.share_plates(g)      # 8.28: escamas orientadas, faces escondidas fora, placas com 1 retângulo
     pack(g, TEX, TEX, 2.0)
     if tex:
         # paleta de 256 cores (com alfa): ~250-350 KB em vez de ~2 MB, sem perda visível nas escamas
-        paint(g, TEX, TEX, info.get("shader", Shader)(PALS[name], load_swatches(name))).quantize(256, method=Image.FASTOCTREE, dither=Image.Dither.NONE).save(pngp, optimize=True)
+        shd = info.get("shader", Shader)(PALS[name], load_swatches(name)); shd.ao = DSK.AOField(g)
+        paint(g, TEX, TEX, shd).quantize(256, method=Image.FASTOCTREE, dither=Image.Dither.NONE).save(pngp, optimize=True)
     geo = g.to_json(TEX, TEX, visible=(48, 30, 6))
     open(os.path.join(RP, "models", "entity", f"etheria_ref_{name}.geo.json"), "w").write(json.dumps(geo, separators=(",", ":")) + "\n")
     anim = {"format_version": "1.8.0", "animations": {f"animation.etheria_ref_{name}.{k}": A[k] for k in ANIM_KEYS}}

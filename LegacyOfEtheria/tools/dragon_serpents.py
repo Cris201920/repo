@@ -564,11 +564,11 @@ def head_velzard(g, hf):
 
 # ==================================================================== pintura (herda o shader dos dragões de referência)
 class SerpentShader(R.Shader):
-    def __call__(self, z, P, N, loc, face, cb):
+    def base(self, z, P, N, loc, face, cb):
         part = z.get("part", "body"); k = z.get("kind", "box")
         if k == "plate" and part in ("crystal", "teethrow", "scute", "gemframe", "hair", "gem", "crest", "fin", "blade"):
             return self.plate2(z, P, part, face)
-        return super().__call__(z, P, N, loc, face, cb)
+        return super().base(z, P, N, loc, face, cb)
 
     def skin(self, z, P, part):
         col = super().skin(z, P, part)
