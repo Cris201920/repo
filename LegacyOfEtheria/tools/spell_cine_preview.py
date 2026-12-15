@@ -2,7 +2,7 @@
 # easing InOutSine, fade branco, clear) e simula cada emissor (cin_* e hq_*) avaliando o Molang dos próprios JSON de RP/particles:
 # posição, tamanho, cor, alfa, quadro do atlas (flipbook), modo de face (lookat_xyz / lookat_direction / emitter_transform_xz) e material
 # (aditivo / mistura). Sprites = as texturas reais do pacote. Chão de blocos, jogador e alvo em caixas, bloom simples.
-# NÃO é o renderizador do jogo (corpos 3D/entidades e iluminação não entram): serve para conferir enquadramento, tempo, forma e densidade.
+# Modo GAME (padrão): sem bloom; o aditivo satura em branco como no jogo. NÃO é o renderizador do jogo (corpos 3D/entidades e iluminação não entram): serve para conferir enquadramento, tempo, forma e densidade.
 # Uso: python3 tools/spell_cine_preview.py pontos.json pasta_saida [passo_ticks=2] [W=480] [H=270]
 import json, math, os, random, sys
 import numpy as np
@@ -11,7 +11,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from molang_eval import compile_molang, num
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RP = os.path.join(ROOT, "LegacyOfEtheria_RP")
+RP = os.environ.get("RP_ROOT") or os.path.join(ROOT, "LegacyOfEtheria_RP")   # RP_ROOT=pasta: prévia de outra versão (ANTES/DEPOIS)
+# GAME=1 (padrão): fiel ao jogo -> sem bloom de pós-processamento e soma aditiva CORTADA em 1 (o Bedrock não tem bloom nas partículas;
+# o brilho tem que estar PINTADO na textura). GAME=0: modo antigo (bloom + tone map suave), que deixa tudo mais bonito do que o jogo mostra.
+GAME = os.environ.get("GAME", "1") != "0"
+SAMP = Image.NEAREST if GAME else Image.BILINEAR   # o jogo amostra a textura da partícula por ponto (pixel duro) quando ela fica grande na tela
 EMI, CC, TEXC, SPR = {}, {}, {}, {}
 
 def C(expr):
@@ -49,7 +53,7 @@ def sprite(e, u, v, wpx, hpx, ang=0.0):
     if key in SPR: return SPR[key]
     im = texture(e["tex"]); uw, vh = e["uvs"]
     sx, sy = im.width / e["tw"], im.height / e["th"]
-    crop = im.crop((int(u * sx), int(v * sy), int((u + uw) * sx), int((v + vh) * sy))).resize((wpx, hpx), Image.BILINEAR)
+    crop = im.crop((int(u * sx), int(v * sy), int((u + uw) * sx), int((v + vh) * sy))).resize((wpx, hpx), SAMP)
     if ang: crop = crop.rotate(ang, resample=Image.BILINEAR, expand=True)
     a = np.asarray(crop, np.float32) / 255
     if len(SPR) > 6000: SPR.clear()
@@ -167,7 +171,7 @@ def flat_quad(acc, V, e, u, v, center, half, rot, col, alpha, additive):
     cw, ch = crop.size
     try: coef = homog([(0, 0), (cw, 0), (cw, ch), (0, ch)], [(p[0] - bx0, p[1] - by0) for p in scr])
     except np.linalg.LinAlgError: return
-    warped = crop.transform((bx1 - bx0, by1 - by0), Image.PERSPECTIVE, tuple(coef), Image.BILINEAR)
+    warped = crop.transform((bx1 - bx0, by1 - by0), Image.PERSPECTIVE, tuple(coef), SAMP)
     arr = np.asarray(warped, np.float32) / 255
     sl = (slice(by0, by1), slice(bx0, bx1)); k = arr[..., 3] * alpha
     c = arr[..., :3] * np.array(col, np.float32)
@@ -241,7 +245,7 @@ def render(scene, t, cam, W, H):
     if math.hypot(at["x"] - p["x"], at["z"] - p["z"]) > 2: img = figure(V, img, (at["x"], at["y"], at["z"]), (0, 0, -1), [(0.35, 0.6, 0.3), (0.2, 0.45, 0.45), (0.25, 0.2, 0.45)])
     acc = img.copy()
     draw_particles(acc, V, scene, t)
-    out = bloom(acc)
+    out = np.clip(acc, 0, 1) if GAME else bloom(acc)
     w = cam.white(t)
     if w > 0: out = out * (1 - w) + w
     return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
