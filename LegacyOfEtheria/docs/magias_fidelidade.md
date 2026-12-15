@@ -91,3 +91,25 @@ Formato: **Anime** (cor, forma, sequência conjuração > disparo > impacto > re
 ## 3. Orçamento medido (simulador, `tools/sim/tsmbench.mjs` e `spellbench.mjs`)
 
 Teto de partículas vivas por magia: 430/240/110 (alto/médio/baixo), incluindo a camada HQ e os acentos `cin_*` da mesma magia, mais o teto por jogador (`particlewings.liveBudget`). Vida máxima de 2 s. Pico de vivas no FX alto, antes > depois: Chama Negra 648 > 352, Hell Flare 642 > 313, Corte Dimensional 618 > 332, Colapso 775 > 409, Tempestade 568 > 409, Meteoros 845 > 196, Onda de Calor 760 > 331, Prisão de Água 623 > 335. Média de chamadas de spawnParticle por magia: 210 > 31.
+
+## 4. 8.29: qualidade de VFX (sem mudar forma, cor ou fases)
+
+Pedido: "partículas de cinema/editor de vídeo", com a regra "sem inventar, fiel ao anime". Por isso esta versão só troca a QUALIDADE das
+peças que cada ficha acima já descreve; nenhuma magia ganhou elemento novo de cena e nenhuma cor saiu da paleta da magia.
+
+- Texturas pintadas por código (`tools/vfx_paint.py`, ruído de gradiente com fBm e domain warping, alfa que some antes da borda do quadro):
+  fogo volumétrico em laço de 8 quadros, chama negra (miolo preto, borda clara tingida de roxo) em laço, fumaça com auto-sombra que se
+  desfaz ao longo da vida, explosão por vida (bola de fogo -> anel -> fumaça), onda de choque por vida (frente nítida + degradê + poeira),
+  raios ramificados com halo, clarão (bloom pintado), faísca com rastro, rocha de meteoro com fissuras incandescentes, cauda de meteoro,
+  lâmina de vento, cristal de gelo, fenda negra, esfera do vazio.
+- Atlas: `etheria_tsm.png` 8x8 de 128 px (antes 8x4), `etheria_spellhq.png` com sprites de 128 px (antes 64), `etheria_cine.png` repintado.
+- Emissores: flipbook por tempo (laço) ou por vida em `tsm_shell/streak/ring/column/fall`; partícula nasce menor e cresce (`v.bud`);
+  `tsm_trail`/`tsm_traild` = rastro de fogo e fumaça no caminho de quem cai (meteoros, esfera do Hell Flare).
+- Fidelidade: o clarão deixou de ser estrela de 4 pontas (bloom macio); `flare4/flare8/star/cross` da camada HQ e da cutscene viraram
+  brilho redondo; as "estrelas" do Julgamento e do Zero Absoluto (magias de 8.28 sem ficha do anime) viraram brilho/estilhaço de gelo.
+  Ficam as estrelas que as fichas descrevem (Corte Dimensional, Barreira Lunar).
+- Explosão (`boom`) só onde a ficha diz que a magia explode: Hell Flare (impacto), impactos de meteoro, Nuclear Flare.
+- Hell Flare: a pesquisa em `data/tensura_codex.js` descreve a obra de Benimaru como barreira em cúpula cheia de Chama Negra; o jogo
+  mantém a cúpula rubra com miolo negro de 8.28. [incerto: cor da cúpula; precisa de frame do anime para decidir.]
+- Prévia (`tools/spell_cine_preview.py`): modo GAME é o padrão (sem bloom, soma aditiva cortada em 1, textura por ponto) para não
+  mostrar mais brilho do que o jogo mostra. `GAME=0` volta ao modo antigo.

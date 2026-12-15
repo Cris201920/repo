@@ -41,7 +41,7 @@
     "facing_camera_mode": "lookat_xyz",
     "uv": {
      "texture_width": 1024,
-     "texture_height": 512,
+     "texture_height": 1024,
      "uv": [
       "math.mod(v.t1,8)*128",
       "math.floor((v.t1)/8)*128"

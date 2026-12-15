@@ -1,6 +1,6 @@
 # 9.x - MAGIAS EM ALTA QUALIDADE: texturas procedurais + emissores de MUITAS partículas por chamada (1 spawnParticle = dezenas de partículas).
 # Gera (idempotente, sem nada do mod):
-#   RP/textures/particle/etheria_spellhq.png       atlas 8x8 de 64 px (brilhos, chamas, fumaça, cristais, gotas, rochas, raios, runas, marcas no chão...)
+#   RP/textures/particle/etheria_spellhq.png       atlas 8x8 de 128 px (8.29; brilhos, chamas, fumaça, cristais, gotas, rochas, raios, runas, marcas no chão...)
 #   RP/textures/particle/etheria_spellcircles.png  atlas 4x4 de 256 px (círculos mágicos por elemento, traço suave com brilho)
 #   RP/particles/hq_*.json                         13 emissores parametrizados por variáveis Molang (ver systems/spellhq.js)
 # Molang só com o que o projeto já usa: math.cos/sin/pow/min/max/mod/floor/clamp, variable.particle_random_1..4, particle_age/lifetime,
@@ -18,7 +18,8 @@ rng = random.Random(1337)
 nrng = np.random.default_rng(1337)
 
 # ============================================================ atlas de sprites (8x8, 64 px; desenhado em 128 px e reduzido)
-S, SS = 64, 128
+S, SS = 128, 128   # 8.29: tiles de 128 px (antes 64): sprites grandes na tela ficavam serrilhados/quadriculados
+import vfx_paint as VP
 TILES = ["glow", "core", "flare4", "flare8", "ring", "ring_thick", "spark", "streak",
          "smoke1", "smoke2", "wisp", "flame1", "flame2", "ember", "shard", "crystal",
          "snowflake", "mist", "droplet", "bubble", "splash", "swirl", "rock1", "rock2",
@@ -59,7 +60,15 @@ def draw_im(fn, blur=0.0, glow=0.0):
         base = Image.new("RGBA", (SS, SS), (0, 0, 0, 0)); base.alpha_composite(g); base.alpha_composite(g); base.alpha_composite(out); out = base
     return out
 
+# 8.29: sprites de brilho/fogo/fumaça/anel/raio repintados com qualidade de VFX (tools/vfx_paint.py). Mesmas formas, sem lens flare.
+HQNEW = {"glow": VP.glow_soft, "core": lambda: VP.bloom(0.14, 0.3, 1.4), "flare4": lambda: VP.bloom(0.12, 0.3, 1.3), "flare8": lambda: VP.bloom(0.12, 0.34, 1.3),
+         "ring": VP.ring_soft, "ring_thick": lambda: VP.shock_frame(0), "spark": VP.ember, "streak": VP.streak_beam,
+         "smoke1": lambda: VP.smoke_frame(1, 8, 211), "smoke2": lambda: VP.smoke_frame(3, 8, 223), "cloud": lambda: VP.smoke_frame(2, 8, 237),
+         "mist": lambda: VP.smoke_frame(5, 8, 241), "dust": lambda: VP.smoke_frame(6, 8, 253),
+         "flame1": lambda: VP.fire_frame(1, 8, 81), "flame2": lambda: VP.fire_frame(5, 8, 82), "bolt1": lambda: VP.bolt(11), "bolt2": lambda: VP.bolt(23),
+         "star": lambda: VP.bloom(0.1, 0.26, 1.4), "cross": lambda: VP.bloom(0.12, 0.3, 1.3)}   # sem estrela/lens flare (fidelidade)
 def tile(name):
+    if name in HQNEW: return HQNEW[name]()
     t = name
     if t == "glow": return arr2im(gauss(R, 0.5) * 0.95)
     if t == "core": return arr2im(np.clip(gauss(R, 0.22) * 1.3 + gauss(R, 0.55) * 0.55, 0, 1))
@@ -425,8 +434,8 @@ AGE, LIFE = "v.particle_age", "v.particle_lifetime"
 R1, R2, R3, R4 = "v.particle_random_1", "v.particle_random_2", "v.particle_random_3", "v.particle_random_4"
 F = f"({AGE}/{LIFE})"
 EASE = f"(1-math.pow(1-{F},2))"
-TU = lambda t: f"math.mod({t},8)*64"
-TV = lambda t: f"math.floor(({t})/8)*64"
+TU = lambda t: f"math.mod({t},8)*128"
+TV = lambda t: f"math.floor(({t})/8)*128"
 MIXT = f"({R4}<v.mix?v.t2:v.t1)"
 SZJ = f"(0.55+0.9*math.mod({R1}*7.31+{R2}*3.17,1))"   # tamanho aleatório descorrelacionado
 COLLERP = [f"v.r+(v.r2-v.r)*{F}", f"v.g+(v.g2-v.g)*{F}", f"v.b+(v.b2-v.b)*{F}"]
@@ -442,7 +451,7 @@ def effect(ident, tex, material, num, comps, maxc=160):
             "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(0.05, v.life)"},
             **comps}}}
 
-def bb(size, mode, uv, uvs=64, tw=512, th=512, direction=None):
+def bb(size, mode, uv, uvs=128, tw=1024, th=1024, direction=None):
     o = {"size": size, "facing_camera_mode": mode, "uv": {"texture_width": tw, "texture_height": th, "uv": uv, "uv_size": [uvs, uvs]}}
     if direction: o["direction"] = {"mode": "custom", "custom_direction": direction}
     return o

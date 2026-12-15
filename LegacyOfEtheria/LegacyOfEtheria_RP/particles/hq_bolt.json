@@ -39,15 +39,15 @@
     ],
     "facing_camera_mode": "lookat_direction",
     "uv": {
-     "texture_width": 512,
-     "texture_height": 512,
+     "texture_width": 1024,
+     "texture_height": 1024,
      "uv": [
-      "math.mod(v.t1,8)*64",
-      "math.floor((v.t1)/8)*64"
+      "math.mod(v.t1,8)*128",
+      "math.floor((v.t1)/8)*128"
      ],
      "uv_size": [
-      64,
-      64
+      128,
+      128
      ]
     },
     "direction": {

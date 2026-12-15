@@ -10,6 +10,7 @@
 # só emitter_rate_instant + emitter_lifetime_once, motion_parametric, billboard lookat_xyz / lookat_direction / emitter_transform_xz, tinting.
 import json, math, os
 import numpy as np
+import vfx_paint as VP
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,11 +19,19 @@ TEX = os.path.join(RP, "textures", "particle")
 PART = os.path.join(RP, "particles")
 
 S, SS = 128, 256
-TILES = ["bflame0", "bflame1", "bflame2", "bflame3", "fire0", "fire1", "petal", "petal2",
+# 8.29 (VFX de cinema): atlas 8x8 de 128 px (1024x1024). Linhas 0-3 = os 32 sprites de antes (mesmos nomes; os de fogo/fumaça/brilho/choque
+# repintados por tools/vfx_paint.py), sendo que os 6 primeiros viraram a EXPLOSÃO por vida (expl0-5) e bflame*/fire* agora apontam para os
+# flipbooks novos. Linhas 4-7: fogo em laço (fireA0-7), fumaça por vida (smokeA0-7), chama negra em laço (bfA0-7), raios ramificados,
+# onda de choque por vida, clarão (bloom pintado) e faísca com rastro.
+TILES = ["expl0", "expl1", "expl2", "expl3", "expl4", "expl5", "petal", "petal2",
          "hex", "hexcell", "crack", "rift", "bubble", "sheen", "rock", "mtail",
          "windblade", "heatring", "spirit", "runering", "star", "voidorb", "ringsoft", "shard",
-         "moon", "rays", "smoke", "glow", "streak", "slash", "ember", "drop"]
+         "moon", "rays", "smoke", "glow", "streak", "slash", "ember", "drop"] + \
+        [f"fireA{k}" for k in range(8)] + [f"smokeA{k}" for k in range(8)] + [f"bfA{k}" for k in range(8)] + \
+        ["bolt0", "bolt1", "bolt2", "shock0", "shock1", "shock2", "flare", "sparkt"]
 IDX = {n: i for i, n in enumerate(TILES)}
+for k in range(4): IDX[f"bflame{k}"] = IDX[f"bfA{k * 2}"]     # nomes antigos -> flipbooks novos
+IDX["fire0"], IDX["fire1"] = IDX["fireA0"], IDX["fireA4"]
 yy, xx = np.mgrid[0:SS, 0:SS].astype(np.float32)
 X = (xx - (SS - 1) / 2) / (SS / 2)
 Y = (yy - (SS - 1) / 2) / (SS / 2)     # +Y = para BAIXO na imagem
@@ -59,7 +68,17 @@ def tongue(seed, k, bright):
     vein = np.abs(np.sin((X + n * 0.6) * 14)) ** 18 * sm(0.1, 0.3, f) * 0.35   # fios internos que tremulam
     return im(m, gray(0.03 + 1.25 * rim + vein))
 
+NEWP = {"glow": VP.glow_soft, "streak": VP.streak_beam, "ember": VP.ember, "ringsoft": VP.ring_soft, "rift": VP.rift, "voidorb": VP.void_orb,
+        "rock": VP.meteor_rock, "mtail": VP.meteor_tail, "windblade": VP.wind_blade, "slash": VP.slash_arc, "shard": VP.ice_shard, "heatring": VP.heat_ring,
+        "crack": VP.crack_light, "smoke": lambda: VP.smoke_frame(2), "flare": lambda: VP.bloom(0.12, 0.3, 1.3), "sparkt": VP.spark_trail}
 def tile(name):
+    if name in NEWP: return NEWP[name]()
+    if name.startswith("expl"): return VP.burst_frame(int(name[4:]), 6)
+    if name.startswith("fireA"): return VP.fire_frame(int(name[5:]), 8)
+    if name.startswith("smokeA"): return VP.smoke_frame(int(name[6:]), 8)
+    if name.startswith("bfA"): return VP.black_flame_frame(int(name[3:]), 8)
+    if name.startswith("bolt"): return VP.bolt(int(name[4:]) * 7 + 2)
+    if name.startswith("shock"): return VP.shock_frame(int(name[5:]), 3)
     if name.startswith("bflame"): return tongue(11, int(name[-1]), False)
     if name.startswith("fire"): return tongue(31, int(name[-1]) * 2, True)
     if name in ("petal", "petal2"):
@@ -162,9 +181,15 @@ def tile(name):
     raise KeyError(name)
 
 def build_atlas():
-    atlas = Image.new("RGBA", (8 * S, 4 * S), (0, 0, 0, 0))
-    for n, i in IDX.items(): atlas.paste(tile(n).resize((S, S), Image.LANCZOS), ((i % 8) * S, (i // 8) * S))
-    atlas.save(os.path.join(TEX, "etheria_tsm.png"), optimize=True)
+    atlas = Image.new("RGBA", (8 * S, 8 * S), (0, 0, 0, 0))
+    for i, n in enumerate(TILES):
+        t = tile(n)
+        if n not in NEWP and not n.startswith(("expl", "fireA", "smokeA", "bfA", "bolt", "shock")):   # sprites antigos: janela suave (sem corte reto na borda)
+            a = np.asarray(t, np.float32).copy(); a[..., 3] *= VP.WIN_SQ; t = Image.fromarray(a.round().astype(np.uint8), "RGBA")
+        atlas.paste(t.resize((S, S), Image.LANCZOS), ((i % 8) * S, (i // 8) * S))
+    a = np.asarray(atlas).copy(); a[..., :3][a[..., 3] == 0] = 0      # RGB zerado onde é transparente: PNG menor
+    atlas = Image.fromarray(a, "RGBA"); atlas.save(os.path.join(TEX, "etheria_tsm.png"), optimize=True)
+    return atlas
 
 # ============================================================ círculos gigantes (2x2 de 512 px, desenhados em 1024)
 CIRCLES = {"hellflare": 0, "summon": 1, "gravity": 2, "hexwall": 3}
@@ -226,8 +251,12 @@ ALPHA = f"{ON}*v.a*math.min(1,{A}*v.fin)*(1-math.pow({TT},v.fo))"
 SZJ = f"(0.6+0.8*math.mod({R3}*7.31+{R2}*3.17,1))"
 U8 = lambda t: f"math.mod({t},8)*128"
 V8 = lambda t: f"math.floor(({t})/8)*128"
-MAXC = {"shell": 200, "shelld": 160, "streak": 200, "streakd": 120, "fall": 24, "falld": 24, "ring": 8, "plane": 1, "column": 10}
+MAXC = {"trail": 24, "traild": 24, "shell": 200, "shelld": 160, "streak": 200, "streakd": 120, "fall": 24, "falld": 24, "ring": 8, "plane": 1, "column": 10}
 
+# 8.29: flipbook animado. fps > 0: laço no tempo com início aleatório (fogo, chama negra); fps < 0: por VIDA (fumaça densa -> desfeita,
+# explosão, onda de choque). BUD: nasce pequeno (v.bud = escala inicial, 1 = sem efeito) e cresce rápido no 1º quarto da vida.
+FLIP = lambda nf: f"(v.fps<0?math.min({nf}-1,math.floor({TT}*{nf})):math.mod(math.floor({A}*v.fps+{R4}*4),math.max(1,{nf})))"
+BUD = f"(v.bud+(1-v.bud)*(1-math.pow(1-math.min(1,{TT}*4),2)))"
 def effect(ident, tex, material, num, comps, maxc):
     return {"format_version": "1.10.0", "particle_effect": {
         "description": {"identifier": ident, "basic_render_parameters": {"material": material, "texture": f"textures/particle/{tex}"}},
@@ -238,7 +267,7 @@ def effect(ident, tex, material, num, comps, maxc):
             "minecraft:particle_lifetime_expression": {"max_lifetime": LIFE},
             **comps}}}
 
-def bb(size, mode, uv, uvs=(128, 128), tw=1024, th=512, direction=None):
+def bb(size, mode, uv, uvs=(128, 128), tw=1024, th=1024, direction=None):
     o = {"size": size, "facing_camera_mode": mode, "uv": {"texture_width": tw, "texture_height": th, "uv": uv, "uv_size": list(uvs)}}
     if direction: o["direction"] = {"mode": "custom", "custom_direction": direction}
     return o
@@ -251,8 +280,8 @@ def emitters():
     bt = f"(v.b0+math.sqrt({R2})*(v.b1-v.b0))"
     rad = f"((v.r0+(v.r1-v.r0)*{EV})*(1-v.rj+2*v.rj*{R3}))"
     pos = [f"(math.sin({bt})*(math.cos({az})*v.p{a}+math.sin({az})*v.q{a})+math.cos({bt})*v.n{a})*{rad}+v.n{a}*(v.rise*{A}+v.hj*{R4})" for a in "xyz"]
-    idx = f"(v.t0+math.mod(math.floor({A}*v.fps+{R4}*4),math.max(1,v.nf)))"
-    size = f"{ON}*math.max(0,v.size*{SZJ}*(1+v.grow*{TT}))"
+    idx = f"(v.t0+{FLIP('v.nf')})"
+    size = f"{ON}*math.max(0,v.size*{SZJ}*(1+v.grow*{TT})*{BUD})"
     for name, mat in (("tsm_shell", "particles_add"), ("tsm_shelld", "particles_blend")):
         out[name] = effect("etheria:" + name, "etheria_tsm", mat, "v.count", {
             "minecraft:particle_motion_parametric": {"relative_position": pos, "rotation": f"{R2}*360*v.rr+v.spin*{A}"},
@@ -268,7 +297,7 @@ def emitters():
         out[name] = effect("etheria:" + name, "etheria_tsm", mat, "v.count", {
             "minecraft:particle_motion_parametric": {"relative_position": spos},
             "minecraft:particle_appearance_billboard": bb([f"{ON}*v.w*{SZJ}", f"{ON}*v.len*(0.35+0.65*(1-{TT}*v.shrink))*(0.6+0.8*{R3})"], "lookat_direction",
-                                                          [U8("v.t1"), V8("v.t1")], direction=dd), **tint}, MAXC[name[4:]])
+                                                          [U8(f"(v.t1+{FLIP('v.nf')})"), V8(f"(v.t1+{FLIP('v.nf')})")], direction=dd), **tint}, MAXC[name[4:]])
     # ---- tsm_fall / tsm_falld: objetos que caem do céu (meteoros) do ponto (dx,dy,dz) até a origem em v.fall s, espalhados num disco rr; somem ao tocar o chão
     k = f"math.min(1,{A}/math.max(0.05,v.fall))"
     ang = f"({R1}*360)"; rr = f"(math.sqrt({R2})*v.rr)"
@@ -277,7 +306,7 @@ def emitters():
     fcol = {"minecraft:particle_appearance_tinting": {"color": ["v.r", "v.g", "v.b", falpha]}}
     out["tsm_fall"] = effect("etheria:tsm_fall", "etheria_tsm", "particles_add", "v.count", {
         "minecraft:particle_motion_parametric": {"relative_position": fpos},
-        "minecraft:particle_appearance_billboard": bb([f"{ON}*v.w", f"{ON}*v.len"], "lookat_direction", [U8("v.t1"), V8("v.t1")], direction=["-v.dx", "-v.dy", "-v.dz"]), **fcol}, MAXC["fall"])
+        "minecraft:particle_appearance_billboard": bb([f"{ON}*v.w", f"{ON}*v.len"], "lookat_direction", [U8(f"(v.t1+{FLIP('v.nf')})"), V8(f"(v.t1+{FLIP('v.nf')})")], direction=["-v.dx", "-v.dy", "-v.dz"]), **fcol}, MAXC["fall"])
     out["tsm_falld"] = effect("etheria:tsm_falld", "etheria_tsm", "particles_blend", "v.count", {
         "minecraft:particle_motion_parametric": {"relative_position": fpos, "rotation": f"{R3}*360+v.spin*{A}"},
         "minecraft:particle_appearance_billboard": bb([f"{ON}*v.w", f"{ON}*v.w"], "lookat_xyz", [U8("v.t1"), V8("v.t1")]), **fcol}, MAXC["falld"])
@@ -285,7 +314,7 @@ def emitters():
     shs = f"{ON}*(v.s0+(v.s1-v.s0)*(1-math.pow(1-{TT},2)))*(1-v.rj+2*v.rj*{R3})"
     out["tsm_ring"] = effect("etheria:tsm_ring", "etheria_tsm", "particles_add", "v.count", {
         "minecraft:particle_motion_parametric": {"relative_position": [0, f"{R1}*v.hj", 0], "rotation": f"{R2}*360*v.rr+v.spin*{A}"},
-        "minecraft:particle_appearance_billboard": bb([shs, shs], "emitter_transform_xz", [U8("v.t1"), V8("v.t1")]), **tint}, MAXC["ring"])
+        "minecraft:particle_appearance_billboard": bb([shs, shs], "emitter_transform_xz", [U8(f"(v.t1+{FLIP('v.nf')})"), V8(f"(v.t1+{FLIP('v.nf')})")]), **tint}, MAXC["ring"])
     # ---- tsm_plane: círculo gigante deitado (no chão ou no céu) do atlas de círculos, entra crescendo e gira
     grow = f"(1-math.pow(1-math.min(1,{AGE}/math.max(0.05,v.gin)),3))"
     csz = f"v.size*{grow}*(1+v.pa*math.sin({AGE}*540))"
@@ -299,7 +328,20 @@ def emitters():
     out["tsm_column"] = effect("etheria:tsm_column", "etheria_tsm", "particles_add", "v.count", {
         "minecraft:particle_motion_parametric": {"relative_position": bpos},
         "minecraft:particle_appearance_billboard": bb([f"{ON}*v.w*(0.6+0.8*{R3})*(1+v.pulse*math.sin({A}*900+{R4}*360))", f"{ON}*v.h*0.5*{gb}"], "lookat_direction",
-                                                      [U8("v.t1"), V8("v.t1")], direction=["0", "1", "0"]), **tint}, MAXC["column"])
+                                                      [U8(f"(v.t1+{FLIP('v.nf')})"), V8(f"(v.t1+{FLIP('v.nf')})")], direction=["0", "1", "0"]), **tint}, MAXC["column"])
+    # ---- 8.29 tsm_trail / tsm_traild: RASTRO de movimento. Mesmo caminho do tsm_fall (de (dx,dy,dz) até a origem em v.fall s): a partícula i
+    # nasce no ponto do caminho onde o objeto está no instante R4*fall, fica ali (sobe v.rise), cresce e some -> fila de fogo/fumaça = motion blur.
+    u = f"({R4}*0.98)"; born = f"({u}*v.fall)"; ta = f"math.max(0,{AGE}-{born})"
+    tt = f"math.min(1,{ta}/math.max(0.05,v.tl))"
+    tpos = [f"v.dx*(1-{u})+({R1}-0.5)*v.jit", f"v.dy*(1-{u})+v.rise*{ta}", f"v.dz*(1-{u})+({R2}-0.5)*v.jit"]
+    tcol = [f"v.r+(v.r2-v.r)*{tt}", f"v.g+(v.g2-v.g)*{tt}", f"v.b+(v.b2-v.b)*{tt}", f"({AGE}<{born}?0:1)*v.a*math.min(1,{ta}*12)*(1-math.pow({tt},v.fo))"]
+    tidx = f"(v.t1+(v.fps<0?math.min(v.nf-1,math.floor({tt}*v.nf)):math.mod(math.floor({ta}*v.fps+{R3}*4),math.max(1,v.nf))))"
+    tsz = f"({AGE}<{born}?0:1)*v.w*(0.7+0.6*{R3})*(v.bud+(1-v.bud)*{tt})"
+    for name, mat in (("tsm_trail", "particles_add"), ("tsm_traild", "particles_blend")):
+        out[name] = effect("etheria:" + name, "etheria_tsm", mat, "v.count", {
+            "minecraft:particle_motion_parametric": {"relative_position": tpos, "rotation": f"{R2}*360+v.spin*{ta}"},
+            "minecraft:particle_appearance_billboard": bb([tsz, tsz], "lookat_xyz", [U8(tidx), V8(tidx)]),
+            "minecraft:particle_appearance_tinting": {"color": tcol}}, MAXC[name[4:]])
     return out
 
 def main():
@@ -311,7 +353,7 @@ def main():
     # índices para o script (gerado: data/tsm.gen.js)
     js = os.path.join(ROOT, "LegacyOfEtheria_BP", "scripts", "data", "tsm.gen.js")
     with open(js, "w") as f:
-        f.write("// GERADO por tools/tensura_magic_fx.py - não editar à mão. Índices do atlas etheria_tsm (8x4) e dos círculos etheria_tsm_circles (2x2).\n")
+        f.write("// GERADO por tools/tensura_magic_fx.py - não editar à mão. Índices do atlas etheria_tsm (8x8, 8.29) e dos círculos etheria_tsm_circles (2x2).\n")
         f.write(f"export const TT = {json.dumps(IDX)};\nexport const TC = {json.dumps(CIRCLES)};\nexport const TMAX = {json.dumps(MAXC)};\n")
     print("ok: etheria_tsm.png, etheria_tsm_circles.png,", ", ".join(sorted(em)), "+ data/tsm.gen.js")
 

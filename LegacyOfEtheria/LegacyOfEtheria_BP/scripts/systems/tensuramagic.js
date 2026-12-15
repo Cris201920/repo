@@ -36,16 +36,18 @@ const rgb = (r, g, b) => [r, g, b];
 const COL = { r: 1, g: 1, b: 1, r2: 1, g2: 1, b2: 1, a: 1 };
 const PLANE = { px: 1, py: 0, pz: 0, qx: 0, qy: 0, qz: 1, nx: 0, ny: 1, nz: 0 };
 const DEF = {
-  shell: { ...COL, ...PLANE, life: 1, stag: 0, r0: 1, r1: 2, b0: 0, b1: 90, a0: 0, span: 360, sw: 0, rj: 0.1, lin: 0, rise: 0, hj: 0, size: 0.3, ys: 1, grow: 0, spin: 0, rr: 1, t0: T.glow, nf: 1, fps: 8, fin: 10, fo: 2 },
-  streak: { ...COL, life: 0.6, stag: 0, rad0: 0, dist: 4, fy: 1, up: 0, kl: 0, spread: 0.2, lx: 0, ly: 1, lz: 0, src: 0, lin: 0, w: 0.08, len: 1, shrink: 1, hold: 0, lo0: 0.45, t1: T.streak, fin: 30, fo: 1.5 },
-  fall: { r: 1, g: 1, b: 1, a: 1, life: 1, stag: 0, dx: 0, dy: 20, dz: 0, fall: 0.6, rr: 0, w: 1, len: 3, t1: T.mtail, spin: 0 },
-  ring: { ...COL, life: 0.8, stag: 0, s0: 0.5, s1: 6, rj: 0.05, hj: 0, rr: 1, spin: 0, t1: T.ringsoft, lin: 0, fin: 30, fo: 1.4 },
+  shell: { ...COL, ...PLANE, life: 1, stag: 0, r0: 1, r1: 2, b0: 0, b1: 90, a0: 0, span: 360, sw: 0, rj: 0.1, lin: 0, rise: 0, hj: 0, size: 0.3, ys: 1, grow: 0, spin: 0, rr: 1, t0: T.glow, nf: 1, fps: 8, bud: 1, fin: 10, fo: 2 },
+  streak: { ...COL, life: 0.6, stag: 0, rad0: 0, dist: 4, fy: 1, up: 0, kl: 0, spread: 0.2, lx: 0, ly: 1, lz: 0, src: 0, lin: 0, w: 0.08, len: 1, shrink: 1, hold: 0, lo0: 0.45, t1: T.streak, nf: 1, fps: 8, fin: 30, fo: 1.5 },
+  fall: { r: 1, g: 1, b: 1, a: 1, life: 1, stag: 0, dx: 0, dy: 20, dz: 0, fall: 0.6, rr: 0, w: 1, len: 3, t1: T.mtail, spin: 0, nf: 1, fps: 8 },
+  ring: { ...COL, life: 0.8, stag: 0, s0: 0.5, s1: 6, rj: 0.05, hj: 0, rr: 1, spin: 0, t1: T.ringsoft, nf: 1, fps: 8, lin: 0, fin: 30, fo: 1.4 },
   plane: { r: 1, g: 1, b: 1, a: 0.9, life: 1.5, size: 6, gin: 0.3, pa: 0.02, rot: 30, a0: 0, tile: 0, fin: 4, fout: 2.5 },
-  column: { ...COL, life: 1, stag: 0, h: 8, w: 1, gin: 0.25, jit: 0.2, pulse: 0.15, t1: T.glow, lin: 0, fin: 20, fo: 2 },
+  column: { ...COL, life: 1, stag: 0, h: 8, w: 1, gin: 0.25, jit: 0.2, pulse: 0.15, t1: T.glow, nf: 1, fps: 8, lin: 0, fin: 20, fo: 2 },
+  // 8.29: rastro de movimento (fila de fogo/fumaça que fica no caminho do meteoro/esfera) - tools/tensura_magic_fx.py tsm_trail
+  trail: { ...COL, life: 1.2, dx: 0, dy: 20, dz: 0, fall: 0.6, tl: 0.6, rise: 0.6, jit: 0.4, w: 1, bud: 0.5, spin: 0, t1: T.smokeA0, nf: 8, fps: -1, fo: 1.5 },
   seal: { r: 1, g: 1, b: 1, a: 0.95, life: 1.9, size: 10, gin: 0.45, pa: 0.02, rot: 30, a0: 0, tile: 0, fin: 6, fout: 2.2 },   // 8.28: selos gigantes (tools/grand_scale_fx.py)
 };
 DEF.vseal = DEF.seal;
-DEF.shelld = DEF.shell; DEF.streakd = DEF.streak; DEF.falld = DEF.fall;
+DEF.shelld = DEF.shell; DEF.streakd = DEF.streak; DEF.falld = DEF.fall; DEF.traild = DEF.trail;
 
 // ------------------------------------------------------------------ orçamento: partículas vivas por magia + teto do jogador
 function room(h, now) {
@@ -73,9 +75,18 @@ function tE(h, pid, pos, vars, n = 1) {
   if (h.left !== undefined) { want = Math.min(want, h.left); if (want < 1) return false; }
   const got = tsmTake(h, want, life + (vars.stag ?? 0), max === 1 || n <= 1 ? 1 : 2); if (!got) return false;
   if (h.left !== undefined) h.left -= got;
-  const ok = emitMany(h.c, "etheria:tsm_" + pid, pos, { ...DEF[pid], ...vars, count: got });
+  const ok = emitMany(h.c, "etheria:tsm_" + pid, pos, { ...DEF[pid], ...anim(pid, vars), count: got });
   if (ok) { tsmStats.calls++; tsmStats.parts += got; }
   return ok;
+}
+/** 8.29: sprites estáticos -> flipbooks pintados (tools/vfx_paint.py). Mesma forma/cor/tamanho de 8.28; só ganham movimento:
+ *  anel que EXPANDE = onda de choque por vida (frente nítida, degradê, poeira); coluna/pilar de fogo = fogo em laço; chama negra em laço. */
+function anim(pid, v) {
+  if (v.nf !== undefined) return v;
+  if (pid === "ring" && (v.t1 ?? T.ringsoft) === T.ringsoft && (v.s1 ?? 6) > (v.s0 ?? 0.5) * 1.5) return { ...v, t1: T.shock0, nf: 3, fps: -1 };
+  if ((pid === "column" || pid === "streak") && v.t1 === T.fireA0) return { ...v, nf: 8, fps: 16 };
+  if (pid === "column" && v.t1 === T.bfA0) return { ...v, nf: 8, fps: 14 };
+  return v;
 }
 const S_ = (h, id, at, vol = 1, pitch = 1) => { try { snd(h.c, id, { at, vol, pitch }); } catch { /* ignore */ } };
 /** plano de um anel inclinado: tilt (graus) em torno do eixo horizontal de ângulo yaw (graus) */
@@ -85,8 +96,10 @@ function ringPlane(tilt, yaw = 0) {
   return { px: ax.x, py: 0, pz: ax.z, qx: q.x, qy: q.y, qz: q.z, nx: n.x, ny: n.y, nz: n.z };
 }
 const yawOf = (d) => (Math.atan2(d?.z ?? 1, d?.x ?? 0) * 180) / Math.PI;
-const BF = { t0: T.bflame0, nf: 4, fps: 12, rr: 0 };       // chama negra em flipbook, sempre de pé
-const FIRE = { t0: T.fire0, nf: 2, fps: 10, rr: 0 };
+const BF = { t0: T.bfA0, nf: 8, fps: 14, rr: 0 };          // chama negra em flipbook (laço de 8 quadros), sempre de pé
+const FIRE = { t0: T.fireA0, nf: 8, fps: 16, rr: 0, bud: 0.5 };   // 8.29: fogo volumétrico em laço (lambe para cima), nasce menor e cresce
+const SMOKE = { t0: T.smokeA0, nf: 8, fps: -1, bud: 0.6 };      // 8.29: fumaça por vida: densa ao nascer, se desfaz até sumir
+const EXPL = { t0: T.expl0, nf: 6, fps: -1, rr: 1 };            // 8.29: explosão por vida (bola de fogo -> anel -> fumaça)
 
 // ------------------------------------------------------------------ peças reutilizáveis
 /** pilar de chama negra: miolo preto (mistura normal) + borda roxa brilhante (aditiva) que sobe e gira */
@@ -102,8 +115,17 @@ function shockRing(h, g, R, col, t1 = T.ringsoft, life = 0.7, n = 2) {
 function sparks(h, p, col, dist, n, o = {}) {
   tE(h, "streak", p, { ...C2(col[0], col[1]), life: 0.55, dist, fy: 0.7, up: 0.2, w: 0.07 * h.S, len: 0.9 * h.S, t1: T.streak, ...o }, n);
 }
-function flash(h, p, col, size, life = 0.25) {
-  tE(h, "shell", p, { ...C2(col, col), life, r0: 0, r1: 0, rj: 0, size, grow: 0.8, t0: T.star, rr: 1, fo: 1.5, fin: 60 }, 2);
+function flash(h, p, col, size, life = 0.25) {   // 8.29: clarão = bloom pintado (núcleo ofuscante + cauda macia), sem estrela/lens flare
+  tE(h, "shell", p, { ...C2(col, col), life, r0: 0, r1: 0, rj: 0, size: size * 1.15, grow: 0.8, t0: T.flare, rr: 1, fo: 1.5, fin: 60 }, 2);
+}
+/** 8.29: explosão (bola de fogo que cresce, abre em anel e vira fumaça) - só onde a ficha diz que a magia EXPLODE */
+function boom(h, p, col, size, life = 0.7) {
+  tE(h, "shell", p, { ...C2(col[0], col[1], 0.95), life, r0: 0, r1: size * 0.12, rj: 0.3, size: size * 0.55, grow: 0.5, ...EXPL, fin: 40, fo: 1.2 }, 3);
+}
+/** 8.29: rastro de movimento: fogo (aditivo) + fumaça (mistura) que ficam no caminho de um objeto que cai de sl até q em fallT s */
+function trail(h, q, sl, fallT, w, col, smokeCol, n = 10) {
+  tE(h, "trail", q, { ...C2(col[0], col[1], 0.85), life: fallT + 0.5, dx: sl.x, dy: sl.y, dz: sl.z, fall: fallT, tl: 0.45, rise: 0.3, jit: w * 0.2, w: w * 0.75, bud: 0.7, t1: T.fireA0, nf: 8, fps: 16, fo: 1.3 }, n);
+  if (smokeCol && !h.lo) tE(h, "traild", q, { ...C2(smokeCol, smokeCol, 0.55), life: Math.min(2, fallT + 1.1), dx: sl.x, dy: sl.y, dz: sl.z, fall: fallT, tl: 1.0, rise: 0.8, jit: w * 0.35, w: w * 1.2, bud: 0.4, spin: 20, ...{ t1: T.smokeA0, nf: 8, fps: -1 }, fo: 1.2 }, Math.round(n * 0.8));
 }
 function skyCircle(h, p, size, col, life = 1.9, rot = 40, tile = TC.hellflare) {
   tE(h, "plane", p, { r: col[0], g: col[1], b: col[2], a: 0.95, life, size, gin: 0.45, rot, tile, fin: 6, fout: 2.2 });
@@ -144,7 +166,7 @@ const blackFlame = {
     blackPillar(h, g, R * 0.45, 3.8 + R * 0.4, 46, 1.5);
     tE(h, "column", g, { ...C2(h.F.main, h.F.sec, 0.55), life: 1.1, h: 5 + R * 0.6, w: R * 0.55, gin: 0.3, jit: 0.4, t1: T.fire0 }, 3);
     shockRing(h, g, R, [h.F.main, h.F.sec]);
-    tE(h, "shelld", up(g, 0.4), { ...C2(h.F.dark, h.F.dark, 0.7), life: 1.8, stag: 0.4, r0: R * 0.3, r1: R * 0.8, b0: 0, b1: 90, rise: 1.1, size: 1.3 * h.S, grow: 0.6, t0: T.smoke, spin: 30 }, 12);
+    tE(h, "shelld", up(g, 0.4), { ...C2(h.F.dark, h.F.dark, 0.7), life: 1.8, stag: 0.4, r0: R * 0.3, r1: R * 0.8, b0: 0, b1: 90, rise: 1.1, size: 1.3 * h.S, grow: 0.6, ...SMOKE, spin: 30 }, 12);
   },
   res(h, g, R) { tE(h, "shell", g, { ...C2(h.F.hot, h.F.main), life: 1.8, stag: 0.8, r0: R * 0.3, r1: R * 0.7, b0: 60, b1: 90, rise: 1.4, sw: 40, size: 0.12, t0: T.ember, fo: 1.2 }, 16); },
 };
@@ -160,18 +182,20 @@ const hellFlare = {
     skyCircle(h, top, clamp(h.R * 2.4, 8, 20), h.F.main, Math.min(2, x.Ts + 1.2), 50);
     tE(h, "fall", g, { r: 1, g: 0.35, b: 0.12, a: 1, life: x.Ts + 0.05, dx: 0, dy: 12, dz: 0, fall: x.Ts, w: 1.6 * h.S, len: 3.2 * h.S, t1: T.mtail });
     tE(h, "fall", g, { r: 1, g: 0.85, b: 0.6, a: 1, life: x.Ts + 0.05, dx: 0, dy: 12, dz: 0, fall: x.Ts, w: 1.0 * h.S, len: 1.0 * h.S, t1: T.glow });
+    trail(h, g, V(0, 12, 0), x.Ts, 1.3 * h.S, [h.F.hot, h.F.main], null, 10);   // 8.29: rastro de fogo da esfera rubra
     tE(h, "column", g, { ...C2(h.F.hot, h.F.main, 0.5), life: x.Ts + 0.3, h: 12, w: 0.5, gin: x.Ts, jit: 0.1 }, 2);
   },
   imp(h, at, g, R) {      // explode em CÚPULA de chamas rubras com miolo negro que consome tudo dentro
     S_(h, "random.explode", at, 1, 0.65); S_(h, "mob.blaze.shoot", at, 1, 0.5);
     flash(h, up(g, 1), h.F.hot, 3 + R * 0.4, 0.3);
+    boom(h, up(g, 1), [h.F.hot, h.F.main], 3 + R * 0.5, 0.8);
     tE(h, "shell", g, { ...C2(h.F.hot, h.F.main), life: 1.5, r0: 0.6, r1: R, b0: 0, b1: 92, sw: 30, rj: 0.06, size: 0.85 * h.S, ys: 1.3, ...FIRE, fo: 1.8 }, 90);
     tE(h, "shelld", g, { ...C2(h.F.sec, h.F.dark, 0.8), life: 1.6, stag: 0.2, r0: 0.4, r1: R * 0.82, b0: 0, b1: 90, sw: -20, rj: 0.1, size: 1.0 * h.S, ys: 1.4, ...BF, fo: 1.5 }, 40);
     shockRing(h, g, R, [h.F.hot, h.F.main], T.ringsoft, 0.8, 3);
     sparks(h, up(g, 0.5), [h.F.hot, h.F.main], R * 1.3, 40, { up: 0.5, fy: 0.5 });
   },
   res(h, g, R) {
-    tE(h, "shelld", up(g, 0.3), { ...C2(h.F.dark, h.F.dark, 0.6), life: 2, stag: 0.5, r0: R * 0.4, r1: R * 0.9, b0: 30, b1: 90, rise: 1.2, size: 1.5 * h.S, grow: 0.5, t0: T.smoke, spin: 20 }, 12);
+    tE(h, "shelld", up(g, 0.3), { ...C2(h.F.dark, h.F.dark, 0.6), life: 2, stag: 0.5, r0: R * 0.4, r1: R * 0.9, b0: 30, b1: 90, rise: 1.2, size: 1.5 * h.S, grow: 0.5, ...SMOKE, spin: 20 }, 12);
     tE(h, "shell", g, { ...C2(h.F.hot, h.F.sec), life: 1.8, stag: 0.6, r0: R * 0.2, r1: R * 0.9, b0: 80, b1: 90, rise: 1.2, size: 0.12, t0: T.ember }, 16);
   },
 };
@@ -244,7 +268,7 @@ const gravCollapse = (big) => ({
       sparks(h, c, [h.F.hot, h.F.main], R * 1.2, Math.round(40 * k), { fy: 0.3 });
     });
   },
-  res(h, g, R) { tE(h, "shelld", g, { ...C2([0.25, 0.2, 0.3], [0.15, 0.12, 0.18], 0.55), life: 1.8, r0: R * 0.6, r1: R * 1.1, b0: 80, b1: 90, rise: 0.4, size: 1.4 * h.S, grow: 0.5, t0: T.smoke }, 12); },
+  res(h, g, R) { tE(h, "shelld", g, { ...C2([0.25, 0.2, 0.3], [0.15, 0.12, 0.18], 0.55), life: 1.8, r0: R * 0.6, r1: R * 1.1, b0: 80, b1: 90, rise: 0.4, size: 1.4 * h.S, grow: 0.5, ...SMOKE }, 12); },
 });
 
 const deathStorm = {
@@ -252,7 +276,7 @@ const deathStorm = {
   cast(h, feet) { tE(h, "shell", feet, { ...C2(h.F.hot, h.F.main), life: 0.9, r0: 2.5 * h.S, r1: 1, b0: 90, b1: 90, sw: 500, rise: 1.6, size: 0.6, t0: T.windblade, rr: 1, spin: 600 }, 20); },
   imp(h, at, g, R) {      // tempestade de lâminas de vento verde-escuras: nuvem negra, vórtice de lâminas, cortes aleatórios, repete em pulsos
     S_(h, "mob.wither.spawn", at, 0.5, 1.6); S_(h, "item.trident.riptide_3", at, 1, 0.6);
-    tE(h, "shelld", up(g, 7 + R * 0.2), { ...C2(h.F.dark, [0.01, 0.02, 0.015], 0.85), life: 2, stag: 0.4, r0: R * 0.3, r1: R, b0: 70, b1: 95, sw: 50, size: 3 * h.S, grow: 0.4, t0: T.smoke, spin: 20 }, 24);
+    tE(h, "shelld", up(g, 7 + R * 0.2), { ...C2(h.F.dark, [0.01, 0.02, 0.015], 0.85), life: 2, stag: 0.4, r0: R * 0.3, r1: R, b0: 70, b1: 95, sw: 50, size: 3 * h.S, grow: 0.4, ...SMOKE, spin: 20 }, 24);
     const pulse = (k) => {
       tE(h, "shell", g, { ...C2(h.F.hot, h.F.main), life: 1.3, r0: R * 0.85, r1: R * 0.35, b0: 90, b1: 90, sw: 520, rj: 0.25, rise: 3.5, hj: 2.5, size: 0.75 * h.S, t0: T.windblade, rr: 1, spin: 700, fo: 1.6 }, 60 * k);
       tE(h, "shell", up(g, 1), { ...C2(h.F.hot, h.F.sec), life: 0.35, stag: 0.8, r0: R * 0.2, r1: R * 0.9, b0: 40, b1: 100, size: 1.5 * h.S, t0: T.slash, rr: 1, fo: 2, fin: 60 }, 14 * k);
@@ -260,14 +284,14 @@ const deathStorm = {
     };
     pulse(1); after(26, () => pulse(0.7)); after(52, () => pulse(0.5));
   },
-  res(h, g, R) { tE(h, "shelld", g, { ...C2(h.F.dark, h.F.dark, 0.5), life: 1.8, r0: R * 0.4, r1: R, b0: 80, b1: 90, rise: 0.6, sw: 120, size: 1.4 * h.S, t0: T.smoke }, 10); },
+  res(h, g, R) { tE(h, "shelld", g, { ...C2(h.F.dark, h.F.dark, 0.5), life: 1.8, r0: R * 0.4, r1: R, b0: 80, b1: 90, rise: 0.6, sw: 120, size: 1.4 * h.S, ...SMOKE }, 10); },
 };
 
 const blackThunder = {
   pal: { hot: rgb(0.92, 0.85, 1), main: rgb(0.55, 0.22, 1), sec: rgb(0.2, 0.04, 0.45), dark: rgb(0.03, 0.02, 0.06) },
   keepImp: true,          // mantém os raios em zigue-zague da camada HQ (paleta negra) e soma a nuvem negra de Veldora
   imp(h, at, g, R) {
-    tE(h, "shelld", up(g, 10 + h.tier * 2), { ...C2(h.F.dark, [0.01, 0.01, 0.02], 0.9), life: 2, stag: 0.3, r0: R * 0.3, r1: R * 0.9, b0: 70, b1: 95, sw: 40, size: 3 * h.S, grow: 0.3, t0: T.smoke }, 20);
+    tE(h, "shelld", up(g, 10 + h.tier * 2), { ...C2(h.F.dark, [0.01, 0.01, 0.02], 0.9), life: 2, stag: 0.3, r0: R * 0.3, r1: R * 0.9, b0: 70, b1: 95, sw: 40, size: 3 * h.S, grow: 0.3, ...SMOKE }, 20);
     tE(h, "shell", up(g, 10 + h.tier * 2), { ...C2(h.F.hot, h.F.main, 0.8), life: 0.25, stag: 1.4, r0: R * 0.2, r1: R * 0.6, b0: 80, b1: 95, size: 2.5 * h.S, t0: T.glow }, 8);
   },
 };
@@ -298,25 +322,28 @@ const meteorRain = {
         else {
           tE(h, "fall", q, { r: 1, g: 0.6, b: 0.2, a: 1, life: fallT + 0.05, dx: sl.x, dy: sl.y, dz: sl.z, fall: fallT, w: 1.3 * big * h.S, len: 4.5 * big * h.S, t1: T.mtail });
           tE(h, "falld", q, { r: 1, g: 1, b: 1, a: 1, life: fallT + 0.05, dx: sl.x, dy: sl.y, dz: sl.z, fall: fallT, w: 0.95 * big * h.S, spin: 400, t1: T.rock });
+          trail(h, q, sl, fallT, 1.0 * big * h.S, [h.F.hot, h.F.main], h.F.dark, 6);
         }
       });
       if (i > 0) after(Math.max(1, t0) + Math.round(fallT * 20), () => { meteorHit(h, q, GR ? ms * 1.1 : 2.2 * big); if (GR && i % 3 === 0) screenFx(h, q, 6, { amp: 0.25, sec: 0.4 }); });
     }
   },
   imp(h, at, g, R) { S_(h, "random.explode", at, 1, 0.7); meteorHit(h, g, Math.max(3, R * 0.5)); shockRing(h, g, R, [h.F.hot, h.F.main], T.ringsoft, 0.8, 2); },
-  res(h, g, R) { tE(h, "shelld", g, { ...C2(h.F.dark, h.F.dark, 0.6), life: 2, stag: 0.8, r0: R * 0.3, r1: R, b0: 60, b1: 90, rise: 1.3, size: 1.6 * h.S, grow: 0.6, t0: T.smoke }, 14); },
+  res(h, g, R) { tE(h, "shelld", g, { ...C2(h.F.dark, h.F.dark, 0.6), life: 2, stag: 0.8, r0: R * 0.3, r1: R, b0: 60, b1: 90, rise: 1.3, size: 1.6 * h.S, grow: 0.6, ...SMOKE }, 14); },
 };
 function meteorHit(h, g, r) {
   S_(h, "random.explode", g, 0.6, rnd(0.8, 1.1));
   if (h.G) {   // 8.28: cratera de meteoro gigante: domo de fogo de r blocos, anel de choque largo, rochas e coluna de fumaça
     flash(h, up(g, 1), h.F.hot, gsz(r * 0.7, 2, 5), 0.25);
-    bigDome(h, g, r, [h.F.hot, h.F.main], { t0: T.fire0, nf: 2, fps: 10, ps: 0.3, n: 14, life: 1.1, ys: 1.4, a: 0.8, k0: 0.3 });
+    boom(h, up(g, r * 0.3), [h.F.hot, h.F.main], r * 1.2, 0.8);
+    bigDome(h, g, r, [h.F.hot, h.F.main], { ...FIRE, ps: 0.3, n: 14, life: 1.1, ys: 1.4, a: 0.8, k0: 0.3 });
     tE(h, "ring", up(g, 0.06), { ...C2(h.F.hot, h.F.main, 0.9), life: 0.7, s0: 0.5, s1: r * 2.6, t1: T.ringsoft }, 1);
     tE(h, "shelld", g, { r: 0.4, g: 0.3, b: 0.25, r2: 0.25, g2: 0.2, b2: 0.15, a: 1, life: 1.2, r0: 0.3, r1: r * 1.2, b0: 10, b1: 70, rise: -3, size: gsz(r * 0.12, 0.4, 1), t0: T.rock, rr: 1, spin: 300, fo: 3 }, 8);
-    if (!h.lo) tE(h, "shelld", g, { ...C2(h.F.dark, h.F.dark, 0.6), life: 1.9, stag: 0.3, r0: 0.5, r1: r * 0.6, b0: 0, b1: 30, rise: 3.5, size: gsz(r * 0.35, 1.5, 3), grow: 0.6, t0: T.smoke, spin: 20 }, 6);
+    if (!h.lo) tE(h, "shelld", g, { ...C2(h.F.dark, h.F.dark, 0.6), life: 1.9, stag: 0.3, r0: 0.5, r1: r * 0.6, b0: 0, b1: 30, rise: 3.5, size: gsz(r * 0.35, 1.5, 3), grow: 0.6, ...SMOKE, spin: 20 }, 6);
     return;
   }
   flash(h, up(g, 0.6), h.F.hot, 1.4 * r * 0.6, 0.22);
+  boom(h, up(g, 0.5), [h.F.hot, h.F.main], r * 1.1, 0.6);
   tE(h, "shell", g, { ...C2(h.F.hot, h.F.main), life: 0.9, r0: 0.3, r1: r, b0: 0, b1: 90, rj: 0.2, size: 0.6 * h.S, ys: 1.3, ...FIRE }, 16);
   tE(h, "ring", up(g, 0.06), { ...C2(h.F.hot, h.F.main, 0.85), life: 0.5, s0: 0.4, s1: r * 2.2, t1: T.ringsoft }, 1);
   tE(h, "shelld", g, { r: 0.4, g: 0.3, b: 0.25, r2: 0.25, g2: 0.2, b2: 0.15, a: 1, life: 0.9, r0: 0.2, r1: r * 0.9, b0: 10, b1: 70, lin: 0, rise: -2, size: 0.22 * h.S, t0: T.rock, rr: 1, spin: 300, fo: 3 }, 8);
@@ -357,7 +384,7 @@ const mistSword = {
   rel(h, x, v) {          // estilo de Hakurou: o golpe some na névoa; 5 cortes finos aparecem dentro dela em sequência
     const ex = h.sk.exec, reach = ex.range ?? 5.5, ang = ex.angle ?? 110, yaw = yawOf(x.dir), c = up(v.pos ?? x.from, 1.15);
     S_(h, "mob.player.attack.sweep", c, 1, 0.75);
-    tE(h, "shelld", c, { ...C2(h.F.main, h.F.dark, 0.55), life: 1.2, r0: reach * 0.3, r1: reach * 0.85, b0: 70, b1: 110, a0: yaw - ang / 2, span: ang, sw: 30, size: 1.6 * h.S, grow: 0.6, t0: T.smoke, rr: 1, fo: 1.5 }, 22);
+    tE(h, "shelld", c, { ...C2(h.F.main, h.F.dark, 0.55), life: 1.2, r0: reach * 0.3, r1: reach * 0.85, b0: 70, b1: 110, a0: yaw - ang / 2, span: ang, sw: 30, size: 1.6 * h.S, grow: 0.6, ...SMOKE, rr: 1, fo: 1.5 }, 22);
     for (let i = 0; i < 5; i++) after(2 + i * 2, () => {
       const a = ((yaw + rnd(-ang / 2, ang / 2)) * Math.PI) / 180, r = rnd(reach * 0.35, reach * 0.85), p = V(c.x + Math.cos(a) * r, c.y + rnd(-0.6, 0.6), c.z + Math.sin(a) * r);
       tE(h, "shell", p, { ...C2(h.F.hot, h.F.main), life: 0.28, r0: 0, r1: 0, rj: 0, size: 1.8 * h.S, t0: T.slash, rr: 1, fin: 60, fo: 2 }, 2);
@@ -470,7 +497,7 @@ const summonDemons = {
   },
   act(h, v) {
     const at = v.at ?? v.pos; S_(h, "mob.evocation_illager.prepare_summon", at, 1, 0.7); S_(h, "mob.wither.ambient", at, 0.5, 1.4);
-    tE(h, "shelld", at, { ...C2(h.F.sec, h.F.dark, 0.85), life: 1.4, r0: 0.4, r1: 2.4, b0: 0, b1: 90, rise: 1.4, size: 1.3, grow: 0.5, t0: T.smoke }, 14);
+    tE(h, "shelld", at, { ...C2(h.F.sec, h.F.dark, 0.85), life: 1.4, r0: 0.4, r1: 2.4, b0: 0, b1: 90, rise: 1.4, size: 1.3, grow: 0.5, ...SMOKE }, 14);
     tE(h, "streak", up(at, 0.3), { ...C2(h.F.hot, h.F.main), life: 0.7, dist: 3, fy: 0.3, up: 0.8, w: 0.07, len: 1.0, t1: T.ember }, 26);
   },
 };
@@ -514,7 +541,7 @@ function sealOf(h) {
 /** cúpula/esfera de partículas GRANDES (hemisfério com b1=90, esfera com b1=180) */
 function bigDome(h, c, R, col, o = {}) {
   return tE(h, o.d ? "shelld" : "shell", c, { ...C2(col[0], col[1], o.a ?? 0.85), life: o.life ?? 1.6, stag: o.stag ?? 0.15, r0: R * (o.k0 ?? 0.55), r1: R, b0: 0, b1: o.b1 ?? 90, sw: o.sw ?? 14, rj: 0.05,
-    size: gsz(R * (o.ps ?? 0.2), 1.2, 7), ys: o.ys ?? 1, grow: o.grow ?? 0.2, t0: o.t0 ?? T.glow, nf: o.nf ?? 1, fps: o.fps ?? 8, rr: o.rr ?? 1, fin: 10, fo: o.fo ?? 1.6 }, o.n ?? 48);
+    size: gsz(R * (o.ps ?? 0.2), 1.2, 7), ys: o.ys ?? 1, grow: o.grow ?? 0.2, t0: o.t0 ?? T.glow, nf: o.nf ?? 1, fps: o.fps ?? 8, bud: o.bud ?? 1, rr: o.rr ?? 1, fin: 10, fo: o.fo ?? 1.6 }, o.n ?? 48);
 }
 /** coluna até o céu: H blocos, largura w (3-5 partículas esticadas + miolo branco) */
 function skyColumn(h, g, w, H, col, o = {}) {
@@ -529,10 +556,11 @@ function bigWaves(h, g, R, col, n = 3, gap = 4, t1 = T.ringsoft) {
 function bigMeteor(h, q, sl, size, fallT, hot = [1, 0.6, 0.2]) {
   tE(h, "fall", q, { r: hot[0], g: hot[1], b: hot[2], a: 1, life: fallT + 0.05, dx: sl.x, dy: sl.y, dz: sl.z, fall: fallT, w: size * 0.95, len: size * 3.6, t1: T.mtail });
   tE(h, "falld", q, { r: 1, g: 1, b: 1, a: 1, life: fallT + 0.05, dx: sl.x, dy: sl.y, dz: sl.z, fall: fallT, w: size, spin: 260, t1: T.rock });
+  trail(h, q, sl, fallT, size * 0.9, [hot, [1, 0.35, 0.08]], [0.14, 0.1, 0.08], 8);   // 8.29: rastro de fogo + fumaça no caminho
 }
 /** teto de nuvens escuras (escurece o céu sobre a área) */
 function cloudCeiling(h, g, R, y, col, n = 24, life = 2) {
-  tE(h, "shelld", up(g, y), { ...C2(col, [0.01, 0.01, 0.02], 0.88), life, stag: 0.35, r0: R * 0.25, r1: R * 1.05, b0: 78, b1: 96, sw: 18, rj: 0.1, size: gsz(R * 0.2, 3, 8), grow: 0.35, t0: T.smoke, rr: 1, spin: 15, fo: 1.4 }, n);
+  tE(h, "shelld", up(g, y), { ...C2(col, [0.01, 0.01, 0.02], 0.88), life, stag: 0.35, r0: R * 0.25, r1: R * 1.05, b0: 78, b1: 96, sw: 18, rj: 0.1, size: gsz(R * 0.2, 3, 8), grow: 0.35, ...SMOKE, rr: 1, spin: 15, fo: 1.4 }, n);
 }
 /** tela: tremor em todos perto + clarão (fade) para quem está dentro da área ampliada. Só comandos estáveis (camerashake / camera fade). */
 function screenFx(h, at, R, o = {}) {
@@ -579,11 +607,11 @@ function grandBase(h, at, g, R) {
 const GRAND_IMP = {
   hellflame(h, at, g, R) {      // Hell Flare: barreira em CÚPULA que prende a área e se enche de chamas rubras; pilar de fogo rompe o topo até o céu
     const F = h.F;
-    bigDome(h, g, R, [F.main, F.sec], { t0: T.fire0, nf: 2, fps: 10, ps: 0.2, n: 50, ys: 1.3, life: 1.8, a: 0.5 });
+    bigDome(h, g, R, [F.main, F.sec], { ...FIRE, ps: 0.2, n: 50, ys: 1.3, life: 1.8, a: 0.5 });
     bigDome(h, g, R * 1.02, [F.main, F.sec], { t0: T.hexcell, ps: 0.16, n: 30, a: 0.35, life: 1.9, sw: 6, k0: 0.98 });   // parede da barreira (favo translúcido)
-    bigDome(h, up(g, 0.3), R * 0.7, [F.sec, F.dark], { d: true, t0: T.bflame0, nf: 4, fps: 12, ps: 0.22, n: 26, life: 1.7, ys: 1.5 });
+    bigDome(h, up(g, 0.3), R * 0.7, [F.sec, F.dark], { d: true, ...BF, ps: 0.22, n: 26, life: 1.7, ys: 1.5 });
     skyColumn(h, g, gsz(R * 0.3, 2, 6), h.G.H * h.gk, [F.main, F.sec], { t1: T.fire0, n: 4, life: 1.8, a: 0.55 });
-    after(24, () => { bigDome(h, g, R * 0.95, [F.main, F.sec], { t0: T.fire0, nf: 2, ps: 0.18, n: 32, life: 1.6, ys: 1.4, a: 0.45 }); bigWaves(h, g, R, [F.hot, F.main], 2, 5); });
+    after(24, () => { bigDome(h, g, R * 0.95, [F.main, F.sec], { ...FIRE, ps: 0.18, n: 32, life: 1.6, ys: 1.4, a: 0.45 }); bigWaves(h, g, R, [F.hot, F.main], 2, 5); });
     screenFx(h, at, R, { amp: 0.35, sec: 0.9, fade: [255, 120, 60] });
   },
   black_flame(h, at, g, R) { skyColumn(h, g, gsz(R * 0.5, 1.5, 4), h.G.H * h.gk, [h.F.main, h.F.sec], { t1: T.bflame0, n: 4 }); },
@@ -591,9 +619,9 @@ const GRAND_IMP = {
     const c = up(g, R * 0.35);
     tE(h, "shelld", c, { ...C2([0.02, 0, 0.04], [0.02, 0, 0.04], 0.95), life: 1.4, r0: 0, r1: 0, rj: 0, size: R * 0.75, grow: 0.25, t0: T.voidorb, fo: 5 }, 1);
     for (const [tl, yw] of [[10, 0], [60, 60], [60, 150]]) tE(h, "shell", c, { ...C2(h.F.hot, h.F.main), ...ringPlane(tl, yw), life: 1.4, r0: R * 0.6, r1: R * 1.05, b0: 90, b1: 90, sw: 160, rj: 0.02, size: gsz(R * 0.06, 0.4, 1.2), t0: T.glow, fo: 2 }, 30);
-    after(22, () => { bigDome(h, g, R, [h.F.hot, h.F.main], { t0: T.bflame0, nf: 4, fps: 12, ps: 0.2, n: 40, ys: 1.5 }); screenFx(h, at, R, { amp: 0.3, fade: [70, 20, 120] }); });
+    after(22, () => { bigDome(h, g, R, [h.F.hot, h.F.main], { ...BF, ps: 0.2, n: 40, ys: 1.5 }); screenFx(h, at, R, { amp: 0.3, fade: [70, 20, 120] }); });
   },
-  meteor_rain(h, at, g, R) { screenFx(h, at, R, { amp: 0.45, sec: 1.4, fade: [255, 150, 60], hold: 0.08 }); bigDome(h, g, R * 0.35, [h.F.hot, h.F.main], { t0: T.fire0, nf: 2, ps: 0.4, n: 24, life: 1.5 }); },
+  meteor_rain(h, at, g, R) { screenFx(h, at, R, { amp: 0.45, sec: 1.4, fade: [255, 150, 60], hold: 0.08 }); bigDome(h, g, R * 0.35, [h.F.hot, h.F.main], { ...FIRE, ps: 0.4, n: 24, life: 1.5 }); },
   hell_gate(h, at, g, R) {      // PORTÃO gigante em pé (12-20 blocos) sobre o selo; chamas negras na borda; tudo é puxado para o olho do portão
     const F = h.F, Hg = gsz(h.G.H * h.gk, 12, 20), st = { pid: "seal", tile: TS.gate };
     bigSeal(h, up(g, Hg / 2 + 0.5), Hg, F.main, st, { v: true, life: 1.9, gin: 0.5, rot: 25, a: 1 });
@@ -673,7 +701,7 @@ const GRAND_IMP = {
   gsm_absolute_zero(h, at, g, R) {  // chão congela; cristais gigantes em anéis; névoa; estilhaça tudo
     const F = h.F;
     for (let k = 0; k < 3; k++) after(k * 4, () => tE(h, "shell", g, { ...C2(F.hot, F.main, 0.95), life: 1.8, r0: R * (0.3 + k * 0.3), r1: R * (0.32 + k * 0.3), b0: 89, b1: 90, rise: 0.4, size: gsz(R * 0.1, 1, 2.4), ys: 2.6, t0: T.shard, rr: 0, fo: 3 }, 26));
-    tE(h, "shelld", g, { ...C2([0.85, 0.95, 1], [0.6, 0.8, 1], 0.5), life: 1.9, r0: R * 0.3, r1: R, b0: 70, b1: 90, rise: 0.8, size: gsz(R * 0.18, 2, 5), grow: 0.5, t0: T.smoke, spin: 20 }, 22);
+    tE(h, "shelld", g, { ...C2([0.85, 0.95, 1], [0.6, 0.8, 1], 0.5), life: 1.9, r0: R * 0.3, r1: R, b0: 70, b1: 90, rise: 0.8, size: gsz(R * 0.18, 2, 5), grow: 0.5, ...SMOKE, spin: 20 }, 22);
     after(28, () => { sparks(h, up(g, 1.5), [F.hot, F.main], R * 1.2, 60, { t1: T.shard, w: 0.4 * h.S, len: 0.5 * h.S, up: 0.4 }); S_(h, "random.glass", at, 1, 0.5); bigWaves(h, g, R, [[1, 1, 1], F.main], 2, 4); });
     screenFx(h, at, R, { amp: 0.25, fade: [210, 240, 255] });
   },
@@ -682,23 +710,24 @@ const GRAND_IMP = {
     bigWaves(h, g, R, [F.hot, F.main], h.lo ? 2 : 4, 5, T.ringsoft);
     for (let k = 0; k < 2; k++) after(k * 8, () => tE(h, "shelld", g, { r: 0.45, g: 0.35, b: 0.25, r2: 0.3, g2: 0.24, b2: 0.18, a: 1, life: 1.6, r0: R * (0.35 + k * 0.4), r1: R * (0.4 + k * 0.45), b0: 88, b1: 90, rise: 3, hj: 1, size: gsz(R * 0.09, 1, 2.2), ys: 2.2, t0: T.rock, rr: 0, fo: 4 }, 24));
     tE(h, "shelld", g, { r: 0.4, g: 0.3, b: 0.22, r2: 0.28, g2: 0.2, b2: 0.15, a: 1, life: 1.6, r0: R * 0.2, r1: R * 0.9, b0: 20, b1: 70, lin: 0, rise: 6, size: gsz(R * 0.06, 0.8, 1.8), t0: T.rock, rr: 1, spin: 200, fo: 3 }, 22);
-    tE(h, "shelld", g, { ...C2([0.5, 0.42, 0.32], [0.3, 0.25, 0.2], 0.6), life: 1.9, r0: R * 0.3, r1: R * 1.1, b0: 80, b1: 90, rise: 1, size: gsz(R * 0.15, 2, 5), grow: 0.6, t0: T.smoke }, 20);
+    tE(h, "shelld", g, { ...C2([0.5, 0.42, 0.32], [0.3, 0.25, 0.2], 0.6), life: 1.9, r0: R * 0.3, r1: R * 1.1, b0: 80, b1: 90, rise: 1, size: gsz(R * 0.15, 2, 5), grow: 0.6, ...SMOKE }, 20);
     screenFx(h, at, R, { amp: 0.6, sec: 1.6, always: true });
   },
   gsm_wind_storm(h, at, g, R) {     // tornado gigante sobre o alvo pela duração
     const F = h.F, sec = h.sk.exec.sec ?? 5, top = gsz(R * 1.4, 16, 32);
     for (let t = 0, i = 0; t < sec * 20; t += 30, i++) after(Math.max(1, t), () => {
       tE(h, "shell", g, { ...C2(F.hot, F.main, 0.85), life: 1.8, r0: R * 0.25, r1: R, b0: 90, b1: 90, sw: 420, rj: 0.25, rise: top / 1.8, hj: 2, size: gsz(R * 0.1, 1.2, 3), t0: T.windblade, rr: 1, spin: 600, lin: 1, fo: 1.4 }, i ? 46 : 70);
-      tE(h, "shelld", g, { ...C2([0.75, 0.85, 0.8], [0.5, 0.6, 0.55], 0.45), life: 1.8, r0: R * 0.3, r1: R * 0.8, b0: 90, b1: 90, sw: 300, rise: top / 2, size: gsz(R * 0.15, 2, 4.5), t0: T.smoke, rr: 1, spin: 120 }, 18);
+      tE(h, "shelld", g, { ...C2([0.75, 0.85, 0.8], [0.5, 0.6, 0.55], 0.45), life: 1.8, r0: R * 0.3, r1: R * 0.8, b0: 90, b1: 90, sw: 300, rise: top / 2, size: gsz(R * 0.15, 2, 4.5), ...SMOKE, rr: 1, spin: 120 }, 18);
     });
     screenFx(h, at, R, { amp: 0.3, sec: 1.5 });
   },
   gsm_nuclear_flare(h, at, g, R) {  // sol em miniatura: núcleo branco gigante, cúpula de fogo, coluna até as nuvens, cogumelo de fumaça
     const F = h.F;
-    tE(h, "shell", up(g, R * 0.3), { ...C2([1, 1, 0.95], F.hot), life: 1.0, r0: 0, r1: 0, rj: 0, size: R * 0.55, grow: 0.5, t0: T.glow, fo: 2 }, 2);
-    bigDome(h, g, R, [F.main, F.sec], { t0: T.fire0, nf: 2, fps: 10, ps: 0.2, n: 56, ys: 1.3, life: 1.8, a: 0.55 });
+    tE(h, "shell", up(g, R * 0.3), { ...C2([1, 1, 0.95], F.hot), life: 1.0, r0: 0, r1: 0, rj: 0, size: R * 0.55, grow: 0.5, t0: T.flare, fo: 2 }, 2);
+    boom(h, up(g, R * 0.35), [F.hot, F.main], R * 1.3, 1.2);
+    bigDome(h, g, R, [F.main, F.sec], { ...FIRE, ps: 0.2, n: 56, ys: 1.3, life: 1.8, a: 0.55 });
     skyColumn(h, g, gsz(R * 0.3, 3, 7), h.G.H * h.gk, [F.main, F.sec], { t1: T.fire0, n: 4, life: 1.9, a: 0.6 });
-    after(20, () => tE(h, "shelld", up(g, h.G.H * h.gk * 0.75), { ...C2([0.3, 0.2, 0.15], [0.15, 0.1, 0.08], 0.85), life: 1.9, r0: R * 0.2, r1: R * 0.7, b0: 0, b1: 100, rise: 2, size: gsz(R * 0.25, 3, 8), grow: 0.5, t0: T.smoke, spin: 25 }, 26));
+    after(20, () => tE(h, "shelld", up(g, h.G.H * h.gk * 0.75), { ...C2([0.3, 0.2, 0.15], [0.15, 0.1, 0.08], 0.85), life: 1.9, r0: R * 0.2, r1: R * 0.7, b0: 0, b1: 100, rise: 2, size: gsz(R * 0.25, 3, 8), grow: 0.5, ...SMOKE, spin: 25 }, 26));
     screenFx(h, at, R, { amp: 0.6, sec: 1.6, fade: [255, 240, 200], hold: 0.12, out: 0.7, always: true });
   },
 };
@@ -722,16 +751,16 @@ const keep = (o) => ({ ...o, keepImp: true });   // mantém o fenômeno do eleme
 const simpleSig = (pal, castFx, resFx) => ({ pal, cast: castFx, imp() { /* GRAND_IMP */ }, res: resFx });
 const gsmFlare = simpleSig(P_HELL, (h, feet) => tE(h, "ring", up(feet, 0.07), { ...C2(h.F.hot, h.F.main, 0.7), life: 1, stag: 0.4, s0: 1, s1: 4 * h.S, t1: T.heatring }, 3),
   (h, g, R) => tE(h, "shell", g, { ...C2(h.F.hot, h.F.main), life: 1.8, stag: 0.6, r0: R * 0.3, r1: R, b0: 80, b1: 90, rise: 1.6, size: 0.14 * h.S, t0: T.ember }, 20));
-const gsmJudg = keep(simpleSig(P_HOLY, (h, feet) => tE(h, "shell", up(feet, 3), { ...C2(h.F.hot, h.F.main), life: 1.2, r0: 2.4 * h.S, r1: 0.4, b0: 90, b1: 90, sw: 200, size: 0.25, t0: T.star, rr: 1 }, 16),
-  (h, g, R) => tE(h, "shell", g, { ...C2(h.F.hot, h.F.main), life: 1.8, r0: R * 0.2, r1: R * 0.8, b0: 0, b1: 90, rise: 2, size: 0.14 * h.S, t0: T.star, rr: 1 }, 16)));
-const gsmThunder = keep(simpleSig(P_STORM, (h, feet) => tE(h, "shelld", up(feet, 8), { ...C2(h.F.dark, h.F.dark, 0.8), life: 1.4, r0: 2, r1: 5 * h.S, b0: 80, b1: 95, size: 2.2, t0: T.smoke }, 8), null));
+const gsmJudg = keep(simpleSig(P_HOLY, (h, feet) => tE(h, "shell", up(feet, 3), { ...C2(h.F.hot, h.F.main), life: 1.2, r0: 2.4 * h.S, r1: 0.4, b0: 90, b1: 90, sw: 200, size: 0.25, t0: T.ember, rr: 1 }, 16),
+  (h, g, R) => tE(h, "shell", g, { ...C2(h.F.hot, h.F.main), life: 1.8, r0: R * 0.2, r1: R * 0.8, b0: 0, b1: 90, rise: 2, size: 0.14 * h.S, t0: T.ember, rr: 1 }, 16)));
+const gsmThunder = keep(simpleSig(P_STORM, (h, feet) => tE(h, "shelld", up(feet, 8), { ...C2(h.F.dark, h.F.dark, 0.8), life: 1.4, r0: 2, r1: 5 * h.S, b0: 80, b1: 95, size: 2.2, ...SMOKE }, 8), null));
 const gsmZero = simpleSig(P_ICE, (h, feet, hand) => tE(h, "shell", hand, { ...C2(h.F.hot, h.F.main), life: 0.9, r0: 1.2, r1: 0.2, b0: 0, b1: 180, sw: 260, size: 0.22, t0: T.shard, rr: 1 }, 16),
-  (h, g, R) => tE(h, "shell", up(g, 4), { ...C2(h.F.hot, h.F.main), life: 2, stag: 0.6, r0: R * 0.2, r1: R, b0: 80, b1: 95, rise: -1, size: 0.16 * h.S, t0: T.star, rr: 1 }, 20));
+  (h, g, R) => tE(h, "shell", up(g, 4), { ...C2(h.F.hot, h.F.main), life: 2, stag: 0.6, r0: R * 0.2, r1: R, b0: 80, b1: 95, rise: -1, size: 0.16 * h.S, t0: T.shard, rr: 1 }, 20));
 const gsmQuake = simpleSig(P_EARTH, (h, feet) => tE(h, "ring", up(feet, 0.07), { ...C2(h.F.hot, h.F.main, 0.7), life: 0.9, stag: 0.5, s0: 0.8, s1: 5 * h.S, t1: T.ringsoft }, 3),
-  (h, g, R) => tE(h, "shelld", g, { ...C2([0.45, 0.38, 0.3], [0.3, 0.25, 0.2], 0.5), life: 2, r0: R * 0.4, r1: R * 1.1, b0: 80, b1: 90, rise: 0.6, size: 2 * h.S, t0: T.smoke }, 12));
+  (h, g, R) => tE(h, "shelld", g, { ...C2([0.45, 0.38, 0.3], [0.3, 0.25, 0.2], 0.5), life: 2, r0: R * 0.4, r1: R * 1.1, b0: 80, b1: 90, rise: 0.6, size: 2 * h.S, ...SMOKE }, 12));
 const gsmWind = simpleSig(P_WIND, (h, feet) => tE(h, "shell", feet, { ...C2(h.F.hot, h.F.main), life: 0.9, r0: 2.5 * h.S, r1: 1, b0: 90, b1: 90, sw: 500, rise: 1.6, size: 0.6, t0: T.windblade, rr: 1, spin: 600 }, 18), null);
 const gsmNuke = simpleSig({ ...P_HEAT, hot: rgb(1, 1, 0.9) }, (h, feet) => { tE(h, "shell", up(feet, 7), { ...C2([1, 1, 0.95], h.F.hot), life: 1.6, r0: 0, r1: 0, rj: 0, size: 1.4 * h.S, grow: 0.8, t0: T.glow, fo: 2 }, 2); skyCircle(h, up(feet, 7), 3.6 * h.S, h.F.main, 1.4, 50); },
-  (h, g, R) => tE(h, "shelld", up(g, 0.3), { ...C2(h.F.dark, h.F.dark, 0.6), life: 2, stag: 0.5, r0: R * 0.4, r1: R, b0: 30, b1: 90, rise: 1.5, size: 2.4 * h.S, grow: 0.5, t0: T.smoke, spin: 20 }, 14));
+  (h, g, R) => tE(h, "shelld", up(g, 0.3), { ...C2(h.F.dark, h.F.dark, 0.6), life: 2, stag: 0.5, r0: R * 0.4, r1: R, b0: 30, b1: 90, rise: 1.5, size: 2.4 * h.S, grow: 0.5, ...SMOKE, spin: 20 }, 14));
 
 export const SIG = {
   black_flame: blackFlame, hellflame: hellFlare, hell_flare: hellFlare, dark_flare: darkFlare, hell_gate: hellGate,

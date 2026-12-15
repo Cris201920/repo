@@ -9,6 +9,7 @@
 import json, math, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+import vfx_paint as VP
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RP = os.path.join(ROOT, "LegacyOfEtheria_RP")
@@ -43,7 +44,11 @@ def ring_frame(k):
     a = a + g(R - 0.58, 0.05) * (np.cos(ANG * 2 + ph * 6.283) ** 16) * 0.6
     return a * (R < 1)
 
+# 8.29: brilhos/riscas/anéis repintados (tools/vfx_paint.py): bloom pintado sem raios de lens flare, anéis com frente nítida e degradê
+CNEW = {"glow": VP.glow_soft, "streak": VP.streak_beam, "flare4": lambda: VP.bloom(0.12, 0.3, 1.3), "flare8": lambda: VP.bloom(0.12, 0.34, 1.3),
+        "ringthin": VP.ring_soft, "ringthick": lambda: VP.shock_frame(0), "orb": lambda: VP.bloom(0.2, 0.3, 1.3)}
 def tile(name):
+    if name in CNEW: return CNEW[name]()
     if name.startswith("ring") and name[4:].isdigit(): return im(ring_frame(int(name[4:])))
     if name == "streak": return im(g(X, 0.09) * np.clip(1 - np.abs(Y) ** 1.6, 0, 1) + 0.35 * g(X, 0.03) * np.clip(1 - np.abs(Y), 0, 1))
     if name == "glow": return im(g(R, 0.5) * 0.95)

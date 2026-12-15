@@ -60,7 +60,8 @@ def loop(fn, t, P=1.0):
 
 def rgba(alpha, lum=1.0):
     a = np.clip(alpha, 0, 1)
-    l = np.clip(np.broadcast_to(np.asarray(lum, np.float32), a.shape), 0, 1)
+    l = np.nan_to_num(np.clip(np.broadcast_to(np.asarray(lum, np.float32), a.shape), 0, 1))
+    a = np.nan_to_num(a)
     return Image.fromarray(np.dstack([l * 255, l * 255, l * 255, a * 255]).round().astype(np.uint8), "RGBA")
 def rgba_c(alpha, rgb):
     a = np.clip(alpha, 0, 1)
@@ -73,27 +74,28 @@ def _flame_field(t, seed, tall=1.0, wide=1.0):
     def F(tt):
         wx = fbm(X * 1.3, Y * 1.3 + tt * sp * 0.6, tt * 0.7, seed, 3)
         wy = fbm(X * 1.3 + 5.2, Y * 1.3 + tt * sp * 0.6, tt * 0.7, seed + 7, 3)
-        return fbm(X * 2.4 + wx * 0.55, Y * 2.2 + tt * sp + wy * 0.55, tt * 0.9, seed + 13, 5)
+        return fbm(X * 2.6 + wx * 0.9, Y * 2.0 + tt * sp + wy * 0.6, tt * 0.9, seed + 13, 5)
     n = loop(F, t)
-    sway = 0.10 * loop(lambda tt: fbm(np.zeros(1) + 0.3, (Y * 0.8 + tt * 1.2), tt, seed + 29, 2), t) * h
-    w = (0.56 * wide) * (1 - h) ** 0.62 * ss(0.0, 0.10, h + 0.02) + 0.02     # gota: base larga, ponta fina
-    d = np.abs(X - sway) / np.maximum(w, 1e-3)
-    shape = (1 - d) * ss(1.0, 0.0, h ** (1 / tall)) * ss(-0.02, 0.12, h + 0.04)
-    T = shape * 1.35 - (0.5 - 0.5 * n) * (0.35 + 1.05 * h) - 0.06
-    return T, h
+    sway = 0.13 * loop(lambda tt: fbm(np.zeros(1) + 0.3, (Y * 0.8 + tt * 1.2), tt, seed + 29, 2), t) * h
+    lick = 0.16 * loop(lambda tt: fbm(X * 0.8 + 2.0, Y * 1.6 + tt * sp * 0.8, tt, seed + 41, 3), t) * h   # línguas laterais
+    w = (0.80 * wide) * (1 - h) ** 0.7 * ss(0.0, 0.2, h) ** 0.4 + 0.02    # gota: barriga embaixo, ponta fina em cima
+    d = np.abs(X - sway - lick) / np.maximum(w, 1e-3)
+    shape = (1 - d) * ss(1.0, 0.8, h ** (1 / tall)) * ss(0.0, 0.08, h)
+    T = shape * 1.3 - (0.5 - 0.5 * n) * (0.14 + 0.62 * h) - 0.02
+    return T, h, n
 def fire_frame(k, K=8, seed=31, tall=1.0, wide=1.0):
-    T, h = _flame_field(k / K, seed, tall, wide)
-    body = ss(0.0, 0.22, T)
-    halo = 0.22 * np.exp(-np.clip(-T, 0, None) * 7) * ss(1.0, 0.25, h) * (T < 0.2)   # brilho pintado em volta (o jogo não faz bloom)
-    lum = 0.36 + 0.64 * ss(0.12, 0.75, T)                                         # núcleo branco-quente -> borda na cor da magia
+    T, h, n = _flame_field(k / K, seed, tall, wide)
+    body = ss(0.0, 0.22, T) * (0.72 + 0.28 * (0.5 + 0.5 * n))
+    halo = 0.22 * np.exp(-np.clip(-T, 0, None) * 7) * ss(1.0, 0.25, h) * (T < 0.2) * ss(0.0, 0.08, (0.92 - Y) / 1.84)   # brilho pintado em volta (o jogo não faz bloom)
+    lum = (0.3 + 0.7 * ss(0.15, 0.95, T)) * (0.62 + 0.38 * (0.5 + 0.5 * n))       # núcleo branco-quente -> borda na cor da magia; fios internos
     return rgba((body + halo * (1 - body)) * WIN_SQ, np.where(body > 0.02, lum, 0.5))
 def black_flame_frame(k, K=8, seed=11):
     """chama NEGRA (Benimaru/Rimuru): miolo preto, borda clara que o jogo tinge de roxo; fios internos tremulando"""
-    T, h = _flame_field(k / K, seed, 1.1, 0.95)
+    T, h, _ = _flame_field(k / K, seed, 1.1, 1.05)
     body = ss(0.0, 0.16, T)
-    rim = np.exp(-((T - 0.05) / 0.07) ** 2)
-    vein = np.clip(loop(lambda tt: fbm(X * 6, Y * 3 + tt * 3, tt, seed + 3, 3), k / K), 0, 1) ** 3 * ss(0.1, 0.35, T) * 0.45
-    halo = 0.18 * np.exp(-np.clip(-T, 0, None) * 8) * ss(1.0, 0.3, h) * (T < 0.1)
+    rim = np.exp(-((T - 0.06) / 0.12) ** 2)
+    vein = np.clip(loop(lambda tt: fbm(X * 6, Y * 3 + tt * 3, tt, seed + 3, 3), k / K), 0, 1) ** 3 * ss(0.1, 0.35, T) * 0.6
+    halo = 0.3 * np.exp(-np.clip(-T, 0, None) * 6) * ss(1.0, 0.3, h) * (T < 0.1) * ss(0.0, 0.08, (0.92 - Y) / 1.84)
     lum = np.clip(0.03 + 1.25 * rim + vein, 0, 1)
     return rgba((body + halo * (1 - body)) * WIN_SQ, np.where(body > 0.02, lum, 0.85))
 
@@ -109,8 +111,8 @@ def smoke_frame(k, K=8, seed=123, dark=False):
         D = D + gau(np.hypot(X - cx, Y - cy), s) * rng.uniform(0.6, 1.0)
     wx = fbm(X * 1.6, Y * 1.6, p * 0.8, seed + 1, 3); wy = fbm(X * 1.6 + 3.1, Y * 1.6, p * 0.8, seed + 2, 3)
     n = fbm(X * 2.6 + wx * 0.7, Y * 2.6 + wy * 0.7 - p * 0.6, p * 0.6, seed + 5, 5)
-    Dn = D * (0.75 + 0.55 * n) - (0.18 + 0.55 * p) * (0.6 + 0.4 * (0.5 - 0.5 * n))
-    Dn = np.clip(Dn * 1.9, 0, 1)
+    Dn = D * (0.7 + 0.6 * n) - (0.1 + 1.05 * p) * (0.55 + 0.45 * (0.5 - 0.5 * n))
+    Dn = np.clip(Dn * 1.5, 0, 1)
     # auto-sombra: densidade acumulada na direção da luz (de cima) -> topo claro, base escura = volume
     acc = np.zeros_like(Dn)
     for s in range(1, 9):
@@ -118,7 +120,7 @@ def smoke_frame(k, K=8, seed=123, dark=False):
     lit = np.exp(-acc * 0.42)
     lum = (0.30 + 0.70 * lit) if not dark else (0.18 + 0.5 * lit)
     lum = lum * (0.9 + 0.1 * n)
-    a = ss(0.0, 0.55, Dn) * (0.95 - 0.3 * p)
+    a = ss(0.0, 0.8, Dn) * (0.95 - 0.6 * p)
     return rgba(a * WIN_R, lum)
 
 # ------------------------------------------------------------ EXPLOSÃO (por vida): bola de fogo que cresce, núcleo ofuscante, vira anel e fumaça
@@ -249,9 +251,9 @@ def meteor_tail(seed=83):
     """cauda de fogo do meteoro: cabeça ofuscante no TOPO (direção do movimento), fogo turbulento arrastando para baixo"""
     v = (Y + 1) / 2
     n = fbm(X * 3, Y * 1.2, 0.0, seed, 5); n2 = fbm(X * 6, Y * 2.5, 1.0, seed + 3, 4)
-    w = (0.07 + 0.34 * np.clip(v * 1.6, 0, 1) ** 0.5 * (1 - v) ** 0.7)
+    w = (0.12 + 0.42 * np.clip(v * 1.6, 0, 1) ** 0.5 * (1 - v) ** 0.5)
     d = np.abs(X + 0.08 * n * v) / np.maximum(w, 1e-3)
-    T = (1 - d) * ss(1.0, 0.3, v) - (0.5 - 0.5 * n2) * (0.15 + 0.7 * v)
+    T = (1 - d) * ss(1.05, 0.4, v) * 1.2 - (0.5 - 0.5 * n2) * (0.1 + 0.55 * v)
     body = ss(0.0, 0.25, T)
     headg = np.exp(-(np.hypot(X, (Y + 0.8) * 1.15) / 0.16) ** 2) * 1.3
     smoke = 0.25 * ss(0.4, 1.0, v) * ss(0.0, 0.5, 1 - d) * (0.5 + 0.5 * n)
@@ -266,9 +268,9 @@ def wind_blade(seed=61, thin=1.0):
     t = np.clip((ang + math.pi) / math.pi, 0, 1)               # 0..1 ao longo do arco (de -pi a 0)
     on = (Y < 0.15)
     rr = 0.66 + 0.05 * np.cos(ang * 2)
-    wid = 0.10 * thin * np.sin(np.clip(t, 0, 1) * math.pi) ** 0.8
+    wid = 0.17 * thin * np.clip(np.sin(np.clip(t, 0, 1) * math.pi), 0, 1) ** 0.8
     f = wid - np.abs(R - rr)
-    lead = np.exp(-((R - (rr + wid * 0.6)) / 0.02) ** 2) * on * np.sin(np.clip(t, 0, 1) * math.pi)
+    lead = np.exp(-((R - (rr + wid * 0.6)) / 0.02) ** 2) * on * np.clip(np.sin(np.clip(t, 0, 1) * math.pi), 0, 1)
     body = ss(0.0, 0.03, f) * on * (0.45 + 0.4 * t)            # degradê ao longo do arco (cauda mais fraca)
     lines = np.clip(np.sin((R - rr) * 140 + n * 3), 0, 1) ** 6 * ss(0.0, 0.04, f + 0.03) * on * 0.5
     trail = 0.25 * np.exp(-np.clip(rr - R, 0, None) / 0.12) * (R < rr) * on * np.sin(np.clip(t, 0, 1) * math.pi) * ss(0.0, 0.25, rr - R + 0.25)
