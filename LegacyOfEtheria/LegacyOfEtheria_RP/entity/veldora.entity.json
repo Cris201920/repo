@@ -5,7 +5,8 @@
    "identifier": "etheria:veldora",
    "materials": {
     "default": "entity_alphatest",
-    "mem": "entity_alphablend"
+    "mem": "entity_alphablend",
+    "eye": "entity_emissive_alpha"
    },
    "textures": {
     "dragon": "textures/entity/etheria_ref_veldora",
@@ -73,6 +74,17 @@
     "r_breath": "animation.etheria_ref_veldora.breath",
     "r_hurt": "animation.etheria_ref_veldora.hurt",
     "r_death": "animation.etheria_ref_veldora.death",
+    "r_run": "animation.etheria_ref_veldora.run",
+    "r_rest": "animation.etheria_ref_veldora.rest",
+    "r_defend": "animation.etheria_ref_veldora.defend",
+    "r_fly_fast": "animation.etheria_ref_veldora.fly_fast",
+    "r_lunge": "animation.etheria_ref_veldora.lunge",
+    "r_intimidate": "animation.etheria_ref_veldora.intimidate",
+    "r_aircharge": "animation.etheria_ref_veldora.aircharge",
+    "r_wings": "animation.etheria_ref_veldora.wings",
+    "r_aura": "animation.etheria_ref_veldora.aura",
+    "r_power": "animation.etheria_ref_veldora.power",
+    "r_stomp": "animation.etheria_ref_veldora.stomp",
     "c_loco": "controller.animation.etheria_ref.loco_w",
     "c_lift": "controller.animation.etheria_ref.lift",
     "c_act": "controller.animation.etheria_ref.act"

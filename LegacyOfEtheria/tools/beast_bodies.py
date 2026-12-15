@@ -170,6 +170,7 @@ def build(form, slots):
     G.bone("root", None, (0, 0, 0))
     G.bone("waist", "root", (0, hip, 0))
     G.bone("body", "waist", (0, hip, 0), (p["hunch"], 0, 0))
+    G.bone("fur", "body", (0, hip + 6, 0)); G.bone("spines", "body", (0, top, td / 2)); G.bone("evo", "fur", (0, top, 0))   # ossos de traço (surgem na transição)
     # ---------------- tronco
     G.box("waist", (-tw * 0.4, hip - 2.5, -td * 0.42), (tw * 0.8, 4, td * 0.84), "fur_dark")                     # quadril
     G.box("body", (-p["belly"][0] / 2, hip + 1, -p["belly"][2] / 2), p["belly"], "fur_light" if not X else "scar")  # barriga
@@ -177,31 +178,31 @@ def build(form, slots):
     G.box("body", (-tw / 2 + 1, top - 1.5, -td / 2 + 0.5), (tw - 2, 3, td - 1), "fur_dark")                          # trapézio
     if F:   # peito claro + tufos do dorso + gola de pelo
         G.box("body", (-3.5, hip + 6, -td / 2 - 0.6), (7, 5.5, 1), "fur_light")
-        G.tufts("body", [(x, top - 1, -1) for x in (-4, -2, 0, 2, 4)], "fur_dark", (1.6, 2.4), (2.5, 3.8), (0, 0.2, 1))
-        G.tufts("body", [(R.uniform(-3, 3), y, td / 2 - 0.5) for y in (hip + 4, hip + 6.5, hip + 9, hip + 11)], "fur_dark", (1.4, 2.2), (2, 3.2), (0, -0.6, 1))
-        G.tufts("body", [(x, top - 0.6, -td / 2 + 0.6) for x in (-3, -1.2, 1.2, 3)], "fur_light", (1.6, 2.2), (2, 3), (0, -0.5, -1))
-        G.tufts("body", [(s * tw / 2, hip + y, 0) for s in (-1, 1) for y in (3, 6)], "fur", (1.4, 2), (1.6, 2.6), (0, -1, 0), 0.4)
+        G.tufts("fur", [(x, top - 1, -1) for x in (-4, -2, 0, 2, 4)], "fur_dark", (1.6, 2.4), (2.5, 3.8), (0, 0.2, 1))
+        G.tufts("fur", [(R.uniform(-3, 3), y, td / 2 - 0.5) for y in (hip + 4, hip + 6.5, hip + 9, hip + 11)], "fur_dark", (1.4, 2.2), (2, 3.2), (0, -0.6, 1))
+        G.tufts("fur", [(x, top - 0.6, -td / 2 + 0.6) for x in (-3, -1.2, 1.2, 3)], "fur_light", (1.6, 2.2), (2, 3), (0, -0.5, -1))
+        G.tufts("fur", [(s * tw / 2, hip + y, 0) for s in (-1, 1) for y in (3, 6)], "fur", (1.4, 2), (1.6, 2.6), (0, -1, 0), 0.4)
     if K:   # peitoral, abdômen marcado, cinto dourado, tanga de pelo
         for s in (-1, 1): G.box("body", (s * 3.4 - 3.2, hip + 8.5, -td / 2 - 0.8), (6.4, 4.6, 1.2), "fur_light")
         for r in range(3):
             for s in (-1, 1): G.box("body", (s * 1.6 - 1.4, hip + 1.6 + r * 2.2, -p["belly"][2] / 2 - 0.6), (2.8, 1.8, 1), "fur_light")
         G.box("waist", (-tw * 0.42, hip - 1.2, -td * 0.45), (tw * 0.84, 1.6, td * 0.9), "gold")
         for x in (-3.5, -1.2, 1.2, 3.5): G.seg("waist", (x, hip - 1.2, -td * 0.45), (x * 1.1, hip - 6, -td * 0.5 - 1), 2.2, 0.8, "mane_dark")
-        G.tufts("body", [(x, top - 3 - abs(x) * 0.3, td / 2) for x in (-5, -2.5, 0, 2.5, 5)], "mane_dark", (2.2, 3), (3, 5), (0, -0.4, 1))
+        G.tufts("fur", [(x, top - 3 - abs(x) * 0.3, td / 2) for x in (-5, -2.5, 0, 2.5, 5)], "mane_dark", (2.2, 3), (3, 5), (0, -0.4, 1))
     if X:   # costelas expostas, espinhos dorsais, corcunda, cicatrizes e placas ósseas
         G.box("body", (-tw / 2 + 2, top - 6, td / 2 - 1), (tw - 4, 6, 3), "fur_dark")                                  # corcunda
         for s in (-1, 1):
             for r in range(5):
                 y = hip + 4.5 + r * 2.1
-                G.box("body", (s * (tw / 2 + 0.2) - (0.8 if s > 0 else 0), y, -td / 2 + 1.2 + r * 0.2), (0.8, 1.0, td - 3), "bone")   # costelas
+                G.box("spines", (s * (tw / 2 + 0.2) - (0.8 if s > 0 else 0), y, -td / 2 + 1.2 + r * 0.2), (0.8, 1.0, td - 3), "bone")   # costelas
         for i in range(8):                                                                                             # espinhos dorsais
             y = top + 1 - i * 2.0; h = 7 - abs(i - 2) * 0.9; z = td / 2 + 2 + (1 if i < 3 else 0)
-            G.seg("body", (0, y, z - 2.2), (0, y + h * 0.75, z - 2.2 + h * 0.7), 1.6 - i * 0.08, 2.4 - i * 0.1, "bone")
+            G.seg("spines", (0, y, z - 2.2), (0, y + h * 0.75, z - 2.2 + h * 0.7), 1.6 - i * 0.08, 2.4 - i * 0.1, "bone")
         for s in (-1, 1): G.box("body", (s * 3.6 - 3.2, hip + 8, -td / 2 - 0.8), (6.4, 5, 1.2), "fur_dark")             # peitorais
         G.box("body", (-p["belly"][0] / 2 + 1, hip + 1.4, -p["belly"][2] / 2 - 0.5), (p["belly"][0] - 2, 4.6, 1), "bone")  # placa ventral
         G.box("waist", (-tw * 0.42, hip - 1.2, -td * 0.45), (tw * 0.84, 1.6, td * 0.9), "bone")
         for x in (-5, -2, 2, 5): G.seg("waist", (x, hip - 1.2, -td * 0.45), (x * 1.2, hip - 6.5, -td * 0.5 - 1.5), 2.4, 0.8, "fur_dark")
-        G.tufts("body", [(s * (tw / 2 - 1), y, R.uniform(-2, 2)) for s in (-1, 1) for y in (hip + 3, hip + 6)], "fur_dark", (1.6, 2.4), (2, 3), (s, -1, 0), 0.3)
+        G.tufts("fur", [(s * (tw / 2 - 1), y, R.uniform(-2, 2)) for s in (-1, 1) for y in (hip + 3, hip + 6)], "fur_dark", (1.6, 2.4), (2, 3), (s, -1, 0), 0.3)
     # ---------------- juba (Rei: densa e longa sobre ombros/pescoço; Real: espinhos flamejantes) / gola (Fera)
     G.bone("mane", "body", (0, top, 0))
     if K or X:
@@ -223,15 +224,16 @@ def build(form, slots):
             a = math.radians(360 * i / 14); x, z = math.cos(a) * (tw / 2 - 1.5), -math.sin(a) * (td / 2 - 0.3)
             o = (math.cos(a) * 0.7, -0.8, -math.sin(a) * 0.7 + 0.3); l = 3 + R.uniform(0, 1.4); w = R.uniform(1.8, 2.6)
             G.seg("mane", (x, top - 0.6, z), (x + o[0] * l, top - 0.6 + o[1] * l, z + o[2] * l), w, w * 0.85, ("fur", "fur_dark", "fur_light")[i % 3] if i % 7 else "fur_dark")
-        G.tufts("body", [(R.uniform(-3.5, 3.5), hip + R.uniform(3, 11), td / 2 - 0.3) for _ in range(8)], "fur", (1.4, 2.2), (1.8, 2.8), (0, -0.7, 1), 0.4)
+        G.tufts("fur", [(R.uniform(-3.5, 3.5), hip + R.uniform(3, 11), td / 2 - 0.3) for _ in range(8)], "fur", (1.4, 2.2), (1.8, 2.8), (0, -0.7, 1), 0.4)
     # ---------------- cabeça
     hw, hh, hd = p["head"]; sw, shh, sd = p["snout"]; ny = top - (0.5 if not X else 1.2); nz = -td * 0.2 - (1.0 if X else 0)
     G.bone("head", "body", (0, ny, nz), (-p["hunch"] + (-6 if X else -2), 0, 0))
     hz0 = nz - hd + 1.5; hy0 = ny + 0.5
+    G.bone("snout", "head", (0, hy0 + 1, hz0)); G.bone("horns", "head", (0, hy0 + hh, hz0 + 2)); G.bone("fur_h", "head", (0, hy0 + hh / 2, hz0 + 1)); G.bone("evo_h", "fur_h", (0, hy0 + hh, hz0 + 1))
     G.box("head", (-hw / 2, hy0, hz0), (hw, hh, hd), "scar" if X else "fur")
-    G.box("head", (-sw / 2, hy0 + 0.3, hz0 - sd), (sw, shh - (0.6 if X else 0), sd), "fur_light" if not X else "fur")                  # focinho
+    G.box("snout", (-sw / 2, hy0 + 0.3, hz0 - sd), (sw, shh - (0.6 if X else 0), sd), "fur_light" if not X else "fur")                  # focinho
     stop = hy0 + 0.3 + shh - (0.6 if X else 0); ey0 = stop + 0.3                                                                       # topo do focinho / olhos acima dele
-    G.box("head", (-sw * 0.25, stop - 1.0, hz0 - sd - 0.4), (sw * 0.5, 1.1, 1.0), "skin")                                               # nariz
+    G.box("snout", (-sw * 0.25, stop - 1.0, hz0 - sd - 0.4), (sw * 0.5, 1.1, 1.0), "skin")                                               # nariz
     eyes = [(-1, ey0, 1.7, 1.0), (1, ey0, 1.7, 1.0)]
     if X: eyes += [(-1, ey0 + 1.3, 1.1, 0.7), (1, ey0 + 1.3, 1.1, 0.7)]                                                                # 4 olhos
     G.box("head", (-hw / 2 - 0.2, eyes[-1][1] + eyes[-1][3] + 0.1, hz0 - 0.6), (hw + 0.4, 1.0, 1.0), "fur_dark")                     # sobrancelha
@@ -244,14 +246,14 @@ def build(form, slots):
     nt = 2 if F else (3 if K else 5)
     for s in (-1, 1):
         for i in range(nt):
-            z = tz0 + (tz1 - tz0) * (i + 0.5) / nt; G.box("head", (s * (sw / 2 - 0.5) - 0.35, hy0 - 0.7, z - 0.35), (0.7, 1.0, 0.7), "teeth")
+            z = tz0 + (tz1 - tz0) * (i + 0.5) / nt; G.box("snout", (s * (sw / 2 - 0.5) - 0.35, hy0 - 0.7, z - 0.35), (0.7, 1.0, 0.7), "teeth")
         fl = 2.4 if F else (3.2 if K else 3.4)
-        G.seg("head", (s * (sw / 2 - 0.7), hy0 + 0.4, tz0 + 0.5), (s * (sw / 2 - 0.5), hy0 + 0.4 - fl, tz0 + 0.1), 0.9, 0.9, "teeth")       # presa superior
+        G.seg("snout", (s * (sw / 2 - 0.7), hy0 + 0.4, tz0 + 0.5), (s * (sw / 2 - 0.5), hy0 + 0.4 - fl, tz0 + 0.1), 0.9, 0.9, "teeth")       # presa superior
         if X:   # 4 presas: as de baixo saem do focinho para fora e para baixo (javali) — mais 2 na mandíbula
-            G.seg("head", (s * (sw / 2), hy0 + 1.2, tz0 + 2.5), (s * (sw / 2 + 2.2), hy0 - 2.6, tz0 + 0.8), 1.2, 1.2, "bone")
-            G.seg("head", (s * (sw / 2 + 2.2), hy0 - 2.6, tz0 + 0.8), (s * (sw / 2 + 2.0), hy0 - 4.2, tz0 - 0.6), 0.9, 0.9, "bone")
+            G.seg("snout", (s * (sw / 2), hy0 + 1.2, tz0 + 2.5), (s * (sw / 2 + 2.2), hy0 - 2.6, tz0 + 0.8), 1.2, 1.2, "bone")
+            G.seg("snout", (s * (sw / 2 + 2.2), hy0 - 2.6, tz0 + 0.8), (s * (sw / 2 + 2.0), hy0 - 4.2, tz0 - 0.6), 0.9, 0.9, "bone")
     # mandíbula (osso próprio — abre ao respirar/atacar)
-    G.bone("jaw", "head", (0, hy0 + 0.2, hz0 + 0.5))
+    G.bone("jaw", "snout", (0, hy0 + 0.2, hz0 + 0.5))
     jl = sd + 0.8 - (0.4 if F else 0)
     G.box("jaw", (-sw / 2 + 0.3, hy0 - 1.4, hz0 - jl + 0.4), (sw - 0.6, 1.5, jl), "fur_light" if not X else "fur_dark")
     G.box("jaw", (-sw / 2 + 0.6, hy0 + 0.1, hz0 - jl + 0.6), (sw - 1.2, 0.3, jl - 0.6), "mouth")
@@ -279,12 +281,12 @@ def build(form, slots):
         for s in (-1, 1):
             if K: pts = [(s * 2.6, hy0 + hh - 0.6, hz0 + 2.2), (s * 4.4, hy0 + hh + 2.0, hz0 + 3.2), (s * 5.4, hy0 + hh + 3.6, hz0 + 5.6), (s * 5.2, hy0 + hh + 3.4, hz0 + 8.0)]; ws = [1.8, 1.4, 1.0]
             else: pts = [(s * 3.0, hy0 + hh - 0.8, hz0 + 2.8), (s * 6.0, hy0 + hh + 1.4, hz0 + 4.2), (s * 8.0, hy0 + hh + 4.6, hz0 + 3.0), (s * 8.4, hy0 + hh + 7.2, hz0 + 0.4), (s * 7.8, hy0 + hh + 8.6, hz0 - 1.6)]; ws = [2.4, 2.0, 1.6, 1.0]
-            for i in range(len(pts) - 1): G.seg("head", pts[i], pts[i + 1], ws[i], ws[i], "horn")
+            for i in range(len(pts) - 1): G.seg("horns", pts[i], pts[i + 1], ws[i], ws[i], "horn")
     # juba ao redor do rosto (Rei: leão; Real: coroa de espinhos flamejantes); Fera: bochechas peludas
     if F:
-        G.tufts("head", [(s * hw / 2, hy0 + 1.2 + k * 1.4, hz0 + 1.5) for s in (-1, 1) for k in range(3)], "fur_light", (1.2, 1.8), (2, 3), (0, -0.5, 0.4), 0.5)
-        for s in (-1, 1): G.tufts("head", [(s * hw / 2, hy0 + 1.6 + k * 1.4, hz0 + 2) for k in range(2)], "fur", (1.2, 1.6), (1.6, 2.4), (s, -0.4, 0.3), 0.3)
-        G.tufts("head", [(x, hy0 + hh, hz0 + hd - 1) for x in (-1.5, 0, 1.5)], "fur_dark", (1.2, 1.8), (2, 3), (0, 0.4, 1), 0.3)
+        G.tufts("fur_h", [(s * hw / 2, hy0 + 1.2 + k * 1.4, hz0 + 1.5) for s in (-1, 1) for k in range(3)], "fur_light", (1.2, 1.8), (2, 3), (0, -0.5, 0.4), 0.5)
+        for s in (-1, 1): G.tufts("fur_h", [(s * hw / 2, hy0 + 1.6 + k * 1.4, hz0 + 2) for k in range(2)], "fur", (1.2, 1.6), (1.6, 2.4), (s, -0.4, 0.3), 0.3)
+        G.tufts("fur_h", [(x, hy0 + hh, hz0 + hd - 1) for x in (-1.5, 0, 1.5)], "fur_dark", (1.2, 1.8), (2, 3), (0, 0.4, 1), 0.3)
     else:
         n = 18 if K else 16; rx, ry = hw / 2 + 0.8, hh / 2 + 1.2; cy = hy0 + hh / 2
         for i in range(n):
@@ -292,9 +294,9 @@ def build(form, slots):
             x, y = math.cos(a) * rx, cy + math.sin(a) * ry; z = hz0 + 1.6
             l = (4.5 if K else 5) + R.uniform(-0.8, 1.6); o = (math.cos(a), math.sin(a) * 0.9 + (-0.4 if K else 0.4), 0.55)
             m = ("mane", "mane_dark")[i % 2] if K else ("mane" if i % 3 else "mane_dark")
-            G.seg("head", (x * 0.8, y, z), (x * 0.8 + o[0] * l, y + o[1] * l, z + o[2] * l), R.uniform(2.0, 2.8), 1.8, m)
-            if X and i % 2 == 0: G.seg("head", (x * 0.8 + o[0] * l, y + o[1] * l, z + o[2] * l), (x * 0.8 + o[0] * (l + 2.6), y + o[1] * (l + 2.6), z + o[2] * (l + 2.6)), 0.8, 0.8, "bone")
-        G.tufts("head", [(x, hy0 + hh, hz0 + hd * 0.6) for x in (-2.4, -0.8, 0.8, 2.4)], "mane" if K else "mane", (1.8, 2.6), (3, 5), (0, 0.6, 1), 0.3)
+            G.seg("fur_h", (x * 0.8, y, z), (x * 0.8 + o[0] * l, y + o[1] * l, z + o[2] * l), R.uniform(2.0, 2.8), 1.8, m)
+            if X and i % 2 == 0: G.seg("fur_h", (x * 0.8 + o[0] * l, y + o[1] * l, z + o[2] * l), (x * 0.8 + o[0] * (l + 2.6), y + o[1] * (l + 2.6), z + o[2] * (l + 2.6)), 0.8, 0.8, "bone")
+        G.tufts("fur_h", [(x, hy0 + hh, hz0 + hd * 0.6) for x in (-2.4, -0.8, 0.8, 2.4)], "mane" if K else "mane", (1.8, 2.6), (3, 5), (0, 0.6, 1), 0.3)
     # ---------------- braços
     sx, sy = p["sh"]; (uw, ul), (fw, fl), (hw2, hh2, hd2) = p["up"], p["fore"], p["hand"]; cw, cl = p["claw"]
     arm_rot = -p["hunch"] - (14 if F else (8 if K else 18))
@@ -319,19 +321,19 @@ def build(form, slots):
             G.seg(nm, (elbow[0], elbow[1], 1.6), (elbow[0] + s * 0.4, elbow[1] + 0.6, 5.2), 1.2, 1.2, "bone")                           # espinho do cotovelo
             for k in range(3): G.seg(nm, (x + s * fw / 2, elbow[1] - 1.2 - k * 2.4, 0), (x + s * (fw / 2 + 2.2), elbow[1] - k * 2.4, 0.8), 0.8, 0.8, "bone")
             G.box(nm, (wrist[0] - fw / 2 - 0.3, wrist[1] + 0.6, -fw / 2 - 0.3), (fw + 0.6, 1.4, fw + 0.6), "bone")
-        # garras (longas; Real = lâminas)
-        n = p["nclaw"]
+        # garras (longas; Real = lâminas) — osso próprio (surgem na transição)
+        n = p["nclaw"]; cb = G.bone("claws_l" if s > 0 else "claws_r", nm, wrist)
         for k in range(n):
             cx = wrist[0] + s * 0 + (k - (n - 1) / 2) * (hw2 - 1) / (n - 1) * (1 if k < n - 1 else 1)
             cz = wrist[2] - hd2 / 2 + 0.6
             if k == n - 1: cx, cz = wrist[0] - s * (hw2 / 2 - 0.4), wrist[2] + 0.2      # polegar (lado de dentro)
             b0 = (cx, wrist[1] - hh2 + 0.4, cz); L = cl * (0.6 if k == n - 1 else 1)
             if X:
-                G.seg(nm, b0, (cx, b0[1] - L, cz - L * 0.35), cw, 0.6, "claw")
+                G.seg(cb, b0, (cx, b0[1] - L, cz - L * 0.35), cw, 0.6, "claw")
             elif K:
-                mid = (cx, b0[1] - L * 0.6, cz - L * 0.25); G.seg(nm, b0, mid, cw * 1.1, cw * 1.1, "claw"); G.seg(nm, mid, (cx, mid[1] - L * 0.45, mid[2] - L * 0.35), cw * 0.8, cw * 0.8, "claw")
+                mid = (cx, b0[1] - L * 0.6, cz - L * 0.25); G.seg(cb, b0, mid, cw * 1.1, cw * 1.1, "claw"); G.seg(cb, mid, (cx, mid[1] - L * 0.45, mid[2] - L * 0.35), cw * 0.8, cw * 0.8, "claw")
             else:
-                G.seg(nm, b0, (cx, b0[1] - L, cz - L * 0.4), cw, cw, "claw")
+                G.seg(cb, b0, (cx, b0[1] - L, cz - L * 0.4), cw, cw, "claw")
         G.bone(it, nm, (wrist[0], wrist[1] - hh2 / 2, wrist[2] - 1))
     # ---------------- pernas digitígradas (joelho para a frente, jarrete para trás, apoio nos dedos)
     lw, sw2, mw = p["leg"]; pw, ph, pd = p["paw"]
@@ -342,8 +344,9 @@ def build(form, slots):
         G.seg(nm, knee, hock, sw2, sw2, "fur" if F else "fur_dark" if X else "fur")
         G.seg(nm, hock, ball, mw, mw, "fur_dark")
         G.box(nm, (x - pw / 2, 0, -pd + 0.6), (pw, ph, pd), "fur_dark" if not X else "skin")
+        tb = G.bone("toes_l" if s > 0 else "toes_r", nm, (x, 0, -pd + 0.6))
         for k in range(3):
-            tx = x + (k - 1) * (pw / 3); G.seg(nm, (tx, ph * 0.6, -pd + 0.8), (tx, 0.0, -pd - (1.2 if F else 1.6 if K else 2.2)), 0.7 if F else 0.9, 0.7 if F else 0.9, "claw")
+            tx = x + (k - 1) * (pw / 3); G.seg(tb, (tx, ph * 0.6, -pd + 0.8), (tx, 0.0, -pd - (1.2 if F else 1.6 if K else 2.2)), 0.7 if F else 0.9, 0.7 if F else 0.9, "claw")
         if F: G.tufts(nm, [(x + s * lw / 2, hip * 0.8, 0), (x, hip * 0.7, lw / 2), (x + s * sw2 / 2, hip * 0.42, 1)], "fur_dark", (1.4, 2), (2, 3), (s * 0.6, -0.6, 0.6), 0.3)
         if K:
             G.box(nm, (x - lw / 2 - 0.3, hip - 1.8, -lw / 2 - 0.6), (lw + 0.6, 2, lw + 1.2), "plate")
@@ -469,6 +472,8 @@ def height(geo):
     return max(ys)
 
 def main():
+    """10.x: a fiação/animações agora são de tools/beast_species.py (3 espécies x 3 formas, transições). Este arquivo fornece o leão."""
+    import beast_species; beast_species.main(); return
     H = {}; info = {}
     for f in FORMS:
         tex, slots = build_texture(f); tex.save(os.path.join(RP, f"textures/entity/etheria_beastform_{f}.png"))

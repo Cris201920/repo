@@ -8,7 +8,7 @@ import { WGEN } from "../data/wgen.gen.js";
 import { DUNGEONS, DG_LOOT } from "../data/dungeons.gen.js";
 import { SETTLEMENT_LIST } from "../data/factions.js";
 import { isProtectedPos } from "./arenas.js";
-import { holdRegion, placeFileAsync, enqueue, clampOrigin, placerBusy, structureSize, pickFarSite } from "./placer.js";
+import { holdRegion, placeFileAsync, enqueue, clampOrigin, placerBusy, structureSize, pickFarSite, underpinBox } from "./placer.js";
 import { inCombat } from "./combat.js";
 import { settlementInfo } from "./settlements.js";
 import { tempestInfo } from "./tempest.js";
@@ -93,6 +93,8 @@ export function placeWgen(dim, key, anchor, cb, opts = {}) {
         if (!f || f.typeId === "minecraft:air") { console.warn(`[Etheria] estrutura ${key}: piso não encontrado após colocar`); return fin({ ok: false, err: "piso não encontrado após a colocação" }); }
         const rec = records(); rec.push({ k: key, d: dim.id, x: o.x + (sx >> 1), z: o.z + (sz >> 1), y: o.y, sep: def.sep, sx, sz }); wr(REC, trimRec(rec));
         const loot = fillChests(dim, key, o), mobs = (opts.noMobs || def.manual) ? 0 : spawnMobs(dim, key, o);
+        // auditoria das cidades: colunas da base suspensas (borda em declive) recebem calço até o chão real (reinos aéreos: não)
+        if (!def.realm && def.flat < 99) { try { underpinBox(dim, o.x, o.y, o.z, sx, sz, "minecraft:stone_bricks"); } catch { /* ignore */ } }
         fin({ ok: true, at: o, center: { x: o.x + (sx >> 1), y: o.y + def.floor, z: o.z + (sz >> 1) }, entry: { x: o.x + def.entry[0] + 0.5, y: o.y + def.entry[1], z: o.z + def.entry[2] + 0.5 }, chests: loot.ok, chestsFailed: loot.bad, mobs });
       }, { instant: !!opts.instant });
     }, 600, !!opts.auto);
@@ -117,22 +119,27 @@ export function groundAt(dim, x, z) {
 }
 /** analisa o local; devolve {ok, y, why} */
 export function checkSite(dim, x, z, key) {
-  const def = WGEN[key], [sx, , sz] = def.size, rx = Math.floor(sx * 0.38), rz = Math.floor(sz * 0.38), re = new RegExp(def.ground);
-  let lo = 1e9, hi = -1e9, wet = 0, good = 0, n = 0, yc;
-  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
-    const px = x + Math.round(i * rx / 2), pz = z + Math.round(j * rz / 2), b = groundAt(dim, px, pz);
+  // auditoria das cidades: antes só 76% da pegada era amostrada (i,j em ±0,38 do tamanho) e a altura era a do CENTRO (um buraco/morrinho no
+  // centro afundava/levantava tudo); agora a grade 7x7 cobre a pegada INTEIRA (bordas incluídas), a altura é a MEDIANA e o desnível abaixo
+  // dela não pode passar da fundação própria da estrutura (def.floor camadas sob o piso) nem acima dela do limite def.flat.
+  const def = WGEN[key], [sx, , sz] = def.size, rx = (sx >> 1) - 1, rz = (sz >> 1) - 1, re = new RegExp(def.ground);
+  let wet = 0, good = 0, n = 0; const ys = [];
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const px = x + Math.round(i * rx / 3), pz = z + Math.round(j * rz / 3), b = groundAt(dim, px, pz);
     if (!b) return { ok: false, why: "chunk não carregado" };
     n++;
     if (b.isLiquid || /water|lava|ice/.test(b.typeId)) { wet++; continue; }
-    const y = b.location.y; lo = Math.min(lo, y); hi = Math.max(hi, y);
+    ys.push(b.location.y);
     if (re.test(b.typeId)) good++;
-    if (i === 0 && j === 0) yc = y;
   }
   if (wet > n * 0.12 && !def.near) return { ok: false, why: "água sob a pegada" };
   if (wet > n * 0.4) return { ok: false, why: "água demais" };
+  if (!ys.length) return { ok: false, why: "sem solo" };
+  ys.sort((a, b) => a - b);
+  const lo = ys[0], hi = ys[ys.length - 1], yc = ys[ys.length >> 1];
   if (hi - lo > def.flat) return { ok: false, why: `terreno irregular (${hi - lo} > ${def.flat})` };
+  if (yc - lo > Math.max(2, def.floor + 2) && def.flat < 99) return { ok: false, why: `vala sob a pegada (${yc - lo} > fundação ${def.floor})` };
   if (good < n * 0.5) return { ok: false, why: "solo incompatível com o bioma/facção" };
-  if (yc === undefined) return { ok: false, why: "centro sem solo" };
   if (def.near) {                                          // lagartos: pântano — exige água/lama perto
     const nr = new RegExp(def.near); let hit = false;
     for (let a = 0; a < 16 && !hit; a++) { const d = 18 + (a % 3) * 10, b = groundAt(dim, Math.round(x + d * Math.cos(a * 0.39)), Math.round(z + d * Math.sin(a * 0.39))); if (b && nr.test(b.typeId)) hit = true; }

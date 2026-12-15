@@ -1,21 +1,41 @@
 // systems/settlements.js - TERRITÓRIOS do mundo vivo: Dwargon, Cidadela Carmesim, Acampamento da Horda e Santuário do Mestre.
-// Cada território: (1) escolhe um terreno plano (sem água) na distância/ângulo definidos em data/factions.js; (2) quando um jogador chega perto,
-// constrói a vila proceduralmente com poucos comandos "fill" por tick (leve para celular) com tickingarea só durante a obra;
-// (3) gera os NPCs do território e repõe os que sumiram (com espera); (4) Tempest recebe os NPCs extras sobre a cidade já importada.
-// Estado persistente na propriedade dinâmica do mundo. Nada aqui apaga estruturas antigas fora da área da vila.
+// v2 (cidades reconstruídas; auditoria em docs/auditoria_cidades.md):
+//  (1) LOCAL: candidatos em volta do ponto de data/factions.js (distância/ângulo); descarta, sem ler blocos, os que colidem com Tempest,
+//      outras cidades, estruturas do worldgen e arenas; os demais são LEVANTADOS (chão sem folhas/troncos, topo com árvores, água e blocos
+//      artificiais numa grade de 2 em 2 blocos sobre a pegada inteira + margem) com a área presa pelo núcleo placer.js (fila única, sem
+//      estourar o limite de tickingareas). Rejeita água, lava, morro íngreme e construções existentes; fica com o melhor.
+//  (2) PLANO: systems/citygen.js (puro e determinístico) a partir do levantamento salvo -> ruas em grafo com degrau <= 1, lotes sem
+//      sobreposição, fundação até o chão real e limpeza até o topo real, muralha/portões/torres, distritos e identidade por estilo.
+//  (3) OBRA: comandos fill com orçamento de BLOCOS e de comandos por tick; antes de cada comando confere se os chunks dele estão
+//      carregados (senão ESPERA e pede a área de novo, nunca pula); progresso salvo (retoma depois de reiniciar sem duplicar: todas as
+//      operações são idempotentes e a ordem é a mesma); comando que falha é repetido e só então registrado.
+//  (4) VERIFICAÇÃO: cada coluna de fundação é conferida no mundo real (o levantamento é de 2 em 2 blocos) e completada até o chão;
+//      o piso é amostrado; faltou algo -> uma nova passada completa (idempotente). Só então built = 1.
+//  (5) NPCs em pontos do plano (rua livre perto do prédio do papel, guarda no portão), conferidos (chão + 2 de ar) antes de nascer.
+// Mundos antigos: cidade v1 já construída continua como está (nada é apagado); v1 incompleta é concluída com o gerador novo no mesmo lugar;
+// "!aldeia refazer <id>" reconstrói no mesmo lugar com o gerador novo.
 import { world, system } from "@minecraft/server";
-import { SETTLEMENTS, SETTLEMENT_LIST, TEMPEST_EXTRA, FACTIONS } from "../data/factions.js";
+import { SETTLEMENT_LIST, TEMPEST_EXTRA, FACTIONS } from "../data/factions.js";
 import { tempestInfo } from "./tempest.js";
 import { say } from "../core/utils.js";
 import { ADMIN_TAG } from "../config.js";
+import { enqueue, holdRegion, heightRange } from "./placer.js";
+import { wgRecords } from "./worldgen.js";
+import { isProtectedPos } from "./arenas.js";
+import { CITY_VER, planCity, toJobs, samplePoints, makeSurvey, encodeSurvey, decodeSurvey, scoreSite, extentOf, seedOf, styleOf } from "./citygen.js";
 
-const KEY = "etheria:settle";
-const AREA = "etheria_st";
-const BUILD_NEAR = 100, SPAWN_NEAR = 70, PER_TICK = 10, RESPAWN_CD = 6000, ORC_CD = 12000;
-const OFFS = [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60], [100, 100], [-100, -100], [100, -100], [-100, 100]];
+const KEY = "etheria:settle", SKEY = (id) => `etheria:settle_s_${id}`;
+const LEGACY_AREA = "etheria_st";
+const BUILD_NEAR = 128, SPAWN_NEAR = 80, RESPAWN_CD = 6000, ORC_CD = 12000;
+export const CITY = { blocksPerTick: 6000, cmdsPerTick: 16, fastBlocks: 24000, fastCmds: 64, surveyPerTick: 220, verifyPerTick: 300, saveEvery: 30, retry: 3 };
+// candidatos (dx, dz) em volta do ponto base: o próprio, anel de 70 e anel de 150
+const OFFS = [[0, 0]];
+for (const r of [70, 150]) for (let a = 0; a < 8; a++) OFFS.push([Math.round(Math.cos(a * Math.PI / 4) * r), Math.round(Math.sin(a * Math.PI / 4) * r)]);
 
-let S = null, searching = false, building = false, tick = 0;
-const cd = new Map();     // `${id}` -> último respawn (tick)
+let S = null, busy = false, tick = 0;
+const cd = new Map();
+export const cityStats = { surveys: 0, jobs: 0, cmds: 0, blocks: 0, fails: 0, waits: 0, rehold: 0, underpin: 0, repairs: 0, maxTickBlocks: 0, maxTickCmds: 0, log: [] };
+const logc = (m) => { cityStats.log.push(m); if (cityStats.log.length > 40) cityStats.log.shift(); };
 
 function load() {
   if (S) return S;
@@ -25,167 +45,180 @@ function load() {
 }
 function save() { try { world.setDynamicProperty(KEY, JSON.stringify(S)); } catch { /* ignore */ } }
 const ow = () => world.getDimension("minecraft:overworld");
-// Um comando "fill" que não muda nenhum bloco (ex.: ar sobre ar) tem successCount 0 mas NÃO é erro.
-// Antes isso contava como falha e o laço tentava de novo 40 vezes por comando, deixando a cidade quase parada.
-// Agora só exceção conta como falha.
 function cmd(dim, c) { try { dim.runCommand(c); return true; } catch { return false; } }
 function blockAt(dim, x, y, z) { try { return dim.getBlock({ x, y, z }); } catch { return undefined; } }
+const isV2 = (s) => s?.ver === CITY_VER;
 
-function loadArea(dim, x, z, done, give = 160, rad = 3) {
-  cmd(dim, `tickingarea remove ${AREA}`);
-  const ok = cmd(dim, `tickingarea add circle ${Math.round(x)} 64 ${Math.round(z)} ${rad} ${AREA}`);
-  let t = 0;
-  const h = system.runInterval(() => {
-    t += 5;
-    const b = blockAt(dim, Math.round(x), 64, Math.round(z));
-    if (b || t >= give) { system.clearRun(h); done(!!b); }
-  }, 5);
-  return ok;
+/** v1: ponto de entrada da praça (mantido para cidades antigas) */
+export function entryOf(def, q) {
+  if (isV2(q) && q.entry) return { x: q.x + q.entry.x + 0.5, y: q.entry.y, z: q.z + q.entry.z + 0.5, yaw: q.entry.yaw };
+  return { x: q.x + 0.5, y: q.y + 1, z: q.z + (def.style === "hermit" ? 5 : 8) + 0.5, yaw: 180 };
 }
-const freeArea = (dim) => cmd(dim, `tickingarea remove ${AREA}`);
-
-/** Ponto de entrada SEGURO de uma cidade procedural: a praça ao sul do centro (o centro tem o mastro da bandeira / a fogueira; o Santuário tem o anel de pilares a 8 blocos).
- *  Pés em y+1 sobre o piso (y), olhando para o centro (yaw 180 = norte). */
-export function entryOf(def, q) { return { x: q.x + 0.5, y: q.y + 1, z: q.z + (def.style === "hermit" ? 5 : 8) + 0.5, yaw: 180 }; }
-function entryValid(dim, def, q) {
-  const e = entryOf(def, q), bx = Math.floor(e.x), by = Math.floor(e.y), bz = Math.floor(e.z);
-  const g = blockAt(dim, bx, by - 1, bz), f = blockAt(dim, bx, by, bz), h = blockAt(dim, bx, by + 1, bz);
-  return !!(g && !g.isAir && !g.isLiquid && f && f.isAir && h && h.isAir);
-}
+function standOk(dim, x, y, z) { const g = blockAt(dim, x, y - 1, z), a = blockAt(dim, x, y, z), b = blockAt(dim, x, y + 1, z); return !!(g && a && b && !g.isAir && !g.isLiquid && a.isAir && b.isAir); }
+function entryValid(dim, def, q) { const e = entryOf(def, q); return standOk(dim, Math.floor(e.x), Math.floor(e.y), Math.floor(e.z)); }
 
 export function settlementInfo(id) { const s = load()[id]; return s?.x !== undefined ? { x: s.x, y: s.y, z: s.z, built: !!s.built } : null; }
 
-// ------------------------------------------------------------ escolha do local
-function sample(dim, cx, cz, r) {
-  const hs = []; let wet = false;
-  for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r]]) {
-    let b; try { b = dim.getTopmostBlock({ x: cx + dx, z: cz + dz }); } catch { b = undefined; }
-    if (!b) return null;
-    const id = b.typeId; if (id.includes("water") || id.includes("lava") || id.includes("ice")) wet = true;
-    hs.push(b.location.y);
-  }
-  const mn = Math.min(...hs), mx = Math.max(...hs);
-  return { wet, range: mx - mn, y: Math.round(hs.slice().sort((a, b) => a - b)[Math.floor(hs.length / 2)]) };
+// ------------------------------------------------------------ levantamento do terreno
+const SOFT = /leaves|log|wood|vine|snow_layer|bamboo|cactus|mushroom|azalea|moss_carpet|tall|short_grass|^minecraft:grass$|fern|flower|petals|dead_bush|sugar_cane|kelp|seagrass|waterlily|lily_pad|sapling|berry|propagule|roots$|torch|lantern/;
+const ART = /planks|bricks|cobblestone|glass|wool|concrete|terracotta|chest|barrel|fence|door|slab|stairs|quartz|polished|chiseled|lantern|bookshelf|crafting|furnace|carpet|_wall$|bed$|smooth_stone|hay_block/;
+/** lê uma coluna: g = chão (sem folhas/troncos/plantas), t = topo (com árvores), wet, art */
+function readColumn(dim, x, z) {
+  let b; try { b = dim.getTopmostBlock({ x, z }); } catch { return null; }
+  const hr = heightRange(dim);
+  if (!b) return { g: hr.min, t: hr.min, wet: false, art: false };
+  const t = b.location.y; let n = 0;
+  while (b && SOFT.test(b.typeId) && n++ < 40) { const nb = blockAt(dim, x, b.location.y - 1, z); if (!nb) return null; b = nb; while (b && b.isAir && n++ < 40) b = blockAt(dim, x, b.location.y - 1, z); }
+  if (!b) return null;
+  const id = b.typeId, wet = !!b.isLiquid || /water|lava|ice/.test(id);
+  return { g: b.location.y, t, wet, art: ART.test(id) };
 }
-function findSite(def, done) {
-  if (searching) return; searching = true;
+/** levanta a grade inteira do plano em lotes (orçamento por tick); cb(S|null) */
+function survey(dim, def, cx, cz, cb, perTick = CITY.surveyPerTick) {
+  const pts = samplePoints(def), reads = new Array(pts.length); let i = 0, miss = 0;
+  const h = system.runInterval(() => {
+    for (let n = 0; n < perTick && i < pts.length; n++, i++) {
+      const r = readColumn(dim, cx + pts[i][0], cz + pts[i][1]);
+      if (!r) { if (++miss > 40) { system.clearRun(h); return cb(null); } i--; break; }   // chunk ainda não pronto: tenta no próximo tick
+      reads[i] = r;
+    }
+    if (i >= pts.length) { system.clearRun(h); cityStats.surveys++; cb(makeSurvey(def, reads)); }
+  }, 1);
+}
+
+// ------------------------------------------------------------ conflitos (sem ler blocos)
+function conflictOf(def, x, z) {
+  const E = extentOf(def);
+  try { const t = tempestInfo(); if (t && Math.hypot(x - (t.x - 32), z - (t.z - 32)) < 140 + E) return "Tempest"; } catch { /* ignore */ }
+  const st = load();
+  for (const o of SETTLEMENT_LIST) { if (o.id === def.id) continue; const s = st[o.id]; if (s?.x !== undefined && Math.hypot(x - s.x, z - s.z) < E + extentOf(o) + 24) return o.name; }
+  try { for (const r of wgRecords()) { if (r.d !== "minecraft:overworld") continue; if (Math.hypot(x - r.x, z - r.z) < E + Math.max(r.sx ?? 64, r.sz ?? 64) / 2 + 16) return `estrutura ${r.k}`; } } catch { /* ignore */ }
+  try { const dim = ow(); for (const [a, b] of [[0, 0], [E, E], [-E, E], [E, -E], [-E, -E], [0, E], [0, -E], [E, 0], [-E, 0]]) if (isProtectedPos(dim, x + a, 70, z + b)) return "arena"; } catch { /* ignore */ }
+  return null;
+}
+
+// ------------------------------------------------------------ escolha do local (um trabalho na fila do placer por candidato)
+function findSite(def, done, opts = {}) {
   const dim = ow(); let sp; try { sp = world.getDefaultSpawnLocation(); } catch { sp = { x: 0, z: 0 }; }
   const a = def.angle * Math.PI / 180, bx = sp.x + Math.cos(a) * def.dist, bz = sp.z + Math.sin(a) * def.dist;
-  let i = 0, best = null;
-  const finish = () => { freeArea(dim); searching = false; done(best); };
+  const E = extentOf(def);
+  const cands = opts.at ? [[opts.at.x, opts.at.z]] : OFFS.map(([dx, dz]) => [Math.round(bx + dx), Math.round(bz + dz)]).filter(([x, z]) => !conflictOf(def, x, z));
+  let best = null, i = 0;
+  const finish = () => done(best);
   const next = () => {
-    if (i >= OFFS.length) return finish();
-    const c = { x: Math.round(bx + OFFS[i][0]), z: Math.round(bz + OFFS[i][1]) }; i++;
-    loadArea(dim, c.x, c.z, (ok) => {
-      const r = ok ? sample(dim, c.x, c.z, def.radius + 2) : null;
-      if (r && !r.wet) {
-        if (!best || r.range < best.range) best = { x: c.x, z: c.z, y: r.y, range: r.range };
-        if (r.range <= 3) return finish();
-      }
-      system.runTimeout(next, 5);
-    }, 120, 2);
+    if (i >= cands.length) return finish();
+    const [x, z] = cands[i++];
+    enqueue((release) => holdRegion(dim, x - E, z - E, 2 * E + 1, 2 * E + 1, (ok, why, rel) => {
+      const end = (stop) => { rel(); release(); if (stop) finish(); else system.runTimeout(next, 2); };
+      if (!ok) { logc(`${def.id}: candidato ${x},${z} sem carregar (${why})`); return end(false); }
+      survey(dim, def, x, z, (Sv) => {
+        if (!Sv) return end(false);
+        const sc = scoreSite(def, Sv);
+        if (opts.at) { sc.ok = true; sc.why = null; }   // refazer/concluir no mesmo lugar: aceita
+        logc(`${def.id}: ${x},${z} nota ${sc.score.toFixed(1)} ${sc.ok ? "ok" : sc.why}`);
+        if (!best || (sc.ok && !best.ok) || (sc.ok === best.ok && sc.score < best.score)) best = { x, z, y: sc.y0, ok: sc.ok, score: sc.score, why: sc.why, S: Sv };
+        end(sc.ok && sc.score < 6);
+      });
+    }, 600));
   };
   next();
 }
 
-// ------------------------------------------------------------ plantas (comandos fill relativos ao centro; y=0 é o piso da vila)
-const PAL = {
-  dwarf: { base: "stone", floor: "polished_deepslate", plaza: "deepslate_bricks", wall: "deepslate_bricks", trim: "polished_blackstone_bricks", roof: "dark_oak_planks", glass: "glass_pane", light: "lantern", banner: "orange_wool", wood: "dark_oak_planks", fence: "dark_oak_fence", core: "blast_furnace" },
-  guy: { base: "blackstone", floor: "polished_blackstone_bricks", plaza: "red_nether_bricks", wall: "polished_blackstone_bricks", trim: "red_nether_bricks", roof: "nether_bricks", glass: "glass_pane", light: "soul_lantern", banner: "red_wool", wood: "crimson_planks", fence: "nether_brick_fence", core: "blast_furnace" },
-  orc: { base: "coarse_dirt", floor: "coarse_dirt", plaza: "gravel", wall: "spruce_log", trim: "stripped_spruce_log", roof: "hay_block", glass: "spruce_planks", light: "lantern", banner: "green_wool", wood: "spruce_planks", fence: "spruce_fence", core: "campfire" },
-  hermit: { base: "stone", floor: "mossy_stone_bricks", plaza: "smooth_stone", wall: "mossy_stone_bricks", trim: "quartz_pillar", roof: "quartz_block", glass: "glass_pane", light: "sea_lantern", banner: "purple_wool", wood: "birch_planks", fence: "birch_fence", core: "chiseled_quartz_block" },
-};
-
-function plan(def) {
-  const P = PAL[def.style] ?? PAL.dwarf, R = def.radius, out = [];
-  const box = (x1, y1, z1, x2, y2, z2, blk, mode = "") => out.push({ a: [x1, y1, z1], b: [x2, y2, z2], blk, mode });
-  const one = (x, y, z, blk) => box(x, y, z, x, y, z, blk);
-  const house = (cx, cz, hw, hd, h, door) => {         // casa oca com porta virada para `door` ('n','s','e','w'), janelas e telhado em pirâmide
-    box(cx - hw, 1, cz - hd, cx + hw, h, cz + hd, P.wall, "hollow");
-    box(cx - hw, 1, cz - hd, cx - hw, 1, cz + hd, P.trim); box(cx + hw, 1, cz - hd, cx + hw, 1, cz + hd, P.trim);
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(cx + sx * hw, 1, cz + sz * hd, cx + sx * hw, h, cz + sz * hd, P.trim);
-    const dx = door === "e" ? hw : door === "w" ? -hw : 0, dz = door === "s" ? hd : door === "n" ? -hd : 0;
-    if (dx) box(cx + dx, 1, cz, cx + dx, 2, cz, "air"); else box(cx, 1, cz + dz, cx, 2, cz + dz, "air");
-    for (const o of [-2, 2]) {
-      if (door !== "n") one(cx + o, 3, cz - hd, P.glass); if (door !== "s") one(cx + o, 3, cz + hd, P.glass);
-    }
-    for (let k = 0; k < 4 && hw - k >= 0 && hd - k >= 0; k++) box(cx - hw - 1 + k, h + 1 + k, cz - hd - 1 + k, cx + hw + 1 - k, h + 1 + k, cz + hd + 1 - k, P.roof);
-    one(cx, 2, cz, P.light);
-  };
-  const tower = (cx, cz, h) => {
-    box(cx - 2, 1, cz - 2, cx + 2, h, cz + 2, P.wall, "hollow"); box(cx - 3, h, cz - 3, cx + 3, h, cz + 3, P.trim);
-    for (const [ox, oz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) box(cx + ox, h + 1, cz + oz, cx + ox, h + 1, cz + oz, P.trim);
-    box(cx, 1, cz + 2, cx, 2, cz + 2, "air"); one(cx, h + 1, cz, P.light);
-  };
-  // terreno: limpa o ar acima, preenche a base e assenta o piso
-  box(-R - 2, 1, -R - 2, R + 2, 7, R + 2, "air"); box(-R - 2, 8, -R - 2, R + 2, 13, R + 2, "air");
-  box(-R - 2, -4, -R - 2, R + 2, -1, R + 2, P.base);
-  box(-R - 2, 0, -R - 2, R + 2, 0, R + 2, P.floor);
-  box(-6, 0, -6, 6, 0, 6, P.plaza); box(-1, 0, -R - 2, 1, 0, -6, P.plaza); box(-1, 0, 6, 1, 0, R + 2, P.plaza); box(-R - 2, 0, -1, -6, 0, 1, P.plaza); box(6, 0, -1, R + 2, 0, 1, P.plaza);
-
-  if (def.style === "hermit") {
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = Math.round(Math.cos(a) * 8), z = Math.round(Math.sin(a) * 8); box(x, 1, z, x, 6, z, P.trim); one(x, 7, z, P.light); }
-    box(-2, 1, -2, 2, 1, 2, P.wall); box(-1, 2, -1, 1, 2, 1, P.trim); one(0, 3, 0, P.core);
-    for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) { box(x, 1, z, x, 2, z, P.fence); one(x, 3, z, P.light); }
-    return out;
-  }
-  // muralha com portão ao sul
-  const wh = def.style === "orc" ? 4 : 6, wt = def.style === "orc" ? 0 : 1;
-  box(-R, 1, -R, R, wh, -R + wt, P.wall); box(-R, 1, R - wt, R, wh, R, P.wall); box(-R, 1, -R, -R + wt, wh, R, P.wall); box(R - wt, 1, -R, R, wh, R, P.wall);
-  box(-R, wh + 1, -R, R, wh + 1, -R, def.style === "orc" ? P.fence : P.trim); box(-R, wh + 1, R, R, wh + 1, R, def.style === "orc" ? P.fence : P.trim);
-  box(-R, wh + 1, -R, -R, wh + 1, R, def.style === "orc" ? P.fence : P.trim); box(R, wh + 1, -R, R, wh + 1, R, def.style === "orc" ? P.fence : P.trim);
-  box(-3, 1, R - 2, 3, wh - 1, R + 1, "air"); box(-4, wh - 1, R - 1, 4, wh, R, P.trim); box(-4, 1, R - 1, -4, wh, R, P.trim); box(4, 1, R - 1, 4, wh, R, P.trim);
-  for (const [x, z] of [[-R, -R], [R, -R], [-R, R], [R, R]]) tower(x, z, def.style === "orc" ? 8 : 10);
-  // poste de estandarte central + lampiões da praça
-  box(0, 1, 0, 0, 9, 0, P.fence); box(1, 6, 0, 3, 9, 0, P.banner); box(-3, 6, 0, -1, 9, 0, P.banner); one(0, 10, 0, P.light);
-  for (const [x, z] of [[-6, -6], [6, -6], [-6, 6], [6, 6], [-3, 10], [3, 10]]) { box(x, 1, z, x, 3, z, P.fence); one(x, 4, z, P.light); }
-  if (def.style === "orc") {
-    for (const [x, z, d] of [[-14, -14, "s"], [14, -14, "s"], [-14, 12, "e"], [14, 12, "w"], [-8, -16, "s"]]) house(x, z, 2, 2, 3, d);
-    box(-1, 1, 3, 1, 1, 5, P.floor); one(0, 1, 4, P.core); box(-1, 1, 3, -1, 1, 3, "hay_block");
-    return out;
-  }
-  for (const [x, z] of [[-16, -16], [16, -16], [-16, 14], [16, 14]]) house(x, z, 3, 3, 4, x < 0 ? "e" : "w");
-  // salão principal no fundo (norte), porta virada para a praça
-  box(-6, 1, -R + 1, 6, 6, -15, P.wall, "hollow"); box(-7, 7, -R + 1, 7, 7, -14, P.roof); box(-5, 8, -R + 2, 5, 8, -15, P.roof); box(-3, 9, -R + 3, 3, 9, -16, P.roof);
-  box(-2, 1, -15, 2, 4, -15, "air"); box(-3, 1, -15, -3, 5, -15, P.trim); box(3, 1, -15, 3, 5, -15, P.trim);
-  for (const x of [-5, -3, 3, 5]) one(x, 3, -R + 1, P.glass);
-  box(-1, 1, -R + 3, 1, 1, -R + 3, P.trim); one(0, 2, -R + 3, P.core); box(-4, 1, -17, -4, 3, -17, P.fence); box(4, 1, -17, 4, 3, -17, P.fence); one(-4, 4, -17, P.light); one(4, 4, -17, P.light);
-  if (def.style === "dwarf") { box(-12, 1, -12, -8, 1, -12, "anvil"); one(-9, 1, -6, "anvil"); one(-8, 1, -4, "blast_furnace"); one(-10, 1, -4, "smithing_table"); }
-  return out;
+// ------------------------------------------------------------ obra
+const PLANS = new Map();   // id -> {plan, jobs} (cache da sessão)
+function planOf(def, s) {
+  const c = PLANS.get(def.id); if (c && c.x === s.x && c.z === s.z && c.seed === s.seed) return c;
+  let enc; try { enc = JSON.parse(world.getDynamicProperty(SKEY(def.id)) ?? "null"); } catch { enc = null; }
+  if (!enc) return null;
+  const plan = planCity(def, decodeSurvey(enc), s.seed), jobs = toJobs(plan, s.x, s.z);
+  const r = { x: s.x, z: s.z, seed: s.seed, plan, jobs }; PLANS.set(def.id, r); return r;
 }
-
-function expand(ops, o) {
-  const cmds = [];
-  for (const op of ops) {
-    const x1 = o.x + Math.min(op.a[0], op.b[0]), x2 = o.x + Math.max(op.a[0], op.b[0]), z1 = o.z + Math.min(op.a[2], op.b[2]), z2 = o.z + Math.max(op.a[2], op.b[2]);
-    const y1 = o.y + Math.min(op.a[1], op.b[1]), y2 = o.y + Math.max(op.a[1], op.b[1]);
-    const vol = (x2 - x1 + 1) * (z2 - z1 + 1);
-    const maxH = Math.max(1, Math.floor(30000 / vol));
-    for (let y = y1; y <= y2; y += maxH) cmds.push(`fill ${x1} ${y} ${z1} ${x2} ${Math.min(y2, y + maxH - 1)} ${z2} ${op.blk.includes(":") ? op.blk : "minecraft:" + op.blk}${op.mode ? " " + op.mode : ""}`);
+/** chunks (cx,cz) que a caixa toca, todos carregados? (cache por tick) */
+const chunkMemo = new Map(); let chunkMemoTick = -1;
+function boxLoaded(dim, x1, z1, x2, z2, y) {
+  if (chunkMemoTick !== system.currentTick) { chunkMemo.clear(); chunkMemoTick = system.currentTick; }
+  for (let cx = Math.floor(x1 / 16); cx <= Math.floor(x2 / 16); cx++) for (let cz = Math.floor(z1 / 16); cz <= Math.floor(z2 / 16); cz++) {
+    const k = cx * 100003 + cz; let v = chunkMemo.get(k);
+    if (v === undefined) { v = !!blockAt(dim, cx * 16 + 8, y, cz * 16 + 8); chunkMemo.set(k, v); }
+    if (!v) return false;
   }
-  return cmds;
+  return true;
 }
-
-// ------------------------------------------------------------ construção
-function buildSettlement(def, st, done, perTick = PER_TICK) {
-  const dim = ow(), cmds = expand(plan(def), { x: st.x, y: st.y, z: st.z });
-  let i = 0, fails = 0; const skipped = [];
-  // comando que falha por exceção (área ainda não carregada, por exemplo) é repetido; se esgotar as tentativas vai para a lista de pulados e é refeito no fim
-  const finish = (rounds) => {
-    if (!skipped.length || rounds >= 3) return done(skipped.length);
-    system.runTimeout(() => {
-      for (let k = skipped.length - 1; k >= 0; k--) if (cmd(dim, skipped[k])) skipped.splice(k, 1);
-      finish(rounds + 1);
-    }, 20);
-  };
-  const h = system.runInterval(() => {
-    let n = 0;
-    while (n < perTick && i < cmds.length) {
-      if (cmd(dim, cmds[i])) { i++; fails = 0; } else { fails++; if (fails > 40) { skipped.push(cmds[i]); i++; fails = 0; } else break; }
-      n++;
-    }
-    if (i >= cmds.length) { system.clearRun(h); finish(0); }
-  }, 1);
+/** roda a obra (fase build -> verify -> done) dentro de um trabalho da fila do placer; cb(ok) */
+function runBuild(def, s, cb, fast = false) {
+  const dim = ow(), P = planOf(def, s);
+  if (!P) { logc(`${def.id}: sem levantamento salvo`); return cb(false); }
+  const { plan, jobs } = P, E = plan.E, probeY = Math.max(heightRange(dim).min, Math.min(plan.y0, heightRange(dim).max - 1));
+  const BL = fast ? CITY.fastBlocks : CITY.blocksPerTick, CM = fast ? CITY.fastCmds : CITY.cmdsPerTick;
+  enqueue((release) => {
+    let rel = () => {}, h = null, held = false, wait = 0, tries = 0, sinceSave = 0, vi = 0, missingFloor = 0;
+    const stop = (ok) => { if (h !== null) system.clearRun(h); h = null; rel(); release(); save(); cb(ok); };
+    const hold = (then) => holdRegion(dim, s.x - E, s.z - E, 2 * E + 1, 2 * E + 1, (ok, why, r) => { rel = r; held = ok; if (!ok) { logc(`${def.id}: área não carregou (${why})`); stop(false); } else then(); }, 600);
+    const step = () => {
+      try {
+        if (s.ph === "build") {
+          let blocks = 0, n = 0;
+          while (s.prog < jobs.length && n < CM) {
+            const [c, vol, x1, z1, x2, z2] = jobs[s.prog];
+            if (n && blocks + vol > BL) break;
+            if (!boxLoaded(dim, x1, z1, x2, z2, probeY)) {       // chunk fora: espera (nunca pula); depois de 5 s pede a área de novo
+              cityStats.waits++;
+              if (++wait > 100) { wait = 0; cityStats.rehold++; save(); rel(); held = false; system.clearRun(h); h = null; return hold(() => { h = system.runInterval(step, 1); }); }
+              break;
+            }
+            wait = 0;
+            if (cmd(dim, c)) { s.prog++; tries = 0; blocks += vol; n++; cityStats.cmds++; cityStats.blocks += vol; }
+            else if (++tries >= CITY.retry) { cityStats.fails++; (s.bad ??= []).push(s.prog); logc(`${def.id}: comando falhou: ${c}`); s.prog++; tries = 0; }
+            else break;
+            if (++sinceSave >= CITY.saveEvery) { sinceSave = 0; save(); }
+          }
+          cityStats.maxTickBlocks = Math.max(cityStats.maxTickBlocks, blocks); cityStats.maxTickCmds = Math.max(cityStats.maxTickCmds, n);
+          if (s.prog >= jobs.length) { s.ph = "verify"; s.vi = 0; save(); }
+          return;
+        }
+        if (s.ph === "verify") {
+          // fundação: o levantamento é de 2 em 2 blocos -> confere cada coluna no mundo real e completa até o chão
+          vi = s.vi ?? 0;
+          for (let n = 0; n < CITY.verifyPerTick && vi < plan.supports.length; n++, vi++) {
+            const [lx, lz, bot, y] = plan.supports[vi], x = s.x + lx, z = s.z + lz;
+            const f = blockAt(dim, x, y, z); if (!f) { vi--; break; }
+            if (f.isAir) missingFloor++;
+            let yy = bot - 1, b = blockAt(dim, x, yy, z);
+            if (!b || !(b.isAir || b.isLiquid)) continue;
+            const lo = heightRange(dim).min; let k = 0;
+            while (b && (b.isAir || b.isLiquid) && yy > lo && k++ < 64) { yy--; b = blockAt(dim, x, yy, z); }
+            if (cmd(dim, `fill ${x} ${yy + 1} ${z} ${x} ${bot - 1} ${z} minecraft:${styleOf(def).pal.found}`)) cityStats.underpin++;
+          }
+          s.vi = vi;
+          if (vi < plan.supports.length) return;
+          const bad = (s.bad ?? []).length;
+          if ((missingFloor > 0 || bad) && (s.rep ?? 0) < 1) {   // faltou bloco: uma passada completa de novo (idempotente)
+            s.rep = (s.rep ?? 0) + 1; s.prog = 0; s.bad = []; s.ph = "build"; cityStats.repairs++; logc(`${def.id}: reparo (${missingFloor} pisos, ${bad} comandos)`); missingFloor = 0; save(); return;
+          }
+          s.ph = "done"; s.built = 1; s.y = plan.y0; s.npc = plan.npcs; s.mob = plan.mobs; s.entry = plan.entry; s.vi = 0; save();
+          return stop(true);
+        }
+        stop(s.ph === "done");
+      } catch (e) { console.warn(`[Etheria] cidade ${def.id}: ${e}`); stop(false); }
+    };
+    hold(() => { h = system.runInterval(step, 1); });
+  });
+}
+/** prepara o estado v2 (levantamento salvo) e constrói; cb(ok) */
+function startCity(def, s, cb, fast = false) {
+  if (!s.ph || s.ph === "done" && !s.built) { s.ph = "build"; s.prog = 0; s.bad = []; s.rep = 0; }
+  runBuild(def, s, cb, fast);
+}
+function locateAndSave(def, cb, opts = {}) {
+  findSite(def, (b) => {
+    if (!b) return cb(null);
+    const st = load(), old = st[def.id] ?? {};
+    st[def.id] = { x: b.x, y: b.y, z: b.z, built: 0, spawned: 0, ver: CITY_VER, seed: seedOf(def.id, b.x, b.z), ph: "build", prog: 0, bad: [], rep: 0, rough: b.ok ? 0 : 1, legacy: old.legacy ?? (old.x !== undefined && !old.ver ? 1 : 0) };
+    try { world.setDynamicProperty(SKEY(def.id), JSON.stringify(encodeSurvey(b.S, b.y))); } catch (e) { console.warn(`[Etheria] cidade ${def.id}: levantamento não salvo: ${e}`); }
+    PLANS.delete(def.id); save();
+    if (!b.ok) logc(`${def.id}: nenhum local ideal; usando o melhor (${b.why})`);
+    cb(st[def.id]);
+  }, opts);
 }
 
 function nearestPlayer(x, z, max) {
@@ -199,33 +232,33 @@ function nearestPlayer(x, z, max) {
 }
 
 // ------------------------------------------------------------ NPCs
-function standAt(dim, x, y, z) {
-  const free = (px, py, pz) => { const a = blockAt(dim, px, py, pz), b = blockAt(dim, px, py + 1, pz), g = blockAt(dim, px, py - 1, pz); return a && b && g && a.isAir && b.isAir && !g.isAir && !g.isLiquid; };
-  for (let r = 0; r <= 4; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+function standAt(dim, x, y, z, rad = 4) {
+  for (const dy of [0, 1, -1]) for (let r = 0; r <= rad; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
     if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-    if (free(x + dx, y, z + dz)) return { x: x + dx + 0.5, y, z: z + dz + 0.5 };
+    if (standOk(dim, x + dx, y + dy, z + dz)) return { x: x + dx + 0.5, y: y + dy, z: z + dz + 0.5 };
   }
   return null;
 }
-function ensureNpcs(key, c, npcs, mobs) {
+function ensureNpcs(key, c, npcs, mobs, spots, mobSpots) {
   const dim = ow();
   if (!blockAt(dim, c.x, c.y, c.z)) return;
   const tag = "st_" + key, have = {}, haveMob = {};
-  let ents; try { ents = dim.getEntities({ tags: [tag], location: { x: c.x, y: c.y, z: c.z }, maxDistance: 90 }); } catch { return; }
+  let ents; try { ents = dim.getEntities({ tags: [tag], location: { x: c.x, y: c.y, z: c.z }, maxDistance: 110 }); } catch { return; }
   for (const e of ents) { if (e.typeId.startsWith("etheria:npc_")) have[e.typeId] = (have[e.typeId] ?? 0) + 1; else haveMob[e.typeId] = (haveMob[e.typeId] ?? 0) + 1; }
   const first = !c.st.spawned, now = system.currentTick;
-  const need = []; const cnt = {};
-  for (const [role, dx, dz] of npcs) { const t = "etheria:npc_" + role; cnt[t] = (cnt[t] ?? 0) + 1; if (cnt[t] > (have[t] ?? 0)) need.push([t, dx, dz]); }
-  const mneed = []; for (const [t, n] of mobs ?? []) for (let k = (haveMob[t] ?? 0); k < n; k++) mneed.push([t, (k % 2 ? 1 : -1) * (5 + k * 2), 3 + k * 2]);
+  const need = [], cnt = {};
+  npcs.forEach(([role, dx, dz], i) => { const t = "etheria:npc_" + role; cnt[t] = (cnt[t] ?? 0) + 1; if (cnt[t] > (have[t] ?? 0)) need.push([t, i, dx, dz]); });
+  const mneed = []; let mi = 0; for (const [t, n] of mobs ?? []) for (let k = (haveMob[t] ?? 0); k < n; k++) mneed.push([t, mi++, k]);
   if (!first && now - (cd.get(key) ?? -1e9) < RESPAWN_CD) return;
   if (!need.length && !mneed.length) { if (first) { c.st.spawned = 1; save(); } return; }
-  for (const [t, dx, dz] of need) {
-    const pos = standAt(dim, c.x + dx, c.y + 1, c.z + dz); if (!pos) continue;
+  const at = (sp, dx, dz) => sp ? standAt(dim, c.x + sp[0], sp[1], c.z + sp[2], 3) : standAt(dim, c.x + dx, c.y + 1, c.z + dz);
+  for (const [t, i, dx, dz] of need) {
+    const pos = at(spots?.[i], dx, dz); if (!pos) continue;
     try { const e = dim.spawnEntity(t, pos); e.addTag(tag); } catch { /* tenta no próximo ciclo */ }
   }
-  if (!first || mneed.length) for (const [t, dx, dz] of mneed) {
+  if (!first || mneed.length) for (const [t, i, k] of mneed) {
     if (!first && now - (cd.get(key + "m") ?? -1e9) < ORC_CD) break;
-    const pos = standAt(dim, c.x + dx, c.y + 1, c.z + dz); if (!pos) continue;
+    const pos = at(mobSpots?.[i % Math.max(1, mobSpots?.length ?? 0)], (k % 2 ? 1 : -1) * (5 + k * 2), 3 + k * 2); if (!pos) continue;
     try { const e = dim.spawnEntity(t, pos); e.addTag(tag); } catch { /* ignore */ }
     cd.set(key + "m", now);
   }
@@ -233,85 +266,82 @@ function ensureNpcs(key, c, npcs, mobs) {
 }
 
 // ------------------------------------------------------------ laço principal (barato: 1 passo por 40 ticks)
+function announce(def, s) { const q = nearestPlayer(s.x, s.z, 200); if (q) say(q, `§6[Mundo] §f${FACTIONS[def.faction].color}${def.name}§f foi avistada em §e${s.x}, ${s.z}§f. Use §e!mundo§f para ver os territórios.`); }
 function step() {
-  if (world.getAllPlayers().length === 0 || searching || building) return;
+  if (world.getAllPlayers().length === 0 || busy) return;
   tick++;
   const st = load();
   for (const def of SETTLEMENT_LIST) {
     const s = st[def.id];
-    if (!s || s.x === undefined) { if (tick > 3) findSite(def, (b) => { if (b) { st[def.id] = { x: b.x, y: b.y, z: b.z, built: 0, spawned: 0 }; save(); } }); return; }
-    const p = nearestPlayer(s.x, s.z, BUILD_NEAR);
+    if (!s || s.x === undefined) { if (tick > 3) { busy = true; locateAndSave(def, () => { busy = false; }); } return; }
     if (!s.built) {
-      if (!p) continue;
-      building = true; const dim = ow();
-      loadArea(dim, s.x, s.z, (ok) => {
-        if (!ok) { freeArea(dim); building = false; return; }
-        buildSettlement(def, s, (missing) => {
-          s.fail = missing ? (s.fail ?? 0) + 1 : 0;
-          s.built = !missing || s.fail >= 3 ? 1 : 0;   // faltou comando: tenta de novo (até 3 vezes) em vez de declarar a cidade pronta
-          save(); freeArea(dim); building = false;
-          const q = nearestPlayer(s.x, s.z, 160);
-          if (q) say(q, `§6[Mundo] §f${FACTIONS[def.faction].color}${def.name}§f foi avistada em §e${s.x}, ${s.z}§f. Use §e!mundo§f para ver os territórios.`);
-        });
-      }, 160, 3);
+      if (!nearestPlayer(s.x, s.z, BUILD_NEAR + extentOf(def))) continue;
+      busy = true;
+      if (!isV2(s)) {   // v1 incompleta: conclui com o gerador novo no mesmo lugar (o que já existe é sobrescrito na pegada)
+        locateAndSave(def, (n) => { busy = false; if (n) n.legacy = 1; save(); }, { at: { x: s.x, z: s.z } });
+        return;
+      }
+      startCity(def, s, (ok) => { busy = false; if (ok) announce(def, s); });
       return;
     }
-    if (nearestPlayer(s.x, s.z, SPAWN_NEAR)) ensureNpcs(def.id, { x: s.x, y: s.y, z: s.z, st: s }, def.npcs, def.mobs);
+    if (nearestPlayer(s.x, s.z, SPAWN_NEAR + extentOf(def))) ensureNpcs(def.id, { x: s.x, y: s.y, z: s.z, st: s }, def.npcs, def.mobs, isV2(s) ? s.npc : null, isV2(s) ? s.mob : null);
   }
   const ti = tempestInfo();
-  if (ti && ti.done >= Math.ceil(ti.total * 0.5) && nearestPlayer(ti.x, ti.z, SPAWN_NEAR + 20)) {
+  if (ti && ti.done >= Math.ceil(ti.total * 0.5) && nearestPlayer(ti.x, ti.z, SPAWN_NEAR + 10)) {
     if (!st.tempest) st.tempest = {};
     ensureNpcs("tempest", { x: ti.x, y: ti.y, z: ti.z, st: st.tempest }, TEMPEST_EXTRA, []);
   }
 }
 
-export function startSettlements() { system.runInterval(step, 40); }
+export function startSettlements() {
+  system.runTimeout(() => cmd(ow(), `tickingarea remove ${LEGACY_AREA}`), 5);   // área própria da v1 (agora tudo passa pelo placer)
+  system.runInterval(step, 40);
+}
 
-// ------------------------------------------------------------ comando: !aldeia [lista | tp <id> | refazer <id>]
+// ------------------------------------------------------------ comando: !aldeia [lista | tp <id> | refazer <id> | diag]
 export function settlementsCmd(p, args) {
   const a = (args[0] ?? "").toLowerCase(), admin = p.hasTag(ADMIN_TAG), st = load();
+  if (a === "diag") { if (!admin) return say(p, "§cSem permissão."); for (const l of cityStats.log.slice(-10)) say(p, `§7${l}`); return say(p, `§7obra: ${cityStats.cmds} comandos, ${cityStats.blocks} blocos, falhas ${cityStats.fails}, esperas ${cityStats.waits}, fundação completada ${cityStats.underpin}`); }
   if (a === "tp" || a === "refazer") {
     if (!admin) return say(p, "§cSem permissão.");
     const s = st[args[1]]; if (!s || s.x === undefined) return say(p, "§7Território desconhecido ou ainda não localizado. Ids: " + SETTLEMENT_LIST.map((d) => d.id).join(", "));
+    const def = SETTLEMENT_LIST.find((d) => d.id === args[1]);
+    if (!def) return say(p, "§cTerritório inválido.");
     if (a === "tp") {
-      // garante que a cidade esteja construída antes de levar o admin (evita cair em terreno vazio)
-      const def = SETTLEMENT_LIST.find((d) => d.id === args[1]);
-      if (!def) return say(p, "§cTerritório inválido.");
       return ensureSettlement(def, (pos) => {
         if (!pos) return say(p, "§cNão foi possível construir o território agora, tente de novo.");
         try { p.teleport({ x: pos.x, y: pos.y, z: pos.z }, { rotation: { x: 0, y: pos.yaw ?? 0 } }); say(p, "§aTeleportado."); } catch { say(p, "§cTeleporte falhou."); }
       });
     }
-    s.built = 0; s.spawned = 0; save(); return say(p, "§aO território será reconstruído quando você chegar perto.");
+    // reconstrução no MESMO lugar com o gerador novo (novo levantamento quando o jogador chegar perto)
+    st[args[1]] = { x: s.x, y: s.y, z: s.z, built: 0, spawned: 0, legacy: 1 }; PLANS.delete(def.id); save();
+    return say(p, "§aO território será reconstruído (gerador novo, mesmo lugar) quando você chegar perto.");
   }
-  for (const d of SETTLEMENT_LIST) { const s = st[d.id]; say(p, `${FACTIONS[d.faction].color}${d.name}§7: ${s?.x !== undefined ? `§f${s.x}, ${s.z} §7(${Math.round(Math.hypot(s.x - p.location.x, s.z - p.location.z))} blocos${s.built ? "" : ", ainda não visitado"})` : "ainda sendo localizado"}`); }
+  for (const d of SETTLEMENT_LIST) { const s = st[d.id]; say(p, `${FACTIONS[d.faction].color}${d.name}§7: ${s?.x !== undefined ? `§f${s.x}, ${s.z} §7(${Math.round(Math.hypot(s.x - p.location.x, s.z - p.location.z))} blocos${s.built ? "" : s.ph === "build" && s.prog ? `, em obra ${s.prog}` : ", ainda não visitado"})` : "ainda sendo localizado"}`); }
 }
-// ------------------------------------------------------------ garantia para a sala de origem (21.x): a cidade está construída antes do teleporte
-/** cb({x,y,z}) com o ponto de entrada da cidade já construída, ou cb(null) se não foi possível. Construção única (built), sem duplicar. */
+// ------------------------------------------------------------ garantia para a sala de origem / viagem: a cidade está construída antes do teleporte
+/** cb({x,y,z,yaw}) com o ponto de entrada da cidade já construída, ou cb(null). Construção única, retomável, sem duplicar. */
 export function ensureSettlement(def, cb, tries = 0) {
-  if (building || searching) { if (tries > 300) return cb(null); return system.runTimeout(() => ensureSettlement(def, cb, tries + 1), 20); }
-  const dim = ow(), st = load();
-  const check = (q, ok) => (ok && entryValid(dim, def, q) ? entryOf(def, q) : null);   // só devolve o ponto se ele é seguro (chão sólido + 2 blocos de ar)
+  if (busy) { if (tries > 600) return cb(null); return system.runTimeout(() => ensureSettlement(def, cb, tries + 1), 20); }
+  const dim = ow(), st = load(), E = extentOf(def);
+  const check = (q) => {
+    if (entryValid(dim, def, q)) return entryOf(def, q);
+    const e = entryOf(def, q), pos = standAt(dim, Math.floor(e.x), Math.floor(e.y), Math.floor(e.z), 5);   // entrada obstruída: o ponto livre mais perto
+    return pos ? { ...pos, yaw: e.yaw } : null;
+  };
+  busy = true;
+  const fin = (r) => { busy = false; cb(r); };
   const existing = st[def.id];
-  building = true;
   if (existing && existing.x !== undefined && existing.built) {
-    return loadArea(dim, existing.x, existing.z, (ok) => { freeArea(dim); building = false; cb(check(existing, ok)); }, 160, 3);
+    return enqueue((release) => holdRegion(dim, existing.x - 8, existing.z - 8, 17, 17, (ok, why, rel) => { const r = ok ? check(existing) : null; rel(); release(); fin(r); }, 400));
   }
-  const build = (q) => loadArea(dim, q.x, q.z, (ok) => {
-    if (!ok) { freeArea(dim); building = false; return cb(null); }
-    buildSettlement(def, q, (missing) => {
-      q.fail = missing ? (q.fail ?? 0) + 1 : 0;
-      q.built = !missing || q.fail >= 3 ? 1 : 0; save();
-      try { ensureNpcs(def.id, { x: q.x, y: q.y, z: q.z, st: q }, def.npcs, def.mobs); } catch { /* o laço principal completa */ }
-      system.runTimeout(() => { const r = check(q, true); freeArea(dim); building = false; save(); cb(r); }, 40);
-    }, 80);   // pela porta da origem: mais comandos por tick, a cidade fica pronta bem mais rápido
-  }, 160, 3);
-  if (existing && existing.x !== undefined) return build(existing);
-  findSite(def, (b) => {
-    if (!b) { building = false; return cb(null); }
-    st[def.id] = { x: b.x, y: b.y, z: b.z, built: 0, spawned: 0 }; save();
-    build(st[def.id]);
-  });
+  const build = (q) => startCity(def, q, (ok) => {
+    if (!ok) return fin(null);
+    try { ensureNpcs(def.id, { x: q.x, y: q.y, z: q.z, st: q }, def.npcs, def.mobs, q.npc, q.mob); } catch { /* o laço principal completa */ }
+    enqueue((release) => holdRegion(dim, q.x - E, q.z - E, 2 * E + 1, 2 * E + 1, (ok2, why, rel) => { const r = ok2 ? check(q) : null; rel(); release(); fin(r); }, 400));
+  }, true);
+  if (existing && existing.x !== undefined && isV2(existing)) return build(existing);
+  locateAndSave(def, (n) => { if (!n) return fin(null); build(n); }, existing && existing.x !== undefined ? { at: { x: existing.x, z: existing.z } } : {});
 }
 
-export const __test = { plan, expand, PAL, entryOf };
+export const __test = { load, save, planOf, PLANS, conflictOf, readColumn, CITY, reset: () => { S = null; busy = false; PLANS.clear(); } };

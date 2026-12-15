@@ -45,10 +45,11 @@ class Rig:
         W = {}
         for n in self.order:
             b = self.bones[n]; pv = np.array(b.get("pivot", [0, 0, 0]), float)
-            rot = np.array(b.get("rotation", [0, 0, 0]), float); pos = np.zeros(3)
+            rot = np.array(b.get("rotation", [0, 0, 0]), float); pos = np.zeros(3); sc = np.ones(3)
             if n in pose:
-                r, p = pose[n]; rot = rot + r; pos = pos + p
-            R = M_bed(*rot)
+                r, p = pose[n][:2]; rot = rot + r; pos = pos + p
+                if len(pose[n]) > 2: sc = np.asarray(pose[n][2], float)
+            R = M_bed(*rot) @ np.diag(sc)
             L = np.eye(4); L[:3, :3] = R; L[:3, 3] = pv + pos - R @ pv
             par = b.get("parent")
             W[n] = W[par] @ L if par in W else L
@@ -138,7 +139,7 @@ def eval_channel(val, ctx):
     return np.array([num(compile_molang(v)(ctx)) if isinstance(v, str) else float(v) for v in val], float)
 
 def pose_of(anims, ctx_base, t_global=0.0):
-    """anims: lista de (anim_json, anim_time, peso). Soma rotação/posição por osso."""
+    """anims: lista de (anim_json, anim_time, peso). Soma rotação/posição por osso; escala multiplica (1 + peso*(s-1))."""
     pose = {}
     for a, t, w in anims:
         if w <= 0: continue
@@ -149,8 +150,9 @@ def pose_of(anims, ctx_base, t_global=0.0):
         for bn, ch in a.get("bones", {}).items():
             r = eval_channel(ch["rotation"], ctx) * w if "rotation" in ch else np.zeros(3)
             p = eval_channel(ch["position"], ctx) * w if "position" in ch else np.zeros(3)
-            if bn in pose: pose[bn] = (pose[bn][0] + r, pose[bn][1] + p)
-            else: pose[bn] = (r, p)
+            s_ = 1 + (eval_channel(ch["scale"], ctx) - 1) * w if "scale" in ch else np.ones(3)
+            if bn in pose: pose[bn] = (pose[bn][0] + r, pose[bn][1] + p, pose[bn][2] * s_)
+            else: pose[bn] = (r, p, s_)
     return pose
 
 def to_mp4(gif, mp4):

@@ -5,7 +5,8 @@
    "identifier": "etheria:velzard",
    "materials": {
     "default": "entity_alphatest",
-    "mem": "entity_alphablend"
+    "mem": "entity_alphablend",
+    "eye": "entity_emissive_alpha"
    },
    "textures": {
     "dragon": "textures/entity/etheria_ref_velzard",
@@ -73,6 +74,17 @@
     "r_breath": "animation.etheria_ref_velzard.breath",
     "r_hurt": "animation.etheria_ref_velzard.hurt",
     "r_death": "animation.etheria_ref_velzard.death",
+    "r_run": "animation.etheria_ref_velzard.run",
+    "r_rest": "animation.etheria_ref_velzard.rest",
+    "r_defend": "animation.etheria_ref_velzard.defend",
+    "r_fly_fast": "animation.etheria_ref_velzard.fly_fast",
+    "r_lunge": "animation.etheria_ref_velzard.lunge",
+    "r_intimidate": "animation.etheria_ref_velzard.intimidate",
+    "r_aircharge": "animation.etheria_ref_velzard.aircharge",
+    "r_wings": "animation.etheria_ref_velzard.wings",
+    "r_aura": "animation.etheria_ref_velzard.aura",
+    "r_power": "animation.etheria_ref_velzard.power",
+    "r_stomp": "animation.etheria_ref_velzard.stomp",
     "c_loco": "controller.animation.etheria_ref.loco_s",
     "c_lift": "controller.animation.etheria_ref.lift",
     "c_act": "controller.animation.etheria_ref.act"

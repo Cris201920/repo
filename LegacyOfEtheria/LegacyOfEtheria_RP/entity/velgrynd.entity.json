@@ -5,7 +5,8 @@
    "identifier": "etheria:velgrynd",
    "materials": {
     "default": "entity_alphatest",
-    "mem": "entity_alphablend"
+    "mem": "entity_alphablend",
+    "eye": "entity_emissive_alpha"
    },
    "textures": {
     "dragon": "textures/entity/etheria_ref_velgrynd",
@@ -73,6 +74,17 @@
     "r_breath": "animation.etheria_ref_velgrynd.breath",
     "r_hurt": "animation.etheria_ref_velgrynd.hurt",
     "r_death": "animation.etheria_ref_velgrynd.death",
+    "r_run": "animation.etheria_ref_velgrynd.run",
+    "r_rest": "animation.etheria_ref_velgrynd.rest",
+    "r_defend": "animation.etheria_ref_velgrynd.defend",
+    "r_fly_fast": "animation.etheria_ref_velgrynd.fly_fast",
+    "r_lunge": "animation.etheria_ref_velgrynd.lunge",
+    "r_intimidate": "animation.etheria_ref_velgrynd.intimidate",
+    "r_aircharge": "animation.etheria_ref_velgrynd.aircharge",
+    "r_wings": "animation.etheria_ref_velgrynd.wings",
+    "r_aura": "animation.etheria_ref_velgrynd.aura",
+    "r_power": "animation.etheria_ref_velgrynd.power",
+    "r_stomp": "animation.etheria_ref_velgrynd.stomp",
     "c_loco": "controller.animation.etheria_ref.loco_s",
     "c_lift": "controller.animation.etheria_ref.lift",
     "c_act": "controller.animation.etheria_ref.act"

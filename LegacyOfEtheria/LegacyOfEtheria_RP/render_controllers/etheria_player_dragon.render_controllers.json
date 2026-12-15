@@ -9,6 +9,9 @@
     },
     {
      "mem_*": "Material.ref_mem"
+    },
+    {
+     "rb_eye*": "Material.ref_eye"
     }
    ],
    "textures": [
@@ -23,6 +26,9 @@
     },
     {
      "mem_*": "Material.ref_mem"
+    },
+    {
+     "rb_eye*": "Material.ref_eye"
     }
    ],
    "textures": [
@@ -37,6 +43,9 @@
     },
     {
      "mem_*": "Material.ref_mem"
+    },
+    {
+     "rb_eye*": "Material.ref_eye"
     }
    ],
    "textures": [
@@ -51,6 +60,9 @@
     },
     {
      "mem_*": "Material.ref_mem"
+    },
+    {
+     "rb_eye*": "Material.ref_eye"
     }
    ],
    "textures": [

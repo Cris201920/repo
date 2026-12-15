@@ -265,16 +265,33 @@ const ANGLES = [0, 0.42, -0.42, 0.85, -0.85];   // rad: à frente, ±24°, ±49�
  * Avalia no máximo `tries` locais (como antes: 4) e lê poucos blocos (5 por local e a contagem completa só dos que passam).
  * Devolve {x, z, key, miss, y?, edge} (miss > 0: faltam chunks; o local é conferido depois de carregar) ou null.
  */
+/** auditoria das cidades: até onde (blocos) o terreno já está carregado na direção (dx, dz) a partir de l (sondagem de 16 em 16) */
+export function loadedReach(dim, l, dx, dz, max = 400, y = probeY(dim)) {
+  let r = 0; for (let d = 16; d <= max; d += 16) { if (!chunkLoaded(dim, l.x + dx * d, l.z + dz * d, y)) break; r = d; }
+  return r;
+}
 export function pickFarSite(p, pickKey, sizeOf, conflict, site, tries = 4) {
   const dim = p.dimension, l = p.location, h = headingOf(p), fast = fastMover(p);
   const max = fast ? 0 : (WORLDGEN.autoForceMax ?? 81), bands = [...(WORLDGEN.farEdge ?? [200, 168, 136]), ...(fast ? [] : (WORLDGEN.nearEdge ?? []))];
   const y = probeY(dim);
+  // Causa do "NÃO" do structsim em voo com R=12: rápido = nada pode ser forçado, então a pegada INTEIRA (borda a 136-200 + largura até 145)
+  // precisava já estar carregada; com 12 chunks (192 blocos) de alcance isso nunca acontece e a estrutura grande nunca nascia em voo.
+  // Agora, para quem é rápido, a faixa é reduzida até a pegada caber no alcance REAL carregado naquela direção (mínimo fastMinEdge).
+  const reach = new Map();
   let evals = 0;
   for (const edge of bands) for (const a of ANGLES) {
     if (evals >= tries) return null;
     const key = pickKey(); if (key === undefined || key === null) return null;
-    const [sx, sz] = sizeOf(key), R = Math.max(sx, sz) / 2, d = edge + R;
+    const [sx, sz] = sizeOf(key), R = Math.max(sx, sz) / 2;
     const dx = h.x * Math.cos(a) - h.z * Math.sin(a), dz = h.x * Math.sin(a) + h.z * Math.cos(a);
+    let e2 = edge;
+    if (fast) {
+      if (!reach.has(a)) reach.set(a, loadedReach(dim, l, dx, dz, 400, y));
+      const fit = reach.get(a) - 2 * R - 8;
+      if (fit < (WORLDGEN.fastMinEdge ?? 56)) continue;
+      e2 = Math.min(edge, fit);
+    }
+    const d = e2 + R;
     const x = Math.floor(l.x + dx * d), z = Math.floor(l.z + dz * d), x0 = x - (sx >> 1), z0 = z - (sz >> 1);
     if (conflict(x, z, key)) continue;
     // 5 leituras (centro + cantos): rápido demais e algo descarregado -> nem conta
@@ -283,11 +300,35 @@ export function pickFarSite(p, pickKey, sizeOf, conflict, site, tries = 4) {
     const miss = probe ? unloadedCount(dim, x0, z0, sx, sz, max) : 0;
     if (miss > max) continue;
     evals++;
-    if (miss) return { x, z, key, miss, edge };
+    if (miss) return { x, z, key, miss, edge: e2 };
     const s = site(x, z, key); if (!s?.ok) continue;
-    return { x, z, key, miss: 0, y: s.y, edge };
+    return { x, z, key, miss: 0, y: s.y, edge: e2 };
   }
   return null;
+}
+
+// ------------------------------------------------------------------ auditoria das cidades: calço da fundação depois de colocar
+const SOLIDLESS = (b) => !b || b.isAir || b.isLiquid;
+/**
+ * Confere a base de uma estrutura recém-colocada (origem x0,y0,z0; pegada sx x sz): em cada coluna da BORDA (todas) e do miolo (de `inner`
+ * em `inner`), se o bloco da base (y0) é sólido e o de baixo é ar/líquido, preenche até o chão real com `blk` (máx. `depth`).
+ * Em lotes (`perTick` colunas por tick) para não pesar no celular. cb({cols, filled}).
+ */
+export function underpinBox(dim, x0, y0, z0, sx, sz, blk = "minecraft:stone_bricks", cb = null, opts = {}) {
+  const inner = opts.inner ?? 4, depth = opts.depth ?? 48, perTick = opts.perTick ?? 160, cols = [];
+  for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) if (x === 0 || z === 0 || x === sx - 1 || z === sz - 1 || (x % inner === 0 && z % inner === 0)) cols.push([x0 + x, z0 + z]);
+  let i = 0, filled = 0; const lo = heightRange(dim).min;
+  const h = system.runInterval(() => {
+    for (let n = 0; n < perTick && i < cols.length; n++, i++) {
+      const [x, z] = cols[i];
+      let base, below; try { base = dim.getBlock({ x, y: y0, z }); below = dim.getBlock({ x, y: y0 - 1, z }); } catch { continue; }
+      if (SOLIDLESS(base) || !SOLIDLESS(below)) continue;
+      let y = y0 - 1, k = 0, b = below;
+      while (SOLIDLESS(b) && b && y > lo && k++ < depth) { y--; try { b = dim.getBlock({ x, y, z }); } catch { b = undefined; } }
+      if (cmd(dim, `fill ${x} ${y + 1} ${z} ${x} ${y0 - 1} ${z} ${blk}`)) filled++;
+    }
+    if (i >= cols.length) { system.clearRun(h); placerStats.underpin = (placerStats.underpin ?? 0) + filled; try { cb?.({ cols: cols.length, filled }); } catch { /* ignore */ } }
+  }, 1);
 }
 
 /**

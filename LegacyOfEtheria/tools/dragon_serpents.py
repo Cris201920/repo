@@ -130,7 +130,7 @@ def claw_hand(g, bone, wrist, fwd, down, side, r, L, nails=4, spread=18, part="l
     fwd = nz(fwd); down = nz(down - fwd * (down @ fwd)); side = nz(np.cross(fwd, down))
     palm_end = wrist + fwd * r * 1.6 + down * r * 0.25
     g.tube(bone, wrist, palm_end, r * 1.05, r * 0.7, {"part": part, "s0": 0}, dorsal=-down, octa=6, ext=0.8)
-    for k in range(nails):
+    for k in range(nails):   # 8.26: cada dedo com a garra num osso ({mão}{k}; polegar = {mão}{nails}) -> agarrar/abrir nas garradas
         a = (k - (nails - 1) / 2) * spread
         dk = rot_axis(down, a) @ fwd
         p0 = palm_end + side * (k - (nails - 1) / 2) * r * 0.45
@@ -138,15 +138,17 @@ def claw_hand(g, bone, wrist, fwd, down, side, r, L, nails=4, spread=18, part="l
         d2 = nz(rot_axis(np.cross(dk, down), -curl * 0.5) @ dk)
         p2 = p1 + nz(d2 + down * 0.5) * L * 0.35
         rf = r * 0.34
-        g.tube(bone, p0, p1, rf, rf * 0.9, {"part": part, "s0": 0}, dorsal=-down, octa=1, ext=0.4)
-        g.tube(bone, p1, p2, rf * 0.85, rf * 0.8, {"part": part, "s0": 0}, dorsal=-down, octa=1, ext=0.4)
+        db = g.bone(f"{bone}{k}", bone, p0)
+        g.tube(db, p0, p1, rf, rf * 0.9, {"part": part, "s0": 0}, dorsal=-down, octa=1, ext=0.4)
+        g.tube(db, p1, p2, rf * 0.85, rf * 0.8, {"part": part, "s0": 0}, dorsal=-down, octa=1, ext=0.4)
         d3 = nz(d2 + down * 1.1); p3 = p2 + d3 * L * 0.32; p4 = p3 + nz(d3 + down * 0.9) * L * 0.22
-        cone(g, bone, [p2 - d2 * 0.3, p3, p4], rf * 0.8, rf * 0.3, part="claw", up=-fwd)
+        cone(g, db, [p2 - d2 * 0.3, p3, p4], rf * 0.8, rf * 0.3, part="claw", up=-fwd)
     # polegar
     p0 = wrist + fwd * r * 0.9 - side * r * 0.9
     p1 = p0 + nz(fwd - side * 0.8 + down * 0.5) * L * 0.4
-    g.tube(bone, p0, p1, r * 0.32, r * 0.3, {"part": part, "s0": 0}, dorsal=-down, octa=1, ext=0.4)
-    cone(g, bone, [p1, p1 + nz(fwd + down) * L * 0.3, p1 + nz(fwd * 0.3 + down) * L * 0.5], r * 0.28, r * 0.12, part="claw", up=-fwd)
+    db = g.bone(f"{bone}{nails}", bone, p0)
+    g.tube(db, p0, p1, r * 0.32, r * 0.3, {"part": part, "s0": 0}, dorsal=-down, octa=1, ext=0.4)
+    cone(g, db, [p1, p1 + nz(fwd + down) * L * 0.3, p1 + nz(fwd * 0.3 + down) * L * 0.5], r * 0.28, r * 0.12, part="claw", up=-fwd)
 
 def arm(g, sd, sx, parent, P, radii, fwd, down, hand_r, claw_L, part="limb", elbow_spike=None):
     """braço com 2 ossos + mão (rb_a{l,r}0 / 1 / f) — mesmos nomes do modelo anterior (animações de garra/rastejar)"""
@@ -296,8 +298,9 @@ def head_velgrynd(g, hf):
         # lábio superior / bochecha (borda creme da boca)
         loft(g, H, [(hf.p(sx * 6.8, -2.6, 4), 2.8, 3.0), (hf.p(sx * 5.6, -2.6, 24), 2.4, 2.4), (hf.p(sx * 4.2, -2.0, 45), 2.0, 2.0)], "jaw", y, octa=6)
         # sobrancelha brava (desce para o focinho) e arcada
-        loft(g, H, [(hf.p(sx * 7.8, 9.6, 4), 2.6, 2.0), (hf.p(sx * 7.4, 7.6, 15), 2.4, 1.8), (hf.p(sx * 5.6, 5.4, 24), 1.6, 1.4)], "head", y, octa=1)
-        g.blade(H, hf.p(sx * 7.6, 8.8, 18), hf.p(sx * 10.5, 14.5, 3), 4.2, {"part": "crest"}, up=x * sx, shape="spike")
+        BR = g.bone(f"rb_brow_{'l' if sx > 0 else 'r'}", H, hf.p(sx * 7.8, 9.6, 4))      # 8.26: sobrancelha brava num osso (expressão)
+        loft(g, BR, [(hf.p(sx * 7.8, 9.6, 4), 2.6, 2.0), (hf.p(sx * 7.4, 7.6, 15), 2.4, 1.8), (hf.p(sx * 5.6, 5.4, 24), 1.6, 1.4)], "head", y, octa=1)
+        g.blade(BR, hf.p(sx * 7.6, 8.8, 18), hf.p(sx * 10.5, 14.5, 3), 4.2, {"part": "crest"}, up=x * sx, shape="spike")
         # olho amarelo amendoado, inclinado (canto da frente mais baixo)
 
         eye_box(g, H, hf.p(sx * 8.3, 6.0, 13.5), nz(x * sx + f * 0.15), nz(f - y * 0.3), (1.0, 3.2, 8.4))
@@ -354,10 +357,12 @@ def head_velgrynd(g, hf):
             g.tube(b0 if k < 3 else b1, pts[k], pts[k + 1], 0.85 - 0.06 * k, 0.85 - 0.06 * k, {"part": "whisker", "s0": k * 7}, dorsal=y, octa=1, ext=0.35)
 
 def eye_box(g, bone, c, out, along, size):
-    """olho: caixa fina com a face de fora pintada (íris amarela, pupila em fenda, brilho)"""
+    """olho: caixa fina com a face de fora pintada (íris amarela, pupila em fenda, brilho). 8.26: num osso próprio rb_eye_l/r
+    (filho da cabeça, material emissivo; piscar/semicerrar por escala)"""
     out = nz(out); along = nz(along - out * (out @ along)); upv = np.cross(along, out)
     M = np.column_stack([out, upv, along]) if np.linalg.det(np.column_stack([out, upv, along])) > 0 else np.column_stack([out, -upv, along])
-    g.box(bone, c, M, size, {"part": "eye"})
+    eb = g.bone(f"rb_eye_{'l' if c[0] > 0 else 'r'}", bone, c)
+    g.box(eb, c, M, size, {"part": "eye"})
 
 # ==================================================================== VELZARD
 COIL_Z = [(0, 92, -40), (0, 76, -40), (10, 56, -32), (24, 40, -14), (30, 32, 14), (22, 32, 44), (0, 40, 60), (-24, 56, 58), (-36, 80, 38),
@@ -488,8 +493,9 @@ def head_velzard(g, hf):
     for sx in (1, -1):
         # maçãs do rosto (placas da face) acima dos cantos da boca e sobrancelha em lâmina
         loft(g, H, [(hf.p(sx * 6.0, 4.6, 0), 2.2, 2.4), (hf.p(sx * 5.2, 4.0, 11), 1.8, 1.9), (hf.p(sx * 3.8, 3.4, 20), 1.2, 1.4)], "head", y, octa=6)
-        loft(g, H, [(hf.p(sx * 6.0, 10.6, 1), 1.9, 1.6), (hf.p(sx * 5.4, 8.8, 11), 1.6, 1.3), (hf.p(sx * 3.6, 6.2, 19), 1.1, 0.9)], "head", y, octa=1)
-        g.blade(H, hf.p(sx * 6.0, 10.0, 7), hf.p(sx * 11, 15.0, -5), 3.6, {"part": "blade"}, up=nz(x * sx + y * 0.5), shape="spike")
+        BR = g.bone(f"rb_brow_{'l' if sx > 0 else 'r'}", H, hf.p(sx * 6.0, 10.6, 1))      # 8.26: sobrancelha em lâmina num osso (expressão)
+        loft(g, BR, [(hf.p(sx * 6.0, 10.6, 1), 1.9, 1.6), (hf.p(sx * 5.4, 8.8, 11), 1.6, 1.3), (hf.p(sx * 3.6, 6.2, 19), 1.1, 0.9)], "head", y, octa=1)
+        g.blade(BR, hf.p(sx * 6.0, 10.0, 7), hf.p(sx * 11, 15.0, -5), 3.6, {"part": "blade"}, up=nz(x * sx + y * 0.5), shape="spike")
         eye_box(g, H, hf.p(sx * 5.8, 7.8, 10.8), nz(x * sx + f * 0.55), nz(f - y * 0.45 - x * sx * 0.3), (0.9, 2.6, 6.0))
         # dentes de cima (serra) na lateral do maxilar, um pouco para fora da pele
         A = hf.p(sx * (MX[0][1] + 0.35), YM(0.5) + 0.2, 0.5); B = hf.p(sx * (MX[-1][1] + 0.35), YM(28.5) + 0.2, 28.5)

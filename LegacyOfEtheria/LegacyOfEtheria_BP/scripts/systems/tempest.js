@@ -8,6 +8,10 @@ import { say } from "../core/utils.js";
 import { canBuild, canSpawnStructures, CREATIVE_ONLY } from "../core/perm.js";
 import { enqueue, enqueueFirst, holdRegion, placeFile, clampOrigin, regionLoaded, unloadedCount, revealFx, fastMover, nearestToBox } from "./placer.js";
 import { WORLDGEN } from "../config.js";
+import { settlementInfo } from "./settlements.js";
+import { SETTLEMENT_LIST } from "../data/factions.js";
+import { extentOf } from "./citygen.js";
+const nearSettlement = (x, z) => { try { return SETTLEMENT_LIST.some((d) => { const i = settlementInfo(d.id); return i && Math.hypot(x - i.x, z - i.z) < 140 + extentOf(d) + 16; }); } catch { return false; } };
 
 const KEY = "etheria:tempest";
 const AREA = "etheria_tc";
@@ -77,6 +81,8 @@ function findSite(done) {
       freeArea(dim); searching = false; done(best); return;
     }
     const c = cands[i++];
+    // auditoria das cidades: Tempest (700-1300 do spawn) podia cair em cima da Cidadela Carmesim (760) ou do Santuário (940)
+    if (nearSettlement(c.x - 32, c.z - 32)) return system.runTimeout(next, 1);
     loadArea(dim, c.x, c.z, (ok) => {
       const r = ok ? sample(dim, c.x, c.z) : null;
       if (r && !r.wet) {

@@ -11,7 +11,8 @@
     "tr_part": "entity_alphatest",
     "tr_glow": "entity_emissive_alpha",
     "slime_gel": "entity_alphablend",
-    "ref_mem": "entity_alphablend"
+    "ref_mem": "entity_alphablend",
+    "ref_eye": "entity_emissive_alpha"
    },
    "textures": {
     "default": "textures/entity/steve",
@@ -118,6 +119,12 @@
     "bform_fera": "textures/entity/etheria_beastform_fera",
     "bform_rei": "textures/entity/etheria_beastform_rei",
     "bform_real": "textures/entity/etheria_beastform_real",
+    "bform_lobo_fera": "textures/entity/etheria_beastform_lobo_fera",
+    "bform_lobo_rei": "textures/entity/etheria_beastform_lobo_rei",
+    "bform_lobo_real": "textures/entity/etheria_beastform_lobo_real",
+    "bform_tigre_fera": "textures/entity/etheria_beastform_tigre_fera",
+    "bform_tigre_rei": "textures/entity/etheria_beastform_tigre_rei",
+    "bform_tigre_real": "textures/entity/etheria_beastform_tigre_real",
     "drg_veldora": "textures/entity/etheria_ref_veldora",
     "drg_velzard": "textures/entity/etheria_ref_velzard",
     "drg_velgrynd": "textures/entity/etheria_ref_velgrynd",
@@ -214,13 +221,19 @@
     "bform_fera": "geometry.etheria_beastform_fera",
     "bform_rei": "geometry.etheria_beastform_rei",
     "bform_real": "geometry.etheria_beastform_real",
+    "bform_lobo_fera": "geometry.etheria_beastform_lobo_fera",
+    "bform_lobo_rei": "geometry.etheria_beastform_lobo_rei",
+    "bform_lobo_real": "geometry.etheria_beastform_lobo_real",
+    "bform_tigre_fera": "geometry.etheria_beastform_tigre_fera",
+    "bform_tigre_rei": "geometry.etheria_beastform_tigre_rei",
+    "bform_tigre_real": "geometry.etheria_beastform_tigre_real",
     "drg_veldora": "geometry.etheria_ref_veldora",
     "drg_velzard": "geometry.etheria_ref_velzard",
     "drg_velgrynd": "geometry.etheria_ref_velgrynd",
     "drg_veldanava": "geometry.etheria_ref_veldanava"
    },
    "scripts": {
-    "scale": "query.property('etheria:bform') > 0 ? (query.property('etheria:bform') == 1 ? 0.982 : (query.property('etheria:bform') == 2 ? 1.076 : 1.02)) : ((query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic') ? (query.property('etheria:lform') == 'true' ? 0.85 : 0.55) * (query.property('etheria:lin') == 'veldora' ? 0.873 : (query.property('etheria:lin') == 'velzard' ? 1.18 : (query.property('etheria:lin') == 'velgrynd' ? 1.236 : (query.property('etheria:lin') == 'veldanava' ? 1.217 : 1)))) : 0.9375)",
+    "scale": "query.property('etheria:bform') > 0 ? (query.property('etheria:bsp') == 1 ? (query.property('etheria:bform') == 1 ? 1.028 : (query.property('etheria:bform') == 2 ? 1.099 : 1.168)) : (query.property('etheria:bsp') == 2 ? (query.property('etheria:bform') == 1 ? 1.072 : (query.property('etheria:bform') == 2 ? 1.123 : 1.235)) : (query.property('etheria:bform') == 1 ? 0.982 : (query.property('etheria:bform') == 2 ? 1.076 : 1.02)))) : ((query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic') ? (query.property('etheria:lform') == 'true' ? 0.85 : 0.55) * (query.property('etheria:lin') == 'veldora' ? 0.873 : (query.property('etheria:lin') == 'velzard' ? 1.18 : (query.property('etheria:lin') == 'velgrynd' ? 1.236 : (query.property('etheria:lin') == 'veldanava' ? 1.217 : 1)))) : 0.9375)",
     "initialize": [
      "variable.is_holding_right = 0.0;",
      "variable.is_blinking = 0.0;",
@@ -863,49 +876,82 @@
       "eth_cmb5": "query.property('etheria:combo') == 5 && !variable.is_first_person && variable.etheria_dragon == 0.0 && !query.is_riding"
      },
      {
-      "bform_life": "query.property('etheria:bform') > 0"
-     },
-     {
-      "bform_attack": "query.property('etheria:bform') > 0 && variable.attack_time > 0"
-     },
-     {
       "eth_flean": "query.property('etheria:flean') != 27 && !variable.is_first_person"
      },
      {
-      "pd_veldora_loco": "query.property('etheria:lin') == 'veldora' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_life": "query.property('etheria:bform') > 0"
      },
      {
-      "pd_veldora_lift": "query.property('etheria:lin') == 'veldora' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_gait_leao": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 0"
      },
      {
-      "pd_veldora_act": "query.property('etheria:lin') == 'veldora' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_attack": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 0 && variable.attack_time > 0"
      },
      {
-      "pd_velzard_loco": "query.property('etheria:lin') == 'velzard' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_gait_lobo": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 1"
      },
      {
-      "pd_velzard_lift": "query.property('etheria:lin') == 'velzard' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_attack_lobo": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 1 && variable.attack_time > 0"
      },
      {
-      "pd_velzard_act": "query.property('etheria:lin') == 'velzard' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_gait_tigre": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 2"
      },
      {
-      "pd_velgrynd_loco": "query.property('etheria:lin') == 'velgrynd' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_attack_tigre": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 2 && variable.attack_time > 0"
      },
      {
-      "pd_velgrynd_lift": "query.property('etheria:lin') == 'velgrynd' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_tr_grow": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 1"
      },
      {
-      "pd_velgrynd_act": "query.property('etheria:lin') == 'velgrynd' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_tr_up": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 2"
      },
      {
-      "pd_veldanava_loco": "query.property('etheria:lin') == 'veldanava' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_tr_back": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 3"
      },
      {
-      "pd_veldanava_lift": "query.property('etheria:lin') == 'veldanava' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_tr_evo": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 4"
      },
      {
-      "pd_veldanava_act": "query.property('etheria:lin') == 'veldanava' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "bform_tr_wake": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 5"
+     },
+     {
+      "bform_tr_tired": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 6"
+     },
+     {
+      "pdc_veldora_loco": "query.property('etheria:lin') == 'veldora' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_veldora_lift": "query.property('etheria:lin') == 'veldora' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_veldora_act": "query.property('etheria:lin') == 'veldora' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_velzard_loco": "query.property('etheria:lin') == 'velzard' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_velzard_lift": "query.property('etheria:lin') == 'velzard' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_velzard_act": "query.property('etheria:lin') == 'velzard' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_velgrynd_loco": "query.property('etheria:lin') == 'velgrynd' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_velgrynd_lift": "query.property('etheria:lin') == 'velgrynd' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_velgrynd_act": "query.property('etheria:lin') == 'velgrynd' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_veldanava_loco": "query.property('etheria:lin') == 'veldanava' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_veldanava_lift": "query.property('etheria:lin') == 'veldanava' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+     },
+     {
+      "pdc_veldanava_act": "query.property('etheria:lin') == 'veldanava' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
      }
     ]
    },
@@ -1177,16 +1223,27 @@
     "eth_cmb3": "animation.etheria.combo.c3",
     "eth_cmb4": "animation.etheria.combo.c4",
     "eth_cmb5": "animation.etheria.combo.c5",
-    "bform_life": "animation.etheria.bform.life",
-    "bform_attack": "animation.etheria.bform.attack",
     "eth_flean": "animation.etheria.flight_lean",
+    "bform_life": "animation.etheria.bform.life",
+    "bform_gait_leao": "animation.etheria.bform.gait_leao",
+    "bform_attack": "animation.etheria.bform.attack",
+    "bform_gait_lobo": "animation.etheria.bform.gait_lobo",
+    "bform_attack_lobo": "animation.etheria.bform.attack_lobo",
+    "bform_gait_tigre": "animation.etheria.bform.gait_tigre",
+    "bform_attack_tigre": "animation.etheria.bform.attack_tigre",
+    "bform_tr_grow": "animation.etheria.bform.tr_grow",
+    "bform_tr_up": "animation.etheria.bform.tr_up",
+    "bform_tr_back": "animation.etheria.bform.tr_back",
+    "bform_tr_evo": "animation.etheria.bform.tr_evo",
+    "bform_tr_wake": "animation.etheria.bform.tr_wake",
+    "bform_tr_tired": "animation.etheria.bform.tr_tired",
     "pd_veldora_idle": "animation.etheria_ref_veldora.idle",
     "pd_veldora_walk": "animation.etheria_ref_veldora.walk",
     "pd_veldora_fly_hover": "animation.etheria_ref_veldora.fly_hover",
     "pd_veldora_fly_rise": "animation.etheria_ref_veldora.fly_rise",
     "pd_veldora_fly_glide": "animation.etheria_ref_veldora.fly_glide",
     "pd_veldora_fly_dive": "animation.etheria_ref_veldora.fly_dive",
-    "pd_veldora_lift": "controller.animation.etheria_ref.p_veldora_lift",
+    "pd_veldora_lift": "animation.etheria_ref_veldora.lift",
     "pd_veldora_land": "animation.etheria_ref_veldora.land",
     "pd_veldora_bite": "animation.etheria_ref_veldora.bite",
     "pd_veldora_claw": "animation.etheria_ref_veldora.claw",
@@ -1195,15 +1252,27 @@
     "pd_veldora_breath": "animation.etheria_ref_veldora.breath",
     "pd_veldora_hurt": "animation.etheria_ref_veldora.hurt",
     "pd_veldora_death": "animation.etheria_ref_veldora.death",
-    "pd_veldora_loco": "controller.animation.etheria_ref.p_veldora_loco",
-    "pd_veldora_act": "controller.animation.etheria_ref.p_veldora_act",
+    "pd_veldora_run": "animation.etheria_ref_veldora.run",
+    "pd_veldora_rest": "animation.etheria_ref_veldora.rest",
+    "pd_veldora_defend": "animation.etheria_ref_veldora.defend",
+    "pd_veldora_fly_fast": "animation.etheria_ref_veldora.fly_fast",
+    "pd_veldora_lunge": "animation.etheria_ref_veldora.lunge",
+    "pd_veldora_intimidate": "animation.etheria_ref_veldora.intimidate",
+    "pd_veldora_aircharge": "animation.etheria_ref_veldora.aircharge",
+    "pd_veldora_wings": "animation.etheria_ref_veldora.wings",
+    "pd_veldora_aura": "animation.etheria_ref_veldora.aura",
+    "pd_veldora_power": "animation.etheria_ref_veldora.power",
+    "pd_veldora_stomp": "animation.etheria_ref_veldora.stomp",
+    "pdc_veldora_loco": "controller.animation.etheria_ref.p_veldora_loco",
+    "pdc_veldora_lift": "controller.animation.etheria_ref.p_veldora_lift",
+    "pdc_veldora_act": "controller.animation.etheria_ref.p_veldora_act",
     "pd_velzard_idle": "animation.etheria_ref_velzard.idle",
     "pd_velzard_walk": "animation.etheria_ref_velzard.walk",
     "pd_velzard_fly_hover": "animation.etheria_ref_velzard.fly_hover",
     "pd_velzard_fly_rise": "animation.etheria_ref_velzard.fly_rise",
     "pd_velzard_fly_glide": "animation.etheria_ref_velzard.fly_glide",
     "pd_velzard_fly_dive": "animation.etheria_ref_velzard.fly_dive",
-    "pd_velzard_lift": "controller.animation.etheria_ref.p_velzard_lift",
+    "pd_velzard_lift": "animation.etheria_ref_velzard.lift",
     "pd_velzard_land": "animation.etheria_ref_velzard.land",
     "pd_velzard_bite": "animation.etheria_ref_velzard.bite",
     "pd_velzard_claw": "animation.etheria_ref_velzard.claw",
@@ -1212,15 +1281,27 @@
     "pd_velzard_breath": "animation.etheria_ref_velzard.breath",
     "pd_velzard_hurt": "animation.etheria_ref_velzard.hurt",
     "pd_velzard_death": "animation.etheria_ref_velzard.death",
-    "pd_velzard_loco": "controller.animation.etheria_ref.p_velzard_loco",
-    "pd_velzard_act": "controller.animation.etheria_ref.p_velzard_act",
+    "pd_velzard_run": "animation.etheria_ref_velzard.run",
+    "pd_velzard_rest": "animation.etheria_ref_velzard.rest",
+    "pd_velzard_defend": "animation.etheria_ref_velzard.defend",
+    "pd_velzard_fly_fast": "animation.etheria_ref_velzard.fly_fast",
+    "pd_velzard_lunge": "animation.etheria_ref_velzard.lunge",
+    "pd_velzard_intimidate": "animation.etheria_ref_velzard.intimidate",
+    "pd_velzard_aircharge": "animation.etheria_ref_velzard.aircharge",
+    "pd_velzard_wings": "animation.etheria_ref_velzard.wings",
+    "pd_velzard_aura": "animation.etheria_ref_velzard.aura",
+    "pd_velzard_power": "animation.etheria_ref_velzard.power",
+    "pd_velzard_stomp": "animation.etheria_ref_velzard.stomp",
+    "pdc_velzard_loco": "controller.animation.etheria_ref.p_velzard_loco",
+    "pdc_velzard_lift": "controller.animation.etheria_ref.p_velzard_lift",
+    "pdc_velzard_act": "controller.animation.etheria_ref.p_velzard_act",
     "pd_velgrynd_idle": "animation.etheria_ref_velgrynd.idle",
     "pd_velgrynd_walk": "animation.etheria_ref_velgrynd.walk",
     "pd_velgrynd_fly_hover": "animation.etheria_ref_velgrynd.fly_hover",
     "pd_velgrynd_fly_rise": "animation.etheria_ref_velgrynd.fly_rise",
     "pd_velgrynd_fly_glide": "animation.etheria_ref_velgrynd.fly_glide",
     "pd_velgrynd_fly_dive": "animation.etheria_ref_velgrynd.fly_dive",
-    "pd_velgrynd_lift": "controller.animation.etheria_ref.p_velgrynd_lift",
+    "pd_velgrynd_lift": "animation.etheria_ref_velgrynd.lift",
     "pd_velgrynd_land": "animation.etheria_ref_velgrynd.land",
     "pd_velgrynd_bite": "animation.etheria_ref_velgrynd.bite",
     "pd_velgrynd_claw": "animation.etheria_ref_velgrynd.claw",
@@ -1229,15 +1310,27 @@
     "pd_velgrynd_breath": "animation.etheria_ref_velgrynd.breath",
     "pd_velgrynd_hurt": "animation.etheria_ref_velgrynd.hurt",
     "pd_velgrynd_death": "animation.etheria_ref_velgrynd.death",
-    "pd_velgrynd_loco": "controller.animation.etheria_ref.p_velgrynd_loco",
-    "pd_velgrynd_act": "controller.animation.etheria_ref.p_velgrynd_act",
+    "pd_velgrynd_run": "animation.etheria_ref_velgrynd.run",
+    "pd_velgrynd_rest": "animation.etheria_ref_velgrynd.rest",
+    "pd_velgrynd_defend": "animation.etheria_ref_velgrynd.defend",
+    "pd_velgrynd_fly_fast": "animation.etheria_ref_velgrynd.fly_fast",
+    "pd_velgrynd_lunge": "animation.etheria_ref_velgrynd.lunge",
+    "pd_velgrynd_intimidate": "animation.etheria_ref_velgrynd.intimidate",
+    "pd_velgrynd_aircharge": "animation.etheria_ref_velgrynd.aircharge",
+    "pd_velgrynd_wings": "animation.etheria_ref_velgrynd.wings",
+    "pd_velgrynd_aura": "animation.etheria_ref_velgrynd.aura",
+    "pd_velgrynd_power": "animation.etheria_ref_velgrynd.power",
+    "pd_velgrynd_stomp": "animation.etheria_ref_velgrynd.stomp",
+    "pdc_velgrynd_loco": "controller.animation.etheria_ref.p_velgrynd_loco",
+    "pdc_velgrynd_lift": "controller.animation.etheria_ref.p_velgrynd_lift",
+    "pdc_velgrynd_act": "controller.animation.etheria_ref.p_velgrynd_act",
     "pd_veldanava_idle": "animation.etheria_ref_veldanava.idle",
     "pd_veldanava_walk": "animation.etheria_ref_veldanava.walk",
     "pd_veldanava_fly_hover": "animation.etheria_ref_veldanava.fly_hover",
     "pd_veldanava_fly_rise": "animation.etheria_ref_veldanava.fly_rise",
     "pd_veldanava_fly_glide": "animation.etheria_ref_veldanava.fly_glide",
     "pd_veldanava_fly_dive": "animation.etheria_ref_veldanava.fly_dive",
-    "pd_veldanava_lift": "controller.animation.etheria_ref.p_veldanava_lift",
+    "pd_veldanava_lift": "animation.etheria_ref_veldanava.lift",
     "pd_veldanava_land": "animation.etheria_ref_veldanava.land",
     "pd_veldanava_bite": "animation.etheria_ref_veldanava.bite",
     "pd_veldanava_claw": "animation.etheria_ref_veldanava.claw",
@@ -1246,8 +1339,20 @@
     "pd_veldanava_breath": "animation.etheria_ref_veldanava.breath",
     "pd_veldanava_hurt": "animation.etheria_ref_veldanava.hurt",
     "pd_veldanava_death": "animation.etheria_ref_veldanava.death",
-    "pd_veldanava_loco": "controller.animation.etheria_ref.p_veldanava_loco",
-    "pd_veldanava_act": "controller.animation.etheria_ref.p_veldanava_act"
+    "pd_veldanava_run": "animation.etheria_ref_veldanava.run",
+    "pd_veldanava_rest": "animation.etheria_ref_veldanava.rest",
+    "pd_veldanava_defend": "animation.etheria_ref_veldanava.defend",
+    "pd_veldanava_fly_fast": "animation.etheria_ref_veldanava.fly_fast",
+    "pd_veldanava_lunge": "animation.etheria_ref_veldanava.lunge",
+    "pd_veldanava_intimidate": "animation.etheria_ref_veldanava.intimidate",
+    "pd_veldanava_aircharge": "animation.etheria_ref_veldanava.aircharge",
+    "pd_veldanava_wings": "animation.etheria_ref_veldanava.wings",
+    "pd_veldanava_aura": "animation.etheria_ref_veldanava.aura",
+    "pd_veldanava_power": "animation.etheria_ref_veldanava.power",
+    "pd_veldanava_stomp": "animation.etheria_ref_veldanava.stomp",
+    "pdc_veldanava_loco": "controller.animation.etheria_ref.p_veldanava_loco",
+    "pdc_veldanava_lift": "controller.animation.etheria_ref.p_veldanava_lift",
+    "pdc_veldanava_act": "controller.animation.etheria_ref.p_veldanava_act"
    },
    "render_controllers": [
     {

@@ -570,18 +570,22 @@ function openForms(player) {
 }
 
 // ---------------------------------------------------------------- 7.x: TRANSFORMAÇÕES DA RAÇA BEASTKIN (Carrion)
-import { BEAST_FORMS, BEAST_FORM_IDS } from "../../data/beastforms.js";
-import { formLockReason, syncBeastForms, beastFormOf } from "../beastforms.js";
+import { BEAST_FORMS, BEAST_FORM_IDS, BEAST_SPECIES, speciesOfStage } from "../../data/beastforms.js";
+import { formLockReason, syncBeastForms, beastFormOf, cancelBeastForm } from "../beastforms.js";
 export function openBeastForms(player, backFn) {
   syncBeastForms(player, true);
   const d = getData(player), cur = beastFormOf(player);
-  const lines = ["§6§lTRANSFORMAÇÕES DE CARRION", "§7Formas da raça Beastkin. Cada uma vira um item na hotbar (Habilidades > Equipar); use para transformar.", ""];
+  const SP = BEAST_SPECIES[speciesOfStage(d.raceStage)];   // 10.x: espécie pela linhagem (modelo e transição próprios)
+  const lines = ["§6§lTRANSFORMAÇÕES DE CARRION", "§7Formas da raça Beastkin. Cada uma vira um item na hotbar (Habilidades > Equipar); use para transformar.",
+    `§eEspécie: §f${SP.name} §7(muda com a linhagem: Lobo-Guerreiro/Licantropo = lobo, Caçador/Predador = tigre)`,
+    "§7Humanoide → parcial → híbrida (Fera) → completa (Rei Besta) → evoluída (estágio 3+) → desperta (Besta Real).", ""];
   for (const id of BEAST_FORM_IDS) {
     const f = BEAST_FORMS[id], why = formLockReason(d, id), have = d.unlockedSkills.includes(id);
-    lines.push(`${R(f.rarity)?.color ?? "§f"}§l${f.name}§r ${cur === id ? "§a(ATIVA)" : have ? "§a[x]" : "§8[ ]"}`, `§7${f.desc}`, `§9Mana ${f.mana} §a· Stamina ${f.stamina} §7· Duração ${f.sec}s · Recarga ${f.cd}s`, why && !have ? `§c${why}` : "", "");
+    lines.push(`${R(f.rarity)?.color ?? "§f"}§l${f.name}§r ${cur === id ? "§a(ATIVA)" : have ? "§a[x]" : "§8[ ]"}`, `§7${f.desc}`, `§e${SP.short}: §f${SP.forms[id]}`, `§9Mana ${f.mana} §a· Stamina ${f.stamina} §7· Duração ${f.sec}s · Recarga ${f.cd}s`, why && !have ? `§c${why}` : "", "");
   }
   menu(player, "§l§6TRANSFORMAÇÕES", lines.filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n"), [
     { text: "§lEquipar na hotbar", icon: "menu_class", run: () => openEquip(player) },
+    ...(cur ? [{ text: "§lDesfazer transformação\n§r§7voltar à forma humana", icon: "race_beastkin", run: () => cancelBeastForm(player) }] : []),
     back(backFn ?? (() => openRace(player))),
   ]);
 }

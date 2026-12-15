@@ -46,7 +46,7 @@
      "type": "int",
      "range": [
       0,
-      10
+      15
      ],
      "default": 0,
      "client_sync": true
@@ -56,6 +56,15 @@
      "range": [
       -2,
       2
+     ],
+     "default": 0,
+     "client_sync": true
+    },
+    "etheria:dpose": {
+     "type": "int",
+     "range": [
+      0,
+      3
      ],
      "default": 0,
      "client_sync": true

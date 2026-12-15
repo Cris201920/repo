@@ -220,7 +220,7 @@
      "type": "int",
      "range": [
       0,
-      10
+      15
      ],
      "default": 0,
      "client_sync": true
@@ -230,6 +230,33 @@
      "range": [
       -2,
       2
+     ],
+     "default": 0,
+     "client_sync": true
+    },
+    "etheria:dpose": {
+     "type": "int",
+     "range": [
+      0,
+      3
+     ],
+     "default": 0,
+     "client_sync": true
+    },
+    "etheria:bsp": {
+     "type": "int",
+     "range": [
+      0,
+      2
+     ],
+     "default": 0,
+     "client_sync": true
+    },
+    "etheria:btr": {
+     "type": "int",
+     "range": [
+      0,
+      6
      ],
      "default": 0,
      "client_sync": true

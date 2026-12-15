@@ -1,0 +1,518 @@
+{
+ "format_version": "1.10.0",
+ "animations": {
+  "animation.etheria.bform.gait_leao": {
+   "loop": true,
+   "animation_length": 3600,
+   "bones": {
+    "body": {
+     "rotation": [
+      "math.sin(query.anim_time * 110) * 1.6 + math.min(query.modified_move_speed, 1) * 10 - (1 - query.is_on_ground) * 8 + query.is_sneaking * 8",
+      0,
+      0
+     ]
+    },
+    "tail0": {
+     "rotation": [
+      "math.sin(query.anim_time * 120 - 0) * 3 - math.min(query.modified_move_speed, 1) * 6 + (1 - query.is_on_ground) * 6",
+      "math.sin(query.anim_time * 90 - 0) * (4 + math.min(query.modified_move_speed, 1) * 10)",
+      0
+     ]
+    },
+    "tail1": {
+     "rotation": [
+      "math.sin(query.anim_time * 120 - 35) * 3 - math.min(query.modified_move_speed, 1) * 5 + (1 - query.is_on_ground) * 6",
+      "math.sin(query.anim_time * 90 - 40) * (5 + math.min(query.modified_move_speed, 1) * 10)",
+      0
+     ]
+    },
+    "tail2": {
+     "rotation": [
+      "math.sin(query.anim_time * 120 - 70) * 3 - math.min(query.modified_move_speed, 1) * 4 + (1 - query.is_on_ground) * 6",
+      "math.sin(query.anim_time * 90 - 80) * (6 + math.min(query.modified_move_speed, 1) * 10)",
+      0
+     ]
+    },
+    "tail3": {
+     "rotation": [
+      "math.sin(query.anim_time * 120 - 105) * 3 - math.min(query.modified_move_speed, 1) * 3 + (1 - query.is_on_ground) * 6",
+      "math.sin(query.anim_time * 90 - 120) * (7 + math.min(query.modified_move_speed, 1) * 10)",
+      0
+     ]
+    },
+    "tail4": {
+     "rotation": [
+      "math.sin(query.anim_time * 120 - 140) * 3 - math.min(query.modified_move_speed, 1) * 2 + (1 - query.is_on_ground) * 6",
+      "math.sin(query.anim_time * 90 - 160) * (8 + math.min(query.modified_move_speed, 1) * 10)",
+      0
+     ]
+    },
+    "tail5": {
+     "rotation": [
+      "math.sin(query.anim_time * 120 - 175) * 3 - math.min(query.modified_move_speed, 1) * 1 + (1 - query.is_on_ground) * 6",
+      "math.sin(query.anim_time * 90 - 200) * (9 + math.min(query.modified_move_speed, 1) * 10)",
+      0
+     ]
+    }
+   }
+  },
+  "animation.etheria.bform.attack": {
+   "animation_length": 0.4,
+   "bones": {
+    "jaw": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.12": [
+       28,
+       0,
+       0
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "body": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.15": [
+       10,
+       -8,
+       0
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "head": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.12": [
+       -12,
+       0,
+       0
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "leftArm": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.1": [
+       -60,
+       0,
+       -25
+      ],
+      "0.25": [
+       -20,
+       0,
+       20
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "animation.etheria.bform.gait_lobo": {
+   "loop": true,
+   "animation_length": 3600,
+   "bones": {
+    "body": {
+     "rotation": [
+      "math.sin(query.anim_time * 100) * 1.2 + math.min(query.modified_move_speed, 1) * 16 - (1 - query.is_on_ground) * 10 + query.is_sneaking * 10",
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      "-math.min(query.modified_move_speed, 1) * 10 - query.is_sneaking * 6",
+      0,
+      0
+     ]
+    },
+    "jaw": {
+     "rotation": [
+      "math.abs(math.sin(query.anim_time * 900)) * math.min(query.modified_move_speed, 1) * 6",
+      0,
+      0
+     ]
+    },
+    "leftArm": {
+     "rotation": [
+      "-math.min(query.modified_move_speed, 1) * 18 - query.is_sneaking * 16",
+      0,
+      0
+     ]
+    },
+    "rightArm": {
+     "rotation": [
+      "-math.min(query.modified_move_speed, 1) * 18 - query.is_sneaking * 16",
+      0,
+      0
+     ]
+    },
+    "tail0": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 14 - (1 - query.is_on_ground) * 4 - query.is_sneaking * 6",
+      "math.sin(query.anim_time * 260 - 0) * (3.0 * (1 - math.min(query.modified_move_speed, 1) * 0.6))",
+      0
+     ]
+    },
+    "tail1": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 12 - (1 - query.is_on_ground) * 4 - query.is_sneaking * 6",
+      "math.sin(query.anim_time * 260 - 30) * (4.5 * (1 - math.min(query.modified_move_speed, 1) * 0.6))",
+      0
+     ]
+    },
+    "tail2": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 10 - (1 - query.is_on_ground) * 4 - query.is_sneaking * 6",
+      "math.sin(query.anim_time * 260 - 60) * (6.0 * (1 - math.min(query.modified_move_speed, 1) * 0.6))",
+      0
+     ]
+    },
+    "tail3": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 8 - (1 - query.is_on_ground) * 4 - query.is_sneaking * 6",
+      "math.sin(query.anim_time * 260 - 90) * (7.5 * (1 - math.min(query.modified_move_speed, 1) * 0.6))",
+      0
+     ]
+    },
+    "tail4": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 6 - (1 - query.is_on_ground) * 4 - query.is_sneaking * 6",
+      "math.sin(query.anim_time * 260 - 120) * (9.0 * (1 - math.min(query.modified_move_speed, 1) * 0.6))",
+      0
+     ]
+    },
+    "tail5": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 4 - (1 - query.is_on_ground) * 4 - query.is_sneaking * 6",
+      "math.sin(query.anim_time * 260 - 150) * (10.5 * (1 - math.min(query.modified_move_speed, 1) * 0.6))",
+      0
+     ]
+    }
+   }
+  },
+  "animation.etheria.bform.attack_lobo": {
+   "animation_length": 0.4,
+   "bones": {
+    "jaw": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.1": [
+       38,
+       0,
+       0
+      ],
+      "0.2": [
+       2,
+       0,
+       0
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "body": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.12": [
+       18,
+       0,
+       0
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "head": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.1": [
+       -22,
+       0,
+       0
+      ],
+      "0.2": [
+       8,
+       0,
+       0
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "leftArm": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.12": [
+       -45,
+       0,
+       -10
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rightArm": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.12": [
+       -45,
+       0,
+       10
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "animation.etheria.bform.gait_tigre": {
+   "loop": true,
+   "animation_length": 3600,
+   "bones": {
+    "body": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 8 + query.is_sneaking * 14 - (1 - query.is_on_ground) * 6",
+      0,
+      "math.sin(query.anim_time * 200) * math.min(query.modified_move_speed, 1) * 3.5"
+     ]
+    },
+    "head": {
+     "rotation": [
+      "-query.is_sneaking * 10",
+      0,
+      "-math.sin(query.anim_time * 200) * math.min(query.modified_move_speed, 1) * 3"
+     ]
+    },
+    "jaw": {
+     "rotation": [
+      "query.is_sneaking * 12",
+      0,
+      0
+     ]
+    },
+    "leftArm": {
+     "rotation": [
+      "-query.is_sneaking * 14",
+      0,
+      "-query.is_sneaking * 6"
+     ]
+    },
+    "rightArm": {
+     "rotation": [
+      "-query.is_sneaking * 14",
+      0,
+      "query.is_sneaking * 6"
+     ]
+    },
+    "tail0": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 8 + (1 - query.is_on_ground) * 6 - query.is_sneaking * 4",
+      "math.sin(query.anim_time * 70 - 0) * 5.0",
+      0
+     ]
+    },
+    "tail1": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 7 + (1 - query.is_on_ground) * 6 - query.is_sneaking * 4",
+      "math.sin(query.anim_time * 70 - 55) * 6.2",
+      0
+     ]
+    },
+    "tail2": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 6 + (1 - query.is_on_ground) * 6 - query.is_sneaking * 4",
+      "math.sin(query.anim_time * 70 - 110) * 7.4",
+      0
+     ]
+    },
+    "tail3": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 5 + (1 - query.is_on_ground) * 6 - query.is_sneaking * 4",
+      "math.sin(query.anim_time * 70 - 165) * 8.6",
+      0
+     ]
+    },
+    "tail4": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 4 + (1 - query.is_on_ground) * 6 - query.is_sneaking * 4",
+      "math.sin(query.anim_time * 70 - 220) * 9.8",
+      0
+     ]
+    },
+    "tail5": {
+     "rotation": [
+      "math.min(query.modified_move_speed, 1) * 3 + (1 - query.is_on_ground) * 6 - query.is_sneaking * 4",
+      "math.sin(query.anim_time * 70 - 275) * 11.0",
+      0
+     ]
+    }
+   }
+  },
+  "animation.etheria.bform.attack_tigre": {
+   "animation_length": 0.4,
+   "bones": {
+    "body": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.12": [
+       8,
+       14,
+       0
+      ],
+      "0.26": [
+       8,
+       -14,
+       0
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "leftArm": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.08": [
+       -95,
+       0,
+       -30
+      ],
+      "0.18": [
+       -30,
+       0,
+       25
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rightArm": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.18": [
+       -95,
+       0,
+       30
+      ],
+      "0.3": [
+       -30,
+       0,
+       -25
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "jaw": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.1": [
+       24,
+       0,
+       0
+      ],
+      "0.4": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   }
+  }
+ }
+}

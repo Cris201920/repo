@@ -167,7 +167,7 @@ class Shader:
         if k == "plate": return self.plate(z, P, part, face)
         if part == "grin": out[:, :3] = self.grin(z, P); return out
         if part in ("claw", "horn", "tooth", "spikecone", "nail"): out[:, :3] = self.cone(z, P, part); return out
-        if part == "eye": out[:, :3] = self.eye(z, P, loc, face, cb); return out
+        if part == "eye": out[:, :3] = self.eye(z, P, loc, face, cb); out[:, 3] = 0.6; return out   # 8.26: alfa 153 = brilho (entity_emissive_alpha)
         if part in ("mouth", "palate"): out[:, :3] = self.p["mouth"] * (0.75 + 0.3 * fbm(P[:, 0] * 0.4, P[:, 2] * 0.4 + P[:, 1] * 0.3, 3)[:, None]); return out
         if part == "nostril": out[:, :3] = self.p["mouth"] * 0.3; return out
         if part == "gem": out[:, :3] = self.gem(z, P, loc); return out
@@ -440,13 +440,14 @@ def leg(g, side, parent, pts, radii, toes, toe_len, claw_len, pre="rb_l", part="
     foot = f"{pre}{side}f"; g.bone(foot, par, pts[-1]); names.append(foot)
     base = pts[-1]; fwd = nz(toe_dir if toe_dir is not None else V(0, 0, -1))
     g.tube(foot, base + V(0, 0.5, 0), base + fwd * toe_len * 0.45 + V(0, -radii[-1][1] * 0.4, 0), radii[-1][0] * 1.05, radii[-1][1] * 0.8, {"part": part, "s0": 0}, dorsal=foot_up)
-    for k in range(toes):
+    for k in range(toes):   # 8.26: cada dedo (com a garra) é um osso ({pé}{k}): agarrar, abrir, cravar no chão
         a = (k - (toes - 1) / 2) * spread
         d = rot_axis(V(0, 1, 0), a) @ fwd
         p0 = base + d * toe_len * 0.35 + V(0, -radii[-1][1] * 0.35, 0)
         p1 = p0 + d * toe_len * 0.65 + V(0, -radii[-1][1] * 0.3, 0)
-        g.tube(foot, p0, p1, digit_r, digit_r * 0.9, {"part": "toe", "s0": 0}, dorsal=V(0, 1, 0), octa=False, ext=0.4)
-        claw(g, foot, p1 - d * 0.4, d + V(0, 0.15, 0), claw_len, digit_r * 0.75, bend=48)
+        tb = g.bone(f"{foot}{k}", foot, p0); names.append(tb)
+        g.tube(tb, p0, p1, digit_r, digit_r * 0.9, {"part": "toe", "s0": 0}, dorsal=V(0, 1, 0), octa=False, ext=0.4)
+        claw(g, tb, p1 - d * 0.4, d + V(0, 0.15, 0), claw_len, digit_r * 0.75, bend=48)
     return names
 
 # ==================================================================== cabeças
@@ -456,14 +457,17 @@ def head_western(g, bone, hf, L=40, W=8, Hh=7, snout=0.55, jaw_bone=None, teeth=
     g.tube(bone, hf.p(0, 1, -4), hf.p(0, 1.5, L * 0.32), W, Hh, zs, dorsal=hf.y)
     g.tube(bone, hf.p(0, 1.2, L * 0.3), hf.p(0, 0.5 + nose_up * 0.5, L * 0.66), W * 0.78, Hh * 0.72, zs, dorsal=hf.y)
     g.tube(bone, hf.p(0, 0.5 + nose_up * 0.5, L * 0.64), hf.p(0, 0.2 + nose_up, L), W * snout, Hh * 0.55, zs, dorsal=hf.y)
+    # 8.26: sobrancelhas (rb_brow_l/r) e olhos (rb_eye_l/r, material emissivo) em ossos próprios -> expressão (bravo, surpreso, piscar)
     if brow:
         for sx in (1, -1):
-            g.tube(bone, hf.p(sx * W * 0.62, Hh * 0.85, L * 0.06), hf.p(sx * W * 0.5, Hh * 0.75, L * 0.42), 2.0, 1.8, zs, dorsal=hf.y, octa=False)
+            bb = g.bone(f"rb_brow_{'l' if sx > 0 else 'r'}", bone, hf.p(sx * W * 0.62, Hh * 0.85, L * 0.06))
+            g.tube(bb, hf.p(sx * W * 0.62, Hh * 0.85, L * 0.06), hf.p(sx * W * 0.5, Hh * 0.75, L * 0.42), 2.0, 1.8, zs, dorsal=hf.y, octa=False)
             g.tube(bone, hf.p(sx * W * 0.8, -Hh * 0.3, -2), hf.p(sx * W * 0.6, -Hh * 0.35, L * 0.4), 2.4, 2.6, zs, dorsal=hf.y)   # bochechas
     # palato (visível com a boca aberta)
     g.tube(bone, hf.p(0, -Hh * 0.55, L * 0.2), hf.p(0, -Hh * 0.5, L * 0.95), W * 0.55, 0.6, {"part": "palate"}, dorsal=hf.y, octa=False)
     for sx in (1, -1):
-        g.box(bone, hf.p(sx * W * 0.72, eye_y, L * 0.3), np.column_stack([hf.x, hf.y, hf.f]) if sx > 0 else np.column_stack([-hf.x, hf.y, -hf.f]),
+        eb = g.bone(f"rb_eye_{'l' if sx > 0 else 'r'}", bone, hf.p(sx * W * 0.72, eye_y, L * 0.3))
+        g.box(eb, hf.p(sx * W * 0.72, eye_y, L * 0.3), np.column_stack([hf.x, hf.y, hf.f]) if sx > 0 else np.column_stack([-hf.x, hf.y, -hf.f]),
               (1.0, 2.4, 4.6), {"part": "eye"})
         g.box(bone, hf.p(sx * W * snout * 0.55, 0.4 + nose_up + Hh * 0.45, L * 0.96), np.column_stack([hf.x, hf.y, hf.f]), (1.2, 0.8, 1.6), {"part": "nostril"})
         for k in range(teeth):
@@ -533,24 +537,25 @@ def build_veldanava():
     hf = HF(hd + fwd * 2, fwd, nz(np.cross(np.cross(fwd, nups[-1]), fwd) * -1 if False else nups[-1]))
     head_western(g, "rb_head", hf, L=36, W=7.5, Hh=6.5, snout=0.5, jaw_bone="rb_jaw", teeth=7, eye_y=3.8)
     # crista de penas/espinhos: cabeça + pescoço (fileira central + laterais abertas) + dorso + cauda
-    def crest_row(bone, p, d_back, up, L, Wd, splay, n_side=1, part="crest", shape="leaf"):
+    def crest_row(bone, p, d_back, up, L, Wd, splay, n_side=1, part="crest", shape="leaf", rr=99.0):
         g.blade(bone, p + up * 1.0, p + d_back * L * 0.75 + up * L * 0.7, Wd, {"part": part}, up=d_back, shape=shape)
         for sx in (1, -1):
             for k in range(n_side):
                 side = nz(np.cross(d_back, up)) * sx
-                q = p + side * (2.5 + 2.5 * k) - up * (1.5 * k)
+                q = p + side * min(2.5 + 2.5 * k, rr * 0.9) - up * min(1.5 * k, rr * 0.5)   # 8.26: na cauda fina a base fica dentro do tubo
                 tip = q + d_back * L * 0.8 + up * L * (0.45 - 0.15 * k) + side * L * splay * (1 + 0.5 * k)
                 g.blade(bone, q, tip, Wd * 0.85, {"part": part}, up=nz(side + d_back * 0.3), shape=shape)
+    g.bone("rb_crest", "rb_head", hf.p(0, 5.5, 2))     # 8.26: a coroa de penas eriça no rugido/intimidação
     for sx in (1, -1):   # coroa de penas atrás do crânio e nas bochechas
         for k in range(5):
             q = hf.p(sx * (2 + k * 1.5), 5.5 - k * 1.4, 2 - k * 1.2)
             tip = q - hf.f * (22 + 3 * k) + hf.y * (8 - 3 * k) + hf.x * sx * (7 + 3 * k)
-            g.blade("rb_head", q, tip, 6.0, {"part": "crest"}, up=hf.x * sx, shape="leaf")
+            g.blade("rb_crest", q, tip, 6.0, {"part": "crest"}, up=hf.x * sx, shape="leaf")
         for k in range(3):
             q = hf.p(sx * 7, -2 - k * 1.5, 6 - k * 3)
             g.blade("rb_head", q, q - hf.f * 14 + hf.x * sx * 6 - hf.y * 3, 4.5, {"part": "crest"}, up=hf.x * sx, shape="leaf")
     for k in range(3):
-        g.blade("rb_head", hf.p(0, 6.5, 10 - k * 6), hf.p(0, 13 - k, -14 - k * 6), 6.5, {"part": "crest"}, up=-hf.f)
+        g.blade("rb_crest", hf.p(0, 6.5, 10 - k * 6), hf.p(0, 13 - k, -14 - k * 6), 6.5, {"part": "crest"}, up=-hf.f)
     for i, nb in enumerate(nk):
         for j in range(4):
             k = i * 4 + j; p = npts[k]; d = nz(npts[k] - npts[min(k + 1, len(npts) - 1)]) if k < len(npts) - 1 else nz(npts[k - 1] - npts[k])
@@ -566,7 +571,7 @@ def build_veldanava():
         for j in range(2):
             k = i * 2 + j; p = tpts[k]; d = nz(tpts[k + 1] - tpts[k]); up = tups[k]; r = trh[k]
             Lc = 7 + 5 * (i / 11) if i > 2 else 6
-            crest_row(tb, p + up * r * 0.8, nz(d + up * 0.1), up, Lc, 4.2, 0.6, n_side=1 if i < 7 else 2)
+            crest_row(tb, p + up * r * 0.8, nz(d + up * 0.1), up, Lc, 4.2, 0.6, n_side=1 if i < 7 else 2, rr=r)
     # pernas
     for sx, sd in ((1, "l"), (-1, "r")):
         leg(g, sd, "rb_chest", [V(sx * 20, 56, -28), V(sx * 25, 30, -20), V(sx * 24, 9, -27)], [(13, 14), (10, 10.5), (7.5, 7.8)], 4, 15, 8, pre="rb_a", spread=20, digit_r=2.4)
@@ -612,7 +617,10 @@ def fx(v):
 
 class AB:
     """acumula termos por osso/canal e gera o JSON da animação"""
-    def __init__(self): self.b = {}
+    def __init__(self): self.b = {}; self.sc = {}
+    def scale(self, bone, s):
+        """escala (só nas animações de locomoção, uma por vez: piscar/semicerrar os olhos); s = (x, y, z) número ou expressão"""
+        self.sc[bone] = [x if isinstance(x, str) else round(float(x), 3) for x in s]; return self
     def add(self, bone, rot=None, pos=None):
         e = self.b.setdefault(bone, {"rotation": [[], [], []], "position": [[], [], []]})
         for ch, val in (("rotation", rot), ("position", pos)):
@@ -636,6 +644,7 @@ class AB:
                     axes.append(expr)
                 out[ch] = axes
             if out: bones[bn] = out
+        for bn, sv in self.sc.items(): bones.setdefault(bn, {})["scale"] = sv
         a = {"animation_length": length, "bones": bones}
         if hold: a["loop"] = "hold_on_last_frame"
         elif loop: a["loop"] = True
@@ -867,12 +876,13 @@ def build_veldora():
     for sx in (1, -1):
         horn(g, "rb_head", hf.p(sx * 5.5, 6.5, 6), -hf.f * 1 + hf.y * 0.55 + hf.x * sx * 0.25, 22, 2.6, n=4, curl=(sx * 0, 0, 0))
         horn(g, "rb_head", hf.p(sx * 7.5, 2.5, 2), -hf.f + hf.y * 0.1 + hf.x * sx * 0.55, 14, 1.8, n=3)
+        if "rb_crest" not in g.bones: g.bone("rb_crest", "rb_head", hf.p(0, 7, 4))   # 8.26: coroa de espinhos eriça
         for k in range(4):
             q = hf.p(sx * (3 + k * 1.6), 7 - k * 1.8, 4 - k * 2.5)
-            g.blade("rb_head", q, q - hf.f * (15 + 2 * k) + hf.y * (6 - 2 * k) + hf.x * sx * (4 + 3 * k), 5.0, {"part": "crest"}, up=hf.x * sx, shape="spike")
+            g.blade("rb_crest", q, q - hf.f * (15 + 2 * k) + hf.y * (6 - 2 * k) + hf.x * sx * (4 + 3 * k), 5.0, {"part": "crest"}, up=hf.x * sx, shape="spike")
         for k in range(3):   # espinhos na bochecha
             q = hf.p(sx * 9, -1 - k * 2, 10 - k * 4); g.blade("rb_head", q, q - hf.f * 11 + hf.x * sx * 6 - hf.y * 2, 3.5, {"part": "crest"}, up=hf.x * sx, shape="spike")
-    for k in range(3): g.blade("rb_head", hf.p(0, 7.5, 12 - k * 6), hf.p(0, 14 - k, -6 - k * 6), 6, {"part": "crest"}, up=-hf.f, shape="spike")
+    for k in range(3): g.blade("rb_crest", hf.p(0, 7.5, 12 - k * 6), hf.p(0, 14 - k, -6 - k * 6), 6, {"part": "crest"}, up=-hf.f, shape="spike")
     for i, nb in enumerate(nk):   # espinhos dorsais no pescoço e costas
         for j in range(2):
             k = i * 2 + j; p = npts[k]; up = nups[k]; d = nz(npts[k] - npts[k + 1])
@@ -1170,9 +1180,15 @@ def anims_serpent(name, info):
 DRAGONS = {"veldora": build_veldora, "velgrynd": build_velgrynd, "velzard": build_velzard, "veldanava": build_veldanava}
 PALS = {"veldora": PAL_VELDORA, "velgrynd": PAL_VELGRYND, "velzard": PAL_VELZARD, "veldanava": PAL_VELDANAVA}
 ANIM_KEYS = ["idle", "walk", "fly_hover", "fly_rise", "fly_glide", "fly_dive", "lift", "land", "bite", "claw", "tail", "roar", "breath", "hurt", "death"]
-DACT = [(1, "bite"), (2, "claw"), (3, "tail"), (4, "roar"), (5, "breath"), (6, "lift"), (7, "land"), (8, "hurt"), (9, "roar"), (10, "roar")]
-P_FLY = "query.property('etheria:fly')"; P_ACT = "query.property('etheria:dact')"
+# 8.26: estados novos (tools/dragon_states.py, arquivo etheria_ref_<n>_st.animation.json)
+NEW_KEYS = ["run", "rest", "defend", "fly_fast", "lunge", "intimidate", "aircharge", "wings", "aura", "power", "stomp"]
+# etheria:dact (ações, 0..15) — o MESMO número nos scripts (truedragon.js DACT) e nas prévias/simulador (tools/sim/dragonanimsim.mjs)
+DACT = [(1, "bite"), (2, "claw"), (3, "tail"), (4, "roar"), (5, "breath"), (6, "lift"), (7, "land"), (8, "hurt"), (9, "power"), (10, "aura"),
+        (11, "intimidate"), (12, "aircharge"), (13, "lunge"), (14, "wings"), (15, "stomp")]
+# etheria:dpose (posturas mantidas, 0..3): 0 normal · 1 descanso · 2 defesa · 3 voo acelerado
+P_FLY = "query.property('etheria:fly')"; P_ACT = "query.property('etheria:dact')"; P_POSE = "query.property('etheria:dpose')"
 AIR = {"hover": 1, "rise": 2, "glide": 3, "dive": 4}
+RUN_ON, RUN_OFF = 0.3, 0.26      # query.modified_move_speed: andar -> correr (com histerese)
 
 def controllers():
     C_ = {}
@@ -1180,11 +1196,17 @@ def controllers():
         st = {}
         to_air = [{a: f"!query.is_on_ground && {P_FLY} == {n}"} for a, n in AIR.items()]
         dead = {"dead": "!query.is_alive"}
-        st["ground"] = {"animations": ["r_idle"], "blend_transition": 0.4, "transitions": [dead, {"move": "query.modified_move_speed > 0.08"}] + to_air}
-        st["move"] = {"animations": ground_mv, "blend_transition": 0.4, "transitions": [dead, {"ground": "query.modified_move_speed < 0.04"}] + to_air}
+        rest = {"rest": f"{P_POSE} == 1 && query.modified_move_speed < 0.04"}; defend = {"defend": f"{P_POSE} == 2"}
+        st["ground"] = {"animations": ["r_idle"], "blend_transition": 0.4, "transitions": [dead, defend, rest, {"move": "query.modified_move_speed > 0.08"}] + to_air}
+        st["move"] = {"animations": ground_mv, "blend_transition": 0.4, "transitions": [dead, defend, {"run": f"query.modified_move_speed > {RUN_ON}"}, {"ground": "query.modified_move_speed < 0.04"}] + to_air}
+        st["run"] = {"animations": ["r_run"], "blend_transition": 0.35, "transitions": [dead, defend, {"move": f"query.modified_move_speed < {RUN_OFF}"}] + to_air}
+        st["rest"] = {"animations": ["r_rest"], "blend_transition": 0.9, "transitions": [dead, defend, {"ground": f"{P_POSE} != 1 || query.modified_move_speed > 0.08"}] + to_air}
+        st["defend"] = {"animations": ["r_defend"], "blend_transition": 0.3, "transitions": [dead, {"ground": f"{P_POSE} != 2"}] + to_air}
         for a, n in AIR.items():
             st[a] = {"animations": [f"r_fly_{a}"], "blend_transition": 0.45,
-                     "transitions": [dead, {"ground": "query.is_on_ground"}] + [{b: f"{P_FLY} == {m}"} for b, m in AIR.items() if b != a]}
+                     "transitions": [dead, {"ground": "query.is_on_ground"}, {"fast": f"{P_POSE} == 3"}] + [{b: f"{P_FLY} == {m}"} for b, m in AIR.items() if b != a]}
+        st["fast"] = {"animations": ["r_fly_fast"], "blend_transition": 0.5,
+                      "transitions": [dead, {"ground": "query.is_on_ground"}] + [{b: f"{P_POSE} != 3 && {P_FLY} == {m}"} for b, m in AIR.items()]}
         st["dead"] = {"animations": [], "blend_transition": 0.3}
         C_[f"controller.animation.etheria_ref.loco_{kind}"] = {"initial_state": "ground", "states": st}
     C_["controller.animation.etheria_ref.lift"] = {"initial_state": "ground", "states": {
@@ -1200,7 +1222,7 @@ def controllers():
 RENDER = {"format_version": "1.8.0", "render_controllers": {"controller.render.etheria_ref_dragon": {
     "arrays": {"geometries": {"Array.geo": ["Geometry.human", "Geometry.dragon"]}, "textures": {"Array.tex": ["Texture.human", "Texture.dragon"]}},
     "geometry": "Array.geo[query.property('etheria:form') == 'dragon' ? 1 : 0]",
-    "materials": [{"*": "Material.default"}, {"mem_*": "Material.mem"}],
+    "materials": [{"*": "Material.default"}, {"mem_*": "Material.mem"}, {"rb_eye*": "Material.eye"}],
     "textures": ["Array.tex[query.property('etheria:form') == 'dragon' ? 1 : 0]"]}}}
 
 OLD_DRAGON_ANIMS = {"idle", "walk", "run", "fly", "attack", "bite", "claw", "tail", "roar", "ability", "takeoff", "landing", "hurt", "death",
@@ -1209,11 +1231,11 @@ OLD_DRAGON_ANIMS = {"idle", "walk", "run", "fly", "attack", "bite", "claw", "tai
 def wire_rp(name, kind, base=None):
     base = base or name
     p = os.path.join(RP, "entity", f"{name}.entity.json"); E = json.load(open(p)); D = E["minecraft:client_entity"]["description"]
-    D["materials"] = {"default": "entity_alphatest", "mem": "entity_alphablend"}
+    D["materials"] = {"default": "entity_alphatest", "mem": "entity_alphablend", "eye": "entity_emissive_alpha"}   # 8.26: olhos brilham
     D["textures"]["dragon"] = f"textures/entity/etheria_ref_{name}"
     D["geometry"]["dragon"] = f"geometry.etheria_ref_{base}"
     an = {k: v for k, v in D["animations"].items() if k not in OLD_DRAGON_ANIMS and not k.startswith("r_") and not k.startswith("c_")}
-    for k in ANIM_KEYS: an[f"r_{k}"] = f"animation.etheria_ref_{base}.{k}"
+    for k in ANIM_KEYS + NEW_KEYS: an[f"r_{k}"] = f"animation.etheria_ref_{base}.{k}"
     an["c_loco"] = f"controller.animation.etheria_ref.loco_{'s' if kind == 'serpent' else 'w'}"
     an["c_lift"] = "controller.animation.etheria_ref.lift"; an["c_act"] = "controller.animation.etheria_ref.act"
     D["animations"] = an
@@ -1227,8 +1249,9 @@ def wire_bp(name):
     p = os.path.join(BP, "entities", f"{name}.json"); E = json.load(open(p)); e = E["minecraft:entity"]
     pr = e["description"].setdefault("properties", {})
     pr.setdefault("etheria:fly", {"type": "int", "range": [0, 4], "default": 0, "client_sync": True})
-    pr["etheria:dact"] = {"type": "int", "range": [0, 10], "default": 0, "client_sync": True}
+    pr["etheria:dact"] = {"type": "int", "range": [0, 15], "default": 0, "client_sync": True}
     pr["etheria:bank"] = {"type": "int", "range": [-2, 2], "default": 0, "client_sync": True}
+    pr["etheria:dpose"] = {"type": "int", "range": [0, 3], "default": 0, "client_sync": True}
     fams = [e["components"].get("minecraft:type_family")] + [g.get("minecraft:type_family") for g in e.get("component_groups", {}).values()]
     for f in fams:
         if f and "etheria_flyer" not in f["family"]: f["family"].append("etheria_flyer")
@@ -1317,15 +1340,16 @@ def wire_player():
     for k in [k for k in D["textures"] if k.startswith("drg_")]: del D["textures"][k]
     for lin in LINS:
         D["geometry"][f"drg_{lin}"] = f"geometry.etheria_ref_{lin}"; D["textures"][f"drg_{lin}"] = f"textures/entity/etheria_ref_{lin}"
-    D["materials"]["ref_mem"] = "entity_alphablend"
+    D["materials"]["ref_mem"] = "entity_alphablend"; D["materials"]["ref_eye"] = "entity_emissive_alpha"
     keep_drg = {"drg_hide_humanoid"}
-    an = {k: v for k, v in D["animations"].items() if not (k.startswith("drg_") and k not in keep_drg) and not k.startswith("pd_")}
+    an = {k: v for k, v in D["animations"].items() if not (k.startswith("drg_") and k not in keep_drg) and not k.startswith(("pd_", "pdc_"))}
     anim = [x for x in D["scripts"]["animate"] if not (isinstance(x, dict) and list(x)[0] not in an) and not (isinstance(x, str) and x not in an)]
     for lin in LINS:
-        for k in ANIM_KEYS: an[f"pd_{lin}_{k}"] = f"animation.etheria_ref_{lin}.{k}"
+        for k in ANIM_KEYS + NEW_KEYS: an[f"pd_{lin}_{k}"] = f"animation.etheria_ref_{lin}.{k}"
         cond = f"query.property('etheria:lin') == '{lin}' && {LF}"
         for suf in ("loco", "lift", "act"):
-            an[f"pd_{lin}_{suf}"] = f"controller.animation.etheria_ref.p_{lin}_{suf}"; anim.append({f"pd_{lin}_{suf}": cond})
+            # pdc_ (não pd_): "pd_<lin>_lift" já é a animação de decolagem; o mesmo nome no controlador a sobrescrevia
+            an[f"pdc_{lin}_{suf}"] = f"controller.animation.etheria_ref.p_{lin}_{suf}"; anim.append({f"pdc_{lin}_{suf}": cond})
     D["animations"] = an; D["scripts"]["animate"] = anim
     K = " : ".join(f"(query.property('etheria:lin') == '{l}' ? {P_K[l]}" for l in LINS) + " : 1" + ")" * len(LINS)
     new = f"({LF} ? (query.property('etheria:lform') == 'true' ? 0.85 : 0.55) * {K} : 0.9375)"
@@ -1333,21 +1357,25 @@ def wire_player():
     open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
     rc = {}
     for lin in LINS:
-        rc[f"controller.render.etheria_player_dragon_{lin}"] = {"geometry": f"Geometry.drg_{lin}", "materials": [{"*": "Material.default"}, {"mem_*": "Material.ref_mem"}],
+        rc[f"controller.render.etheria_player_dragon_{lin}"] = {"geometry": f"Geometry.drg_{lin}", "materials": [{"*": "Material.default"}, {"mem_*": "Material.ref_mem"}, {"rb_eye*": "Material.ref_eye"}],
                                                                "textures": [f"Texture.drg_{lin}"]}
     open(os.path.join(RP, "render_controllers", "etheria_player_dragon.render_controllers.json"), "w").write(json.dumps({"format_version": "1.8.0", "render_controllers": rc}, indent=1) + "\n")
     # BP: ação/inclinação numéricas também no jogador (mesmas animações das entidades)
     p = os.path.join(BP, "entities", "player.json"); E = json.load(open(p)); pr = E["minecraft:entity"]["description"].setdefault("properties", {})
-    if "etheria:dact" not in pr or "etheria:bank" not in pr:
-        pr["etheria:dact"] = {"type": "int", "range": [0, 10], "default": 0, "client_sync": True}
-        pr["etheria:bank"] = {"type": "int", "range": [-2, 2], "default": 0, "client_sync": True}
-        open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
+    want = {"etheria:dact": {"type": "int", "range": [0, 15], "default": 0, "client_sync": True},
+            "etheria:bank": {"type": "int", "range": [-2, 2], "default": 0, "client_sync": True},
+            "etheria:dpose": {"type": "int", "range": [0, 3], "default": 0, "client_sync": True}}
+    if any(pr.get(k) != v for k, v in want.items()):
+        pr.update(want); open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
 
 def build(name, tex=True):
     g, info = DRAGONS[name]()
+    info["bones"] = set(g.order)
     A = (anims_western if info["kind"] == "western" else anims_serpent)(name, info)
     if "extra_bones" in info:
         import dragon_serpents as DS; DS.anims_extra(A, info)
+    import dragon_states as DSt
+    NEWA = DSt.build_states(name, info, A)          # 8.26: estados que faltavam + expressão/dedos/velocidade nas existentes
     pngp = os.path.join(RP, "textures", "entity", f"etheria_ref_{name}.png")
     pack(g, TEX, TEX, 2.0)
     if tex:
@@ -1357,17 +1385,23 @@ def build(name, tex=True):
     open(os.path.join(RP, "models", "entity", f"etheria_ref_{name}.geo.json"), "w").write(json.dumps(geo, separators=(",", ":")) + "\n")
     anim = {"format_version": "1.8.0", "animations": {f"animation.etheria_ref_{name}.{k}": A[k] for k in ANIM_KEYS}}
     open(os.path.join(RP, "animations", f"etheria_ref_{name}.animation.json"), "w").write(json.dumps(anim, separators=(",", ":")) + "\n")
+    anim = {"format_version": "1.8.0", "animations": {f"animation.etheria_ref_{name}.{k}": NEWA[k] for k in NEW_KEYS}}
+    open(os.path.join(RP, "animations", f"etheria_ref_{name}_st.animation.json"), "w").write(json.dumps(anim, separators=(",", ":")) + "\n")
+    A.update(NEWA); info["_geo"] = g
     return g, info, geo, A
 
 def main():
     args = sys.argv[1:]
     only = args[args.index("--only") + 1] if "--only" in args else None
     tex = "--no-tex" not in args
+    fxres = {}
     for n in DRAGONS:
         if only and n != only or "--wire-only" in args: continue
         g, info, geo, A = build(n, tex)
-        wire_rp(n, info["kind"]); wire_bp(n)
+        wire_rp(n, info["kind"]); wire_bp(n); fxres[n] = (info, A, geo)
         print(f"{n}: {len(g.cubes)} cubos, {len(g.order)} ossos")
+    if len(fxres) == len(DRAGONS):          # 8.26: efeitos ancorados às animações (partícula + âncoras/escala/duração para os scripts)
+        import dragon_fx; dragon_fx.write(fxres)
     # 8.25.3: variantes (chefe do Vazio + domáveis) e a forma de dragão do jogador usam os modelos novos
     for v in VARIANTS:
         if os.path.exists(os.path.join(RP, "textures", "entity", f"etheria_ref_{VARIANTS[v][0]}.png")):

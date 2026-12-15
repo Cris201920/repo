@@ -23,6 +23,9 @@
     },
     {
      "mem_*": "Material.mem"
+    },
+    {
+     "rb_eye*": "Material.eye"
     }
    ],
    "textures": [

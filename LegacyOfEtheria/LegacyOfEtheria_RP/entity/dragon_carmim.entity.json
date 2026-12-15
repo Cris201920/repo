@@ -5,7 +5,8 @@
    "identifier": "etheria:dragon_carmim",
    "materials": {
     "default": "entity_alphatest",
-    "mem": "entity_alphablend"
+    "mem": "entity_alphablend",
+    "eye": "entity_emissive_alpha"
    },
    "textures": {
     "dragon": "textures/entity/etheria_ref_dragon_carmim",
@@ -73,6 +74,17 @@
     "r_breath": "animation.etheria_ref_veldanava.breath",
     "r_hurt": "animation.etheria_ref_veldanava.hurt",
     "r_death": "animation.etheria_ref_veldanava.death",
+    "r_run": "animation.etheria_ref_veldanava.run",
+    "r_rest": "animation.etheria_ref_veldanava.rest",
+    "r_defend": "animation.etheria_ref_veldanava.defend",
+    "r_fly_fast": "animation.etheria_ref_veldanava.fly_fast",
+    "r_lunge": "animation.etheria_ref_veldanava.lunge",
+    "r_intimidate": "animation.etheria_ref_veldanava.intimidate",
+    "r_aircharge": "animation.etheria_ref_veldanava.aircharge",
+    "r_wings": "animation.etheria_ref_veldanava.wings",
+    "r_aura": "animation.etheria_ref_veldanava.aura",
+    "r_power": "animation.etheria_ref_veldanava.power",
+    "r_stomp": "animation.etheria_ref_veldanava.stomp",
     "c_loco": "controller.animation.etheria_ref.loco_w",
     "c_lift": "controller.animation.etheria_ref.lift",
     "c_act": "controller.animation.etheria_ref.act"

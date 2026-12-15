@@ -8,6 +8,7 @@ import { world, system } from "@minecraft/server";
 import { isValid, dist, say, healthComp, heal } from "../core/utils.js";
 import { ctx, burst, implode, ringFlat, column, after, T } from "./fxlib.js";
 import { bankOf } from "./mobflight.js";
+import { dragonFx, actTicks } from "./dragonfx.js";
 
 export const FORMS = {
   "etheria:veldanava": { name: "Veldanava", col: "light", col2: "gold", sound: "etheria.mob.veldora" },
@@ -23,14 +24,21 @@ const st = new Map();   // entityId -> { state: "human"|"charging"|"dragon"|"rev
 
 export const formOf = (e) => { try { return e.getProperty("etheria:form"); } catch { return undefined; } };
 // ação também como número (etheria:dact, só nos dragões remodelados por tools/dragons_ref.py): 0 nada · 1 mordida · 2 garra · 3 cauda ·
-// 4 rugido · 5 sopro/habilidade · 6 decolar · 7 pousar · 8 dano · 9 transformar · 10 conjurar — o RP escolhe a animação por esse número
-const DACT = { none: 0, bite: 1, claw: 2, tail: 3, roar: 4, ability: 5, takeoff: 6, land: 7, hurt: 8, transform: 9, cast: 10 };
+// 4 rugido · 5 sopro/habilidade · 6 decolar · 7 pousar · 8 dano · 9 transformar · 10 conjurar · 11 intimidação · 12 investida aérea ·
+// 13 bote · 14 abrir asas · 15 pisão — o RP escolhe a animação por esse número (tools/dragon_states.py)
+export const DACT = { none: 0, bite: 1, claw: 2, tail: 3, roar: 4, ability: 5, takeoff: 6, land: 7, hurt: 8, transform: 9, cast: 10,
+  intimidate: 11, aircharge: 12, lunge: 13, wings: 14, stomp: 15 };
+// etheria:act (texto) só conhece as 11 primeiras: as novas usam a mais parecida no texto e o número certo em etheria:dact
+const ACT_STR = { intimidate: "roar", aircharge: "claw", lunge: "bite", wings: "roar", stomp: "tail" };
 const setDact = (e, act) => { const n = DACT[act]; if (n === undefined) return; try { e.setProperty("etheria:dact", n); } catch { /* sem a propriedade */ } };
 export function setAct(e, act, ticks = 20) {
-  try { e.setProperty("etheria:act", act); } catch { return; }
+  const s = ACT_STR[act] ?? act;
+  try { e.setProperty("etheria:act", s); } catch { return; }
   setDact(e, act);
   if (act === "none") return;
-  system.runTimeout(() => { try { if (isValid(e) && e.getProperty("etheria:act") === act) { e.setProperty("etheria:act", "none"); setDact(e, "none"); } } catch { /* ignore */ } }, ticks);
+  ticks = actTicks(e, act, ticks);
+  try { dragonFx(e, act); } catch { /* efeito é opcional */ }
+  system.runTimeout(() => { try { if (isValid(e) && e.getProperty("etheria:act") === s) { e.setProperty("etheria:act", "none"); setDact(e, "none"); } } catch { /* ignore */ } }, ticks);
 }
 const eff = (e, id, ticks, amp = 0) => { try { e.addEffect(id, ticks, { amplifier: amp, showParticles: false }); } catch { /* ignore */ } };
 const drop = (e, id) => { try { e.removeEffect(id); } catch { /* ignore */ } };
@@ -115,20 +123,21 @@ export function startTrueDragons() {
   } catch { /* ignore */ } };
   try { world.afterEvents.entityHurt.subscribe(onTdHurt, { entityTypes: Object.keys(FORMS) }); } catch { world.afterEvents.entityHurt.subscribe(onTdHurt); }   // 9.2: só os Dragões Verdadeiros
   // golpe corpo a corpo comum na forma de Dragão: mordida, garra ou cauda (animação por etheria:dact)
-  const MELEE = ["bite", "claw", "bite", "tail"];
+  const MELEE = ["bite", "claw", "bite", "tail", "lunge"];
+  const pick = (e) => { const a = MELEE[Math.floor(Math.random() * MELEE.length)]; return !e.isOnGround && (a === "claw" || a === "lunge") ? "aircharge" : a; };
   try {
     world.afterEvents.entityHitEntity.subscribe((ev) => { try {
       const e = ev.damagingEntity; if (!e) return;
-      if (e.typeId === "minecraft:player") { if (isPDragon(e)) pAct(e, DACT[MELEE[Math.floor(Math.random() * MELEE.length)]], 14); return; }
+      if (e.typeId === "minecraft:player") { if (isPDragon(e)) pAct(e, pick(e), 14); return; }
       if (!REF_DRAGONS.has(e.typeId) || formOf(e) !== "dragon" || e.getProperty("etheria:act") !== "none") return;
-      setAct(e, MELEE[Math.floor(Math.random() * MELEE.length)], 14);
+      setAct(e, pick(e), 14);
     } catch { /* ignore */ } });
   } catch { /* ignore */ }
   // variantes (sempre dragão) e jogador transformado: recuo ao levar dano
   const VAR = [...REF_DRAGONS].filter((id) => !FORMS[id]);
   const onRefHurt = (ev) => { try {
     const e = ev.hurtEntity; if (!e) return;
-    if (e.typeId === "minecraft:player") { if (isPDragon(e) && (e.getProperty("etheria:dact") ?? 0) === 0) pAct(e, DACT.hurt, 8); return; }
+    if (e.typeId === "minecraft:player") { if (isPDragon(e) && (e.getProperty("etheria:dact") ?? 0) === 0) pAct(e, "hurt", 8); return; }
     if (VAR.includes(e.typeId) && e.getProperty("etheria:act") === "none") setAct(e, "hurt", 8);
   } catch { /* ignore */ } };
   try { world.afterEvents.entityHurt.subscribe(onRefHurt, { entityTypes: [...VAR, "minecraft:player"] }); } catch { try { world.afterEvents.entityHurt.subscribe(onRefHurt); } catch { /* ignore */ } }
@@ -143,7 +152,10 @@ export function startTrueDragons() {
 }
 // 8.25.3: forma de dragão do JOGADOR (Forma Dracônica / Dragão Verdadeiro) usa os modelos remodelados: golpe/dano por etheria:dact
 const isPDragon = (p) => { try { const lf = p.getProperty("etheria:lform"); return lf === "true" || lf === "draconic"; } catch { return false; } };
-function pAct(p, n, ticks) {
+export function pAct(p, act, ticks) {
+  const n = DACT[act]; if (n === undefined) return;
   try { p.setProperty("etheria:dact", n); } catch { return; }
+  ticks = actTicks(p, act, ticks);
+  try { dragonFx(p, act); } catch { /* efeito é opcional */ }
   system.runTimeout(() => { try { if (isValid(p) && p.getProperty("etheria:dact") === n) p.setProperty("etheria:dact", 0); } catch { /* ignore */ } }, ticks);
 }

@@ -25,3 +25,33 @@ export const BEAST_FORMS = {
   },
 };
 export const BEAST_FORM_IDS = Object.keys(BEAST_FORMS);
+
+// 10.x: ESPÉCIE da fera pela linhagem da raça (propriedade etheria:bsp -> modelos de tools/beast_species.py, mesmo esqueleto para todas).
+// híbrida = Forma Fera · completa = Rei Besta · desperta = Besta Real · evoluída = peças extras no estágio 3+ / Lorde (etheria:tier/lord).
+export const BEAST_SPECIES = {
+  leao: { n: 0, name: "Leão de Carrion", short: "Leão", col: ["gold", "ember"], rgb: [[1, 0.78, 0.3], [1, 0.42, 0.12]], roar: "mob.ravager.roar", growl: "mob.ravager.stun", pitch: 1,
+    forms: { beast_form: "Fera híbrida de juba curta", beast_king: "Rei Besta: juba dourada, chifres e ombreiras", royal_beast: "Besta Real: costelas expostas, juba de chamas e quatro olhos" } },
+  lobo: { n: 1, name: "Lobo (Lobo-Guerreiro / Licantropo)", short: "Lobo", col: ["mana", "white"], rgb: [[0.55, 0.75, 1], [0.9, 0.95, 1]], roar: "mob.wolf.growl", growl: "mob.wolf.growl", pitch: 0.7,
+    forms: { beast_form: "Lobisomem: focinho longo, orelhas altas, gola de pelo e cauda espessa", beast_king: "Lobisomem alfa: pelagem negra, garras longas, postura lupina",
+      royal_beast: "Licantropo lunar: pelo prateado, cristais e coroa crescente brilhantes, olhos azuis" } },
+  tigre: { n: 2, name: "Tigre (Caçador / Predador)", short: "Tigre", col: ["ember", "violet"], rgb: [[1, 0.6, 0.15], [0.75, 0.45, 1]], roar: "mob.polarbear.warning", growl: "mob.cat.hiss", pitch: 0.8,
+    forms: { beast_form: "Homem-tigre: listras, bigodes, presas de sabre e cauda longa", beast_king: "Tigre de guerra: musculatura pesada, sabres longos e placas nos ombros",
+      royal_beast: "Tigre sombrio: listras roxas brilhantes, barbatanas de sombra e chifres" } },
+};
+export const SPECIES_IDS = Object.keys(BEAST_SPECIES);
+/** espécie pela linhagem do estágio: Lobo-Guerreiro/Licantropo = lobo, Caçador/Predador = tigre, Beastkin (Carrion) = leão; Lorde mantém a linhagem. */
+export function speciesOfStage(stage) {
+  const s = String(stage ?? "").replace(/_ld$/, "");
+  if (/^beastkin_\da$/.test(s)) return "lobo";
+  if (/^beastkin_\db$/.test(s)) return "tigre";
+  return "leao";
+}
+// Transições (propriedade etheria:btr): duração e instante da MANIFESTAÇÃO DE PODER (s) — os MESMOS de tools/beast_species.py (TR).
+export const BEAST_TR = {
+  grow: { n: 1, dur: 2.6, peak: 1.9 },   // humanoide -> forma (orelhas/garras -> focinho/presas/cauda -> juba/chifres)
+  up: { n: 2, dur: 2.2, peak: 1.5 },     // híbrida -> completa (forma ativa evolui)
+  back: { n: 3, dur: 1.3, peak: 0 },     // retorno voluntário à forma humana
+  evo: { n: 4, dur: 3.2, peak: 2.4 },    // evolução de forma (a raça evoluiu)
+  wake: { n: 5, dur: 3.4, peak: 2.2 },   // despertar de poder (Besta Real)
+  tired: { n: 6, dur: 1.6, peak: 0 },    // retorno exausto (fim do tempo)
+};

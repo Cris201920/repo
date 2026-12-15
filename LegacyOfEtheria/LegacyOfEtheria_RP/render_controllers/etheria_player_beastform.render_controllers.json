@@ -7,25 +7,37 @@
      "Array.bg": [
       "Geometry.bform_fera",
       "Geometry.bform_rei",
-      "Geometry.bform_real"
+      "Geometry.bform_real",
+      "Geometry.bform_lobo_fera",
+      "Geometry.bform_lobo_rei",
+      "Geometry.bform_lobo_real",
+      "Geometry.bform_tigre_fera",
+      "Geometry.bform_tigre_rei",
+      "Geometry.bform_tigre_real"
      ]
     },
     "textures": {
      "Array.bt": [
       "Texture.bform_fera",
       "Texture.bform_rei",
-      "Texture.bform_real"
+      "Texture.bform_real",
+      "Texture.bform_lobo_fera",
+      "Texture.bform_lobo_rei",
+      "Texture.bform_lobo_real",
+      "Texture.bform_tigre_fera",
+      "Texture.bform_tigre_rei",
+      "Texture.bform_tigre_real"
      ]
     }
    },
-   "geometry": "Array.bg[math.clamp(query.property('etheria:bform') - 1, 0, 2)]",
+   "geometry": "Array.bg[math.clamp(query.property('etheria:bsp') * 3 + query.property('etheria:bform') - 1, 0, 8)]",
    "materials": [
     {
-     "*": "Material.default"
+     "*": "Material.tr_glow"
     }
    ],
    "textures": [
-    "Array.bt[math.clamp(query.property('etheria:bform') - 1, 0, 2)]"
+    "Array.bt[math.clamp(query.property('etheria:bsp') * 3 + query.property('etheria:bform') - 1, 0, 8)]"
    ]
   }
  }

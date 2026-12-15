@@ -13,6 +13,18 @@ import { BA } from "./bossabilities.js";
 import { bossAbilities, dmgMul, gcdMul, profileOf } from "./bossfight.js";
 import { openBarrier, barrierAbsorb } from "./barrier.js";   // 10.x: Parede de Ar vira barreira real (domo curto)
 import { hitBox } from "./combat.js";
+// dragões remodelados: tipo da habilidade -> ação (etheria:dact 0..15, tools/dragon_states.py)
+const refDragonAct = (e, id) => {
+  if (id === "dragon_flight") return "takeoff";
+  const k = kindFor(id), air = (() => { try { return !e.isOnGround; } catch { return false; } })();
+  if (k === "swing") return "claw";
+  if (k === "lunge") return air ? "aircharge" : "lunge";
+  if (k === "spin") return "tail";
+  if (k === "slam") return air ? "aircharge" : "stomp";
+  if (k === "breath") return "ability";
+  if (k === "cast") return "cast";
+  return /haki|aura|wail/.test(id) ? "intimidate" : /summon|war_drums|horde/.test(id) ? "wings" : "roar";
+};
 
 const STEP = 10, MAX_PER_PLAYER = 5, RANGE = 26;
 const st = new Map(); // entityId -> { next, last }
@@ -212,9 +224,9 @@ function think(e, tick) {
     if (a.cond && !a.cond(e)) continue;
     if (!a.cond && Math.random() > (boss ? 0.85 : 0.55)) continue; // variação: nem sempre usa a primeira opção disponível (chefes quase sempre agem)
     s.busy = true; s.used = tick; s.cds[id] = tick + a.cd * 20; s.gcd = tick + ((GCD[m.rar] ?? 5) * 20 + Math.floor(rand(0, 30))) * (e.hasTag("chr_accel") ? 0.45 : 1) * gcdMul(e);
-    if (a.act && FORMS[e.typeId]) setAct(e, formOf(e) === "dragon" ? a.act : "cast", a.wind + 14);
+    if (a.act && FORMS[e.typeId]) setAct(e, formOf(e) === "dragon" ? (/haki|aura/.test(id) && a.act === "roar" ? "intimidate" : a.act) : "cast", a.wind + 14);
     else if (a.act && e.typeId === CHR) setAct(e, a.act, a.wind + 16);
-    else if (REF_DRAGONS.has(e.typeId) && formOf(e) === "dragon") { const k = kindFor(id); setAct(e, k === "swing" || k === "lunge" ? "claw" : k === "spin" || k === "slam" ? "tail" : k === "breath" ? "ability" : "roar", a.wind + 10); }   // dragões remodelados (tools/dragons_ref.py): toda habilidade anima por etheria:dact
+    else if (REF_DRAGONS.has(e.typeId) && formOf(e) === "dragon") { setAct(e, refDragonAct(e, id), a.wind + 10); }   // dragões remodelados (tools/dragons_ref.py): toda habilidade anima por etheria:dact
     else playBossAnim(e, kindFor(id), a.wind + 10);   // 6.37: animação de combate do chefe, sincronizada com a preparação
     try { a.tele(e, t, c); } catch { /* ignore */ }
     after(a.wind, () => { s.busy = false; try { if (isValid(e) && isValid(t)) { const c2 = ctx(t, 1); a.run(e, t, c2); try { bossImpact(c2, id, t.location, boss); } catch { /* ignore */ } } } catch { /* ignore */ } });   // 6.82: identidade do elemento no golpe
