@@ -1,7 +1,7 @@
 // Banco das CUTSCENES de magia (systems/spellcine.js): lança magias com um jogador falso que TEM player.camera (grava setCamera/fade/clear)
 // e mede, por nível de FX: chamadas, partículas, pico de partículas VIVAS só da cena (cin_*) e no total (cena + camada HQ da magia), chaves de câmera,
 // se a câmera foi limpa no fim e se o controle foi devolvido. Testa também os caminhos de proteção (pular agachando 2x, morte/cancelamento).
-// Uso (de LegacyOfEtheria/): node tools/sim/cinebench.mjs [--only id,id] [--pts saida.json]   (--pts grava pontos + câmera para tools/spell_cine_preview.py)
+// Uso (de LegacyOfEtheria/): node tools/sim/cinebench.mjs [--only id,id] [--pts saida.json] [--src pasta_scripts]   (--pts grava pontos + câmera para tools/spell_cine_preview.py)
 // Não é o jogo: o mock não renderiza nada; as estimativas vêm dos JSON de RP/particles (mesma conta do spellbench.mjs).
 import { cpSync, rmSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const ONLY = arg("--only", "megiddo,drago_nova,world_end,genesis_ray,storm_dragon,chaos_king"), PTS = arg("--pts");
 rmSync(join(here, "scripts"), { recursive: true, force: true });
-cpSync(join(here, "../../LegacyOfEtheria_BP/scripts"), join(here, "scripts"), { recursive: true });
+cpSync(arg("--src", join(here, "../../LegacyOfEtheria_BP/scripts")), join(here, "scripts"), { recursive: true });   // --src pasta: compara com outra versão
 const { SIM } = await import("./mock.js");
 
 const EM = {};

@@ -9,7 +9,7 @@ import { system } from "@minecraft/server";
 import { spellBody } from "./spellvfx.js";
 import { hqCtx, hqCast, hqRelease } from "./spellhq.js";
 import { beginSpellCine } from "./spellcine.js";
-import { hasSig, leanOf, tsmCtx, tsmCast, tsmAct } from "./tensuramagic.js";
+import { hasSig, leanOf, tsmCtx, tsmCast, tsmAct, tsmTelegraph, tsmCineCap } from "./tensuramagic.js";
 import { SOUNDS } from "../config.js";
 import { ctx, snd, burst, mote, implode, T, partChoreo } from "./fxlib.js";
 import { recipeFor } from "../data/fxrecipes.js";
@@ -117,6 +117,7 @@ export function runStaged(player, sk, spec, io) {
   c.sz = TIER_FX[tierOf(sk)];   // 6.84: todo o visual maior conforme o tier   // + partículas portadas (fxlib.partChoreo) em formação/liberação/impacto/escudo
   const ml = masteryLevel(player, sk.id), tier = ml >= 7 ? 3 : ml >= 3 ? 2 : 1;
   let n = Math.max(2, Math.round(spec.windup * (1 - 0.03 * ml)));   // maestria acelera a formação (até -30%)
+  if (ex.grand?.wind) n = Math.max(n, Math.round(ex.grand.wind * (1 - 0.02 * ml)));   // 8.28: magias em GRANDE ESCALA: pré-aviso visível (selo no chão) antes do impacto
   const hq = hqCtx(c, sk, ml), tq = !hq && sig ? tsmCtx(c, sk, ml) : null;   // 10.x: tq = magia do anime sem camada HQ (barreira, invocação, teleporte)
   // 9.x: magias de ataque em alta qualidade (systems/spellhq.js) no lugar de elementfx/fxgrand
   let aimAt = -99, aimPt;
@@ -129,7 +130,7 @@ export function runStaged(player, sk, spec, io) {
   let cine = null;
   try {
     cine = beginSpellCine(player, sk, { staged: true, getAt: () => (spec.hand || spec.speed > 0 ? aim(ex.range ?? 24) : null) ?? player.location, onSkip: () => { if (!stopped) i = Math.max(i, n - 1); } });
-    if (cine) { n = Math.max(n, cine.rel); if (hq) { hq.left = Math.round(hq.left * 0.5); hq.D *= 0.6; } }   // a cena traz o espetáculo: camada HQ pela metade (celular)
+    if (cine) { n = Math.max(n, cine.rel); if (hq) { hq.left = Math.round(hq.left * 0.5); hq.D *= 0.6; tsmCineCap(hq); } }   // 8.28: + teto de vivas dividido com a cena   // a cena traz o espetáculo: camada HQ pela metade (celular)
   } catch { cine = null; }
   const handle = {
     get active() { return !stopped; },
@@ -181,7 +182,10 @@ export function runStaged(player, sk, spec, io) {
       ch.form?.(c, f);
       if (tq) { if (i === 0) tsmCast(tq, f.feet, spec.hand ? f.hand : undefined, n / 20, f.dir); }
       else if (!hq) chargeFrame(c, sk, f);   // 6.82: carga com a identidade do elemento
-      else if (i === 0) hqCast(hq, f.feet, spec.hand ? f.hand : { x: f.feet.x, y: f.feet.y + 1.2, z: f.feet.z }, n / 20, f.dir);   // 9.x: círculo + convergência numa só vez
+      else if (i === 0) {
+        hqCast(hq, f.feet, spec.hand ? f.hand : { x: f.feet.x, y: f.feet.y + 1.2, z: f.feet.z }, n / 20, f.dir);   // 9.x: círculo + convergência numa só vez
+        if (hq.G) { const self = ex.kind === "aoe_self" || ex.kind === "wave", tg = self ? f.feet : (aim(ex.range ?? 24) ?? f.feet); tsmTelegraph(hq, tg, n + (spec.speed > 0 ? 10 : 0)); }   // 8.28: selo de aviso na área real
+      }
     } catch { /* efeito de formação nunca derruba a habilidade */ }
     i++;
   };

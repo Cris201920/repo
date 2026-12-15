@@ -9,6 +9,8 @@ import { emit, EV } from "../core/bus.js";
 import { EquippedSkillManager } from "./skillbar/equipped.js";
 import { isSpecial } from "./skillbar/registry.js";
 import { addMastery, masteryPower, masteryLevel } from "./mastery.js";
+import { grandK, falloffMult } from "../data/grandscale.js";
+import { grandCrater } from "./grandcrater.js";
 import { playSkillFx } from "./skillfx.js";
 import { add, norm, dot, sub, dist, heal, healthComp, isValid, say, playSound, chance } from "../core/utils.js";
 import { SKILLS } from "../data/skills.js";
@@ -67,7 +69,7 @@ const EXTRA = {};
 export function registerExec(kind, fn) { EXTRA[kind] = fn; }
 const POST = [];
 export function registerPost(fn) { POST.push(fn); }
-export const helpers = () => ({ aim, around, hitOne, mark, push });
+export const helpers = () => ({ aim, around, hitOne, mark, push, areaK });
 export function hasSkill(d, id) { return d.unlockedSkills.includes(id); }
 export function canLearn(d, sk) {
   if (hasSkill(d, sk.id)) return "Já aprendida";
@@ -230,7 +232,10 @@ function leash(player, born, sec) {
 // ------------------------------------------------------------ executores
 let LAST = null;
 // 9.x: raio de dano cresce +1% por nível de maestria (máx. +10%), junto com o visual (systems/spellhq.js usa o mesmo fator)
-const areaK = (player, sk) => 1 + 0.01 * Math.min(10, masteryLevel(player, sk.id) || 0);
+// 8.28: magias em GRANDE ESCALA (data/grandscale.js): a área começa em 85% e chega a 100% na maestria 10 (as demais seguem +1%/nível)
+const areaK = (player, sk) => grandK(sk, masteryLevel(player, sk.id) || 0);
+/** 8.28: dano escalonado pela distância ao centro (exec.fall) */
+const fallAt = (ex, e, c, R) => { if (!(ex.fall > 0)) return 1; let d = 0; try { const q = hitCenter(e); d = Math.hypot(q.x - c.x, q.z - c.z); } catch { /* ignore */ } return falloffMult(ex, d, R); };
 const mark = (from, to, at) => { LAST = { from, to, at: at ?? to }; };
 const EXEC = {
   projectile(player, sk, s) {
@@ -243,7 +248,12 @@ const EXEC = {
   target_aoe(player, sk, s) {
     const ex = sk.exec, a = aim(player, ex.range);
     mark(a.head, a.point);
-    for (const e of around(player.dimension, a.point, ex.radius * areaK(player, sk), player)) { hitOne(player, e, sk, s); if (ex.pull) push(e, a.point, ex.pull, 0.2, true); }
+    const R = ex.radius * areaK(player, sk);
+    for (const e of around(player.dimension, a.point, R, player)) {
+      const m = fallAt(ex, e, a.point, R); hitOne(player, e, sk, s, m);
+      if (ex.pull) push(e, a.point, ex.pull, 0.2, true); else if (ex.knock && ex.grand) push(e, a.point, ex.knock * (0.5 + 0.5 * m), 0.35);   // 8.28: onda de choque das magias grandes
+    }
+    if (ex.grand && !ex.heal) grandCrater(player.dimension, a.point, R * 0.4, sk.element === "fire" ? "fire" : sk.element === "ice" ? "ice" : "blast", 22);   // 8.28: opcional (config GRAND_BLOCKS, padrão desligado)
     if (ex.heal) {
       for (const p of player.dimension.getPlayers({ location: a.point, maxDistance: ex.radius })) { heal(p, ex.heal); fx(p.dimension, p.location, "heal", player); }
     }
@@ -252,7 +262,8 @@ const EXEC = {
   aoe_self(player, sk, s) {
     const ex = sk.exec, c = player.location;
     mark(c, c, c);
-    for (const e of around(player.dimension, c, ex.radius * areaK(player, sk), player)) { hitOne(player, e, sk, s); if (ex.knock) push(e, c, ex.knock); }
+    const R = ex.radius * areaK(player, sk);
+    for (const e of around(player.dimension, c, R, player)) { const m = fallAt(ex, e, c, R); hitOne(player, e, sk, s, m); if (ex.knock) push(e, c, ex.knock * (ex.grand ? 0.5 + 0.5 * m : 1)); }
     return true;
   },
   cone(player, sk, s) {

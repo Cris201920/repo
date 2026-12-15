@@ -161,6 +161,8 @@ for (const s of ULTIMATES) def(s);
 for (const s of GRANDS) def(s);
 import { COLOSSALS } from "./colossal.js";
 for (const s of COLOSSALS) def(s);   // 8.6: magias colossais (systems/colossal.js)
+import { GRAND_NEW, applyGrandScale } from "./grandscale.js";
+for (const s of GRAND_NEW) def(s);   // 8.28: magias do Tensura em GRANDE ESCALA que faltavam (data/grandscale.js)
 import { applyTierArea } from "./tiers.js";   // 6.83: magias gigantes (systems/grandspells.js)   // 6.81: as 12 Skills Ultimate (systems/ultimates.js)
 import { AGILITY_SKILLS } from "./agility.js";
 for (const s of AGILITY_SKILLS) def(s);   // Agilidades Supremas (uma linha por raça)
@@ -307,3 +309,4 @@ for (const [id, f] of Object.entries(BEAST_FORMS)) def(A(id, { name: f.name, cat
   desc: f.desc, exec: { kind: "beastform", form: id, snd: "mob.ravager.roar" } }));
 // 6.84: área real maior conforme o tier (data/tiers.js) — depois de TODAS as definições
 for (const s of Object.values(SKILLS)) applyTierArea(s);
+applyGrandScale(SKILLS);   // 8.28: raio/alcance/custo em grande escala (data/grandscale.js) - depois do tier, valores absolutos

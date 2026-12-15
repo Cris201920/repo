@@ -16,7 +16,8 @@ import { HQT as T, HQC } from "../data/spellhq.gen.js";
 import { FAMS, VARIANT, famOf, variantOf, styleOf, isHQ } from "../data/spellhq.js";
 import { tierOf } from "../data/tiers.js";
 import { accentCast, accentImpact, isSpellCine } from "./spellcine.js";
-import { attachSig, tsmTake } from "./tensuramagic.js";   // 10.x: assinaturas das magias do Tensura (tsm_*) + teto de vivas por magia
+import { attachSig, tsmTake, tsmGrandImpact, tsmCineCap } from "./tensuramagic.js";
+import { grandK } from "../data/grandscale.js";   // 8.28: GRANDE ESCALA   // 10.x: assinaturas das magias do Tensura (tsm_*) + teto de vivas por magia
 
 const HQK = { extreme: 1.3, ultra: 1.15, high: 1, medium: 0.55, low: 0.25, off: 0 };
 const BUDGET = [560, 860, 1150, 1450];               // partículas estimadas por magia (nível alto), por tier: básica, avançada, única, ultimate
@@ -65,8 +66,9 @@ export function hqCtx(c, sk, ml = 0) {
   const fam = famOf(sk), base = FAMS[fam] ?? FAMS.arcane, vr = VARIANT[variantOf(sk, fam)], F = vr ? { ...base, ...vr } : base;
   const tier = tierOf(sk), mlk = 1 + 0.035 * clamp(ml, 0, 10), ex = sk.exec;
   const S = SIZE[tier] * mlk;
-  const R = Math.max(1.4, (ex.radius ?? ex.width ?? (ex.kind === "cone" ? (ex.range ?? 4) * 0.45 : 1.6)) * (1 + 0.01 * clamp(ml, 0, 10)));   // raio REAL (mesma maestria de skills.js)
-  return attachSig({ c, sk, fam, F, tier, S, R, k, D: (RAR[sk.rarity] ?? 0.9) * k * (1 + 0.03 * clamp(ml, 0, 10)), left: Math.round(BUDGET[tier] * k), lo: c.lv === "low", style: styleOf(sk), ml });
+  const R = Math.max(1.4, (ex.radius ?? ex.width ?? (ex.kind === "cone" ? (ex.range ?? 4) * 0.45 : 1.6)) * grandK(sk, ml));   // raio REAL (mesma maestria de skills.js; 8.28: grande escala 85%->100%)
+  const h = attachSig({ c, sk, fam, F, tier, S, R, k, D: (RAR[sk.rarity] ?? 0.9) * k * (1 + 0.03 * clamp(ml, 0, 10)), left: Math.round(BUDGET[tier] * k), lo: c.lv === "low", style: styleOf(sk), ml });
+  return c.p && isSpellCine(c.p) ? tsmCineCap(h) : h;   // 8.28: cena já ativa (caminho instantâneo): teto de vivas dividido com a cena
 }
 /** uma chamada = muitas partículas (count escalado pela densidade e pelo orçamento restante da magia) */
 function E(h, pid, pos, vars, n = 0) {
@@ -235,6 +237,7 @@ export function hqImpact(h, at, x = {}) {
   E(h, F.smoke ? "smoke" : "swirl", up(g, 0.1), { ...cc(F.smoke ? F.dark : F.main, F.sec), life: 0.65, r0: R * 0.25, r1: R, h0: 0.1, h1: 0.45, hv: 0.6, rj: 0.12, sw: 25, size: 0.6 * S, grow: 0.8, t1: F.ring[0], t2: F.ring[1], mix: 0.45, a: F.smoke ? 0.6 : 0.9 }, 36);
   const own = h.sig?.imp && !h.sig.keepImp;   // 10.x: a assinatura da magia do anime substitui estilhaços/fumaça/fenômeno genéricos
   if (h.sig?.imp) { try { h.sig.imp(h, at, g, R, onGround, x); } catch { /* ignore */ } }
+  tsmGrandImpact(h, at, g, R, x);   // 8.28: GRANDE ESCALA (selo do tamanho da área, ondas, coluna até o céu, forma do anime) - systems/tensuramagic.js
   // 3) estilhaços / brasas / gotas
   if (!own) {
   const db = F.debris ? "debris" : "burst";

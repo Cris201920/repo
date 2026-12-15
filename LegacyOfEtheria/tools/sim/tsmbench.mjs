@@ -6,7 +6,7 @@ import { cpSync, rmSync, readFileSync, readdirSync, writeFileSync } from "node:f
 import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const ALL = "black_flame,hellflame,dark_flare,hell_gate,dimension_cut,gravity_collapse,gravity_manip,death_storm,black_thunder,black_lightning,meteor_rain,heat_wave,water_prison,mist_sword,sakura,disintegration,megiddo,world_end,drago_nova,multi_barrier,holy_wall,lunar_barrier,spirit_summon,summon_demons,spatial_move,space_travel";
+const ALL = "black_flame,hellflame,dark_flare,hell_gate,dimension_cut,gravity_collapse,gravity_manip,death_storm,black_thunder,black_lightning,meteor_rain,heat_wave,water_prison,mist_sword,sakura,disintegration,megiddo,world_end,drago_nova,genesis_ray,gsm_flare_circle,gsm_judgment,gsm_thunder_storm,gsm_absolute_zero,gsm_gaia_quake,gsm_wind_storm,gsm_nuclear_flare,multi_barrier,holy_wall,lunar_barrier,spirit_summon,summon_demons,spatial_move,space_travel";
 const ONLY = arg("--only", ALL).split(","), FX = arg("--fx", "high"), PTS = arg("--pts"), SRC = arg("--src", join(here, "../../LegacyOfEtheria_BP/scripts"));
 rmSync(join(here, "scripts"), { recursive: true, force: true });
 cpSync(SRC, join(here, "scripts"), { recursive: true });
@@ -35,7 +35,7 @@ const dim = safeObj({
     if (!REC) return;
     const vars = {}; if (map?.v) for (const k in map.v) vars[k.replace(/^variable\./, "")] = map.v[k];
     const e = est(id, vars), t = SIM.T.tick - REC.t0;
-    REC.calls++; REC.parts += e.n; REC.tl.push([t, e.n, e.life]);
+    REC.calls++; REC.parts += e.n; REC.tl.push([t, e.n, e.life]); REC.tick.set(t, (REC.tick.get(t) ?? 0) + 1);
     if (id.startsWith("etheria:tsm_")) REC.tsm += 1;
     REC.pts.push({ t, id, pos: { x: pos.x, y: pos.y, z: pos.z }, n: e.n, life: e.life, vars });
   },
@@ -66,35 +66,37 @@ function geoOf(sk) {
     case "storm": case "field": case "target_aoe": case "projectile": return { from: head, to: fwd({ x: 0.5, y: 65, z: 0.5 }, R), at: fwd({ x: 0.5, y: 65, z: 0.5 }, R) };
     case "teleport": return { from: feet, to: fwd(feet, Math.min(10, ex.range ?? 10)), at: fwd(feet, Math.min(10, ex.range ?? 10)) };
     case "cone": return { from: head, to: fwd(head, ex.range ?? 6), at: fwd(head, ex.range ?? 6) };
-    default: return { from: head, to: fwd(head, Math.min(22, ex.range ?? 22)), at: fwd(head, Math.min(22, ex.range ?? 22)) };
+    default: { const L = Math.min(ex.grand ? 44 : 22, ex.range ?? 22); return { from: head, to: fwd(head, L), at: fwd(head, L) }; }
   }
 }
 const out = [], rows = [];
 for (const id of ONLY) {
   const sk = SKILLS[id]; if (!sk) { console.log("sem habilidade:", id); continue; }
   const geo = geoOf(sk), spec = stageSpec(sk);
-  REC = { id, calls: 0, parts: 0, tl: [], pts: [], t0: SIM.T.tick, tsm: 0, snd: new Set() };
+  REC = { id, calls: 0, parts: 0, tl: [], pts: [], t0: SIM.T.tick, tsm: 0, snd: new Set(), tick: new Map() };
   try {
     if (spec) runStaged(player, sk, spec, { guard: () => null, aimPoint: () => geo.at, execute: () => ({ ok: true, geo, hits: [] }), onRelease: noop, flush: noop, onCancel: noop, onFail: noop });
     else playSkillFx(player, sk, { pos: feet, dir: { x: 0, y: 0, z: 1 }, ...geo });
   } catch (e) { console.log("ERRO", id, e?.stack ?? e); }
-  SIM.step(150);
-  const alive = new Float64Array(260);
-  for (const [t, n, life] of REC.tl) { const end = Math.min(259, t + Math.ceil(life * 20)); for (let k = t; k <= end; k++) alive[k] += n; }
+  SIM.step(220);
+  const alive = new Float64Array(340);
+  for (const [t, n, life] of REC.tl) { const end = Math.min(339, t + Math.ceil(life * 20)); for (let k = t; k <= end; k++) alive[k] += n; }
   const peak = Math.round(Math.max(0, ...alive));
-  rows.push({ id, kind: sk.exec.kind, tier: sk.rarity, calls: REC.calls, tsm: REC.tsm, parts: REC.parts, peak, snd: [...REC.snd].join(" ") });
+  const K0 = 0.85, area = (sk.exec.radius ?? sk.exec.width ?? 3) * (sk.exec.grand ? K0 : 1), seal = sk.exec.grand?.seal ? sk.exec.grand.seal * K0 : 0;   // maestria 0 (data/grandscale.js GRAND_K0)
+  rows.push({ id, kind: sk.exec.kind, tier: sk.rarity, calls: REC.calls, tsm: REC.tsm, parts: REC.parts, peak, tickMax: Math.max(0, ...REC.tick.values()), area: +area.toFixed(1), seal: +seal.toFixed(1), snd: [...REC.snd].join(" ") });
   // câmera lateral: vê conjurador e alvo
-  const at = geo.at, mz = (feet.z + at.z) / 2, span = Math.max(6, Math.abs(at.z - feet.z));
-  const last = Math.max(30, ...REC.pts.map((p) => p.t)), tall = /storm|meteor|hell|thunder|megiddo|world/.test(id) ? 2.5 : 0;
-  const cam = [{ t: 0, preset: "minecraft:free", loc: { x: 0.5 + span * 0.72 + 3.5, y: 66.6 + span * 0.2 + tall, z: mz - span * 0.12 }, face: { x: 0.5, y: 65.6 + tall, z: mz }, ease: 0.01 }, { t: Math.min(140, last + 30), clear: true }];
+  const at = geo.at, mz = (feet.z + at.z) / 2, span = Math.max(6, Math.abs(at.z - feet.z), area * 1.9, seal * 0.9, sk.exec.grand?.H ? sk.exec.grand.H * 0.45 : 0);   // 8.28: enquadra a área inteira (grande escala)
+  const last = Math.max(30, ...REC.pts.map((p) => p.t)), tall = (/storm|meteor|hell|thunder|megiddo|world/.test(id) ? 2.5 : 0) + span * 0.18;
+  const sky = sk.exec.grand ? Math.max(sk.exec.grand.H ?? 0, /meteor|megiddo|judgment|nuclear|hellflame|world_end|storm|thunder/.test(id) ? 36 : 0) : 0, dk = sky ? 0.95 : 0.72;   // 8.28: magias do céu: câmera mais longe e olhando para cima
+  const cam = [{ t: 0, preset: "minecraft:free", loc: { x: 0.5 + span * dk + 3.5, y: 66.6 + span * (sky ? 0.42 : 0.2) + tall + sky * 0.25, z: mz - span * 0.12 }, face: { x: 0.5, y: 65.6 + tall * (sky ? 0.3 : 1) + sky * 0.25, z: mz }, ease: 0.01 }, { t: Math.min(200, last + 30), clear: true }];
   out.push({ id, theme: sk.name, cam, player: { ...feet }, geo, pts: REC.pts });
   REC = null;
 }
 const errs = [...new Set(SIM.LOG)];
 const pad = (s, n) => String(s).padEnd(n), lp = (s, n) => String(s).padStart(n);
 console.log(`FX=${FX} magias=${rows.length} erros=${errs.length}`);
-console.log(pad("magia", 18) + pad("tipo", 11) + lp("cham", 6) + lp("tsm", 5) + lp("part", 7) + lp("vivas", 7) + "  sons");
-for (const r of rows) console.log(pad(r.id, 18) + pad(r.kind, 11) + lp(r.calls, 6) + lp(r.tsm, 5) + lp(r.parts, 7) + lp(r.peak, 7) + "  " + r.snd);
+console.log(pad("magia", 19) + pad("tipo", 11) + lp("cham", 6) + lp("tsm", 5) + lp("part", 7) + lp("vivas", 7) + lp("ch/t", 6) + lp("área", 6) + lp("selo", 6) + "  sons");
+for (const r of rows) console.log(pad(r.id, 19) + pad(r.kind, 11) + lp(r.calls, 6) + lp(r.tsm, 5) + lp(r.parts, 7) + lp(r.peak, 7) + lp(r.tickMax, 6) + lp(r.area, 6) + lp(r.seal, 6) + "  " + r.snd);
 for (const e of errs.slice(0, 10)) console.log("  ERRO " + e);
 if (PTS) writeFileSync(PTS, JSON.stringify(out));
 process.exit(errs.length ? 1 : 0);

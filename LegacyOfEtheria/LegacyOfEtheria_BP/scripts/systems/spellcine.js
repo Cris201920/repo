@@ -157,7 +157,9 @@ export function beginSpellCine(player, sk, o = {}) {
     const rel = o.staged ? (tier >= 3 ? 44 : 36) : 24, len = rel + 48;
     const base = { ...player.location };
     const S = { id: player.id, player, sk, c, f, base, theme, P, G, self, rel, len, t: 0, done: false, cam: false, camOn: SPELL_CINE.camera, lockPerm: false, fx: [], live: [], parts: 0, peak: 0,
-      at: null, sneak: false, taps: 0, released: false, staged: !!o.staged, onSkip: o.onSkip, getAt: o.getAt, dim0: player.dimension.id, Sz: tier >= 3 ? 1.25 : 1 };
+      at: null, sneak: false, taps: 0, released: false, staged: !!o.staged, onSkip: o.onSkip, getAt: o.getAt, dim0: player.dimension.id, Sz: tier >= 3 ? 1.25 : 1, Gc: 1 };
+    // 8.28: GRANDE ESCALA (data/grandscale.js): enquadramento e formas da cena acompanham a área real (selo de 30-60 blocos, colunas até o céu)
+    const gx = sk.exec.grand; if (gx && !gx.gs) { const area = Math.max(sk.exec.radius ?? 0, (gx.seal ?? 0) / 2); S.Gc = clamp(area / 9, 1, 2.8); S.Sz *= clamp(area / 11, 1, 2.4); S.H = gx.H ?? 0; }
     active.set(S.id, S); cineStats.scenes++;
     holdCinematic(S.id, true);
     try { player.addTag(TAG); } catch { /* ignore */ }
@@ -206,13 +208,14 @@ function script(S, t, target) {
   if (S.ext === undefined && (S.staged ? S.relT !== undefined && t >= S.relT : t >= R)) { S.ext = t; explode(S, g, at); }
   const ex = S.ext ?? -999;
   // ---------------- CÂMERA: abertura -> aproximação -> órbita -> plano aberto do clímax -> órbita lenta -> sobre o ombro -> volta
-  if (t === 0) camTo(S, S.theme === "dome" ? orbitPos(S, b, 150, 17, 5) : orbitPos(S, b, 150, 12, 6), chest, 0.6);
+  const Gc = S.Gc;   // 8.28: planos abertos mais longe nas magias em grande escala
+  if (t === 0) camTo(S, S.theme === "dome" ? orbitPos(S, b, 150, 17 * Gc, 5 * Gc) : orbitPos(S, b, 150, 12 * Gc, 6 * Gc), Gc > 1 ? up(b, 1.3 + 3 * (Gc - 1)) : chest, 0.6);
   else if (t === Math.round(R * 0.3)) camTo(S, orbitPos(S, b, 32, 3.9, 1.9), up(b, 1.5), (R * 0.3) / 20);
   else if (t === Math.round(R * 0.62)) camTo(S, orbitPos(S, b, -70, 4.4, 2.5), chest, (R * 0.32) / 20);
-  else if (t === R - 3) camTo(S, S.self ? orbitPos(S, b, 160, 12, 8) : orbitPos(S, mid, 100, Math.max(11, D * 0.85), 7), up(g, 2), 0.3);
+  else if (t === R - 3) camTo(S, S.self ? orbitPos(S, b, 160, 12 * Gc, 8 * Gc) : orbitPos(S, mid, 100, Math.max(11 * Gc, D * 0.85), 7 * Gc), up(g, 2 + 3 * (Gc - 1)), 0.3);
   else if (t === R + 14) {
-    if (S.theme === "circle") camTo(S, orbitPos(S, g, 140, 9, 0.6), up(g, 11), 1.0);   // contra-plongée: coluna e círculo no céu
-    else camTo(S, S.self ? orbitPos(S, b, 250, 11, 5) : orbitPos(S, mid, 150, Math.max(10, D * 0.8), 5), up(g, 2), 1.2);
+    if (S.theme === "circle") camTo(S, orbitPos(S, g, 140, 9 * Gc, 0.6 + Gc), up(g, 11 * Gc), 1.0);   // contra-plongée: coluna e círculo no céu
+    else camTo(S, S.self ? orbitPos(S, b, 250, 11 * Gc, 5 * Gc) : orbitPos(S, mid, 150, Math.max(10 * Gc, D * 0.8), 5 * Gc), up(g, 2 + 2 * (Gc - 1)), 1.2);
   }
   else if (t === L - 16) camTo(S, orbitPos(S, b, 200, 4.4, 2.4), up(g, 1.5), 0.7);
   // ---------------- FORMAR: círculo gigante + nuvem de anéis tomando forma
@@ -226,7 +229,7 @@ function script(S, t, target) {
       emit(S, "orbs", up(b, 2.6), { ...COLV(G.hot, G.main), life: 1.9, stag: 0.3, r0: 3, r1: 1.1, b0: 90, b1: 90, sw: 90, rj: 0.05, size: 0.22, fo: 3 }, 26);
     } else emit(S, "orbs", up(g, 0.5), { ...COLV(G.hot, G.main), life: 1.9, stag: 0.6, r0: 9, r1: 3.2 * Sz, b0: 0, b1: 150, sw: 60, rj: 0.2, rise: 0.5, size: 0.3, fo: 2.5 }, 140);
   }
-  if (S.theme === "circle" && t === Math.round(R * 0.3)) emit(S, "circle", up(g, 15), { size: 11 * Sz, life: 1.9, rot: -22, tile: 1, gin: 0.6, ...COLV(P.hot, P.hot, 0.9) });
+  if (S.theme === "circle" && t === Math.round(R * 0.3)) emit(S, "circle", up(g, 15 * Gc), { size: 11 * Sz, life: 1.9, rot: -22, tile: 1, gin: 0.6, ...COLV(P.hot, P.hot, 0.9) });
   // ---------------- CARREGAR: riscas convergindo para o peito, segunda camada de anéis pulsando, coluna fina
   if (t === Math.round(R * 0.45) || t === Math.round(R * 0.65) || t === Math.round(R * 0.85))
     emit(S, "streaks", chest, { ...COLV(P.hot, P.main), life: 0.75, rad0: 9 * Sz, dist: -9 * Sz, fy: 0.55, lin: 1, w: 0.07, len: 2.2, fo: 0.8 }, 70);
@@ -243,7 +246,7 @@ function script(S, t, target) {
     emit(S, "orbs", g, { ...COLV(G.hot, G.main), life: 1.9, stag: 0.7, r0: 1, r1: 6 * Sz, b0: 0, b1: 85, rise: 1.6, rj: 0.4, lin: 0.4, size: 0.13, t0: 11, nf: 1, fo: 1.2 }, 90);
   }
   if (t === ex + 18) emit(S, "orbs", up(g, 0.6), { ...COLV(G.main, G.sec, 0.85), life: 1.9, stag: 0.4, r0: 5 * Sz, r1: 9 * Sz, b0: 10, b1: 95, sw: 12, rj: 0.2, size: 0.3, pulse: 0.3, fo: 1.4 }, 120);
-  if (S.theme === "circle" && t === ex + 16) emit(S, "circle", up(g, 15), { size: 12 * Sz, life: 1.9, rot: 60, tile: 1, gin: 0.1, ...COLV(P.hot, P.hot, 0.85) });
+  if (S.theme === "circle" && t === ex + 16) emit(S, "circle", up(g, 15 * S.Gc), { size: 12 * Sz, life: 1.9, rot: 60, tile: 1, gin: 0.1, ...COLV(P.hot, P.hot, 0.85) });
   if (t === ex + 22) emit(S, "streaks", up(g, 1), { ...COLV(P.hot, P.main, 0.8), life: 1.2, rad0: 1, dist: 7, fy: 0.4, up: 0.5, w: 0.05, len: 1.1, fo: 1 }, 60);
   // espadas: a fila colossal pousa uma a uma depois da explosão
   if (S.theme === "swords" && S.swords) for (const s of S.swords) if (t === s.t) landing(S, s.p);
@@ -251,6 +254,7 @@ function script(S, t, target) {
 function explode(S, g, at) {
   const { P, G, Sz } = S;
   if (S.cam) fadeWhite(S, 0.03, 0.05, 0.35);   // transição branca curta (clarão)
+  if (S.Gc > 1) { try { for (const q of S.player.dimension.getPlayers({ location: g, maxDistance: 24 * S.Gc })) cmd(q, `camerashake add @s ${Math.min(0.6, 0.2 + 0.12 * S.Gc).toFixed(2)} 1.2 positional`); } catch { /* ignore */ } }   // 8.28
   try { S.player.playSound("random.explode", { volume: 1, pitch: 0.7 }); S.player.playSound("ambient.weather.thunder", { volume: 0.7, pitch: 1.2 }); } catch { /* ignore */ }
   emit(S, "flash", up(g, 1.2), { ...COLV(P.hot, P.main), life: 0.55, size: 4.5 * Sz, grow: 0.8, rad: 0.6, t1: 8, spin: 40 }, 3);
   emit(S, "shock", g, { ...COLV(P.hot, P.main), life: 1.2, stag: 0.45, s0: 0.8, s1: 14 * Sz, t1: 10 }, 4);
@@ -269,9 +273,9 @@ function explode(S, g, at) {
     emit(S, "orbs", up(S.base, 0), { ...COLV(G.hot, G.main), life: 1.5, r0: 6 * Sz, r1: 15 * Sz, b0: 5, b1: 90, sw: 30, rj: 0.05, size: 0.42, fo: 2 }, 160);
     emit(S, "circle", up(g, 0.1), { size: 13 * Sz, life: 1.2, rot: 80, tile: 0, gin: 0.1, ...COLV(P.hot, P.hot, 1) });
   } else {
-    emit(S, "beam", g, { ...COLV(P.hot, P.main), life: 1.3, h: 30, w: 2.4 * Sz, gin: 0.12, jit: 0.8, pulse: 0.2 }, 5);
-    emit(S, "beam", g, { ...COLV([1, 1, 1], P.hot), life: 0.9, h: 30, w: 0.9 * Sz, gin: 0.08, jit: 0.2 }, 3);
-    emit(S, "circle", up(g, 15), { size: 13 * Sz, life: 1.0, rot: 120, tile: 0, gin: 0.05, ...COLV(P.hot, P.hot, 1) });
+    emit(S, "beam", g, { ...COLV(P.hot, P.main), life: 1.3, h: Math.max(30, S.H ?? 0), w: 2.4 * Sz, gin: 0.12, jit: 0.8, pulse: 0.2 }, 5);
+    emit(S, "beam", g, { ...COLV([1, 1, 1], P.hot), life: 0.9, h: Math.max(30, S.H ?? 0), w: 0.9 * Sz, gin: 0.08, jit: 0.2 }, 3);
+    emit(S, "circle", up(g, 15 * S.Gc), { size: 13 * Sz, life: 1.0, rot: 120, tile: 0, gin: 0.05, ...COLV(P.hot, P.hot, 1) });
   }
 }
 function landing(S, p) {

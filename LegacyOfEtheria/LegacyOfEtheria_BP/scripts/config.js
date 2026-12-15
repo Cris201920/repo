@@ -1,6 +1,6 @@
 // config.js - Constantes e balanceamento (edite aqui, sem mexer na lógica)
 export const BUILD_PROFILE = "quality"; // o build troca para "performance" na versão leve
-export const VERSION = "8.27.1";
+export const VERSION = "8.28.0";
 export const PROP_KEY = "etheria:data";
 export const WORLD_RANK_KEY = "etheria:ranking";
 export const DATA_VERSION = 3;          // v3: hotbar de habilidades (loadout, instâncias, recargas salvas)
@@ -113,6 +113,10 @@ export const SOUNDS = {
 // 8.6: MAGIAS COLOSSAIS (systems/colossal.js): partículas/tick de cada lançamento no nível "Alto" (escala com o nível de detalhe),
 // máx. de alvos por golpe (os mais próximos), tremor máximo da câmera e alcance do tremor. Nenhuma quebra blocos.
 export const COLOSSAL = { perTick: 70, maxTargets: 14, shake: 0.4, shakeRadius: 48 };
+// 8.28: CRATERAS/MARCAS das magias em GRANDE ESCALA (systems/grandcrater.js). PADRÃO DESLIGADO. Ligado, mexe SÓ em blocos fracos de
+// superfície (grama alta, flores, folhas, neve fina; grama queimada vira terra nas de fogo) num disco pequeno, em lotes por tick;
+// nunca rocha, bedrock, baús, estruturas ou blocos com dados. Respeita a regra mobGriefing do mundo.
+export const GRAND_BLOCKS = { enabled: false, perTick: 24, maxBlocks: 160, radius: 7 };
 // 10.x: BARREIRAS REAIS no mundo (systems/barrier.js, exec.kind "barrier"): domo/muralha com vida própria, duração, empurrão e bloqueio de projéteis
 export const BARRIER = {
   every: 2,              // ticks entre as checagens físicas (só roda com barreira ativa)

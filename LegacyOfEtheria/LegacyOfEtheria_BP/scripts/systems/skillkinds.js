@@ -96,21 +96,22 @@ registerExec("wave", (player, sk, s) => {
 // Com coreografia própria (data/spellstages.js): a nuvem se mantém no alto, cada raio é ANUNCIADO no chão antes de cair (dá para desviar)
 // e o último cai no centro, maior. Sem coreografia: visual simples de antes.
 registerExec("storm", (player, sk, s) => {
-  const { aim, around, hitOne, mark } = H(), ex = sk.exec, a = aim(player, ex.range), L = look(sk), c = ctx(player), dim = player.dimension, ch = CHOREO[sk.id];
+  const { aim, around, hitOne, mark, areaK } = H(), ex = sk.exec, a = aim(player, ex.range), L = look(sk), c = ctx(player), dim = player.dimension, ch = CHOREO[sk.id];
   mark(a.head, a.point);
   const center = a.point, every_ = Math.max(2, Math.round((ex.sec * 20) / ex.strikes));
+  const AR = ex.radius * (ex.grand ? areaK(player, sk) : 1), SR = ex.strikeR ?? 2.2 * (sk._tierArea ?? 1);   // 8.28: grande escala (data/grandscale.js)
   const mult = 1.6 / Math.sqrt(ex.strikes), last = ex.strikes - 1;
   const bolts = sk.element === "shadow" || sk.element === "lightning";
   const hitAt = (p, m) => {
-    for (const e of around(dim, p, 2.2 * (sk._tierArea ?? 1), player)) hitOne(player, e, sk, s, m);   // 6.84: raio de cada golpe cresce com o tier
+    for (const e of around(dim, p, SR, player)) hitOne(player, e, sk, s, m);   // 6.84: raio de cada golpe cresce com o tier (8.28: exec.strikeR nas grandes)
     if (ex.healAllies) for (const pl of dim.getPlayers({ location: center, maxDistance: ex.radius + 1 })) heal(pl, ex.healAllies);
   };
   every(every_, ex.strikes, (i) => {
     if (!isValid(player)) return false;
-    const ang = Math.random() * Math.PI * 2, r = ch?.strike && i === last ? 0 : Math.sqrt(Math.random()) * ex.radius;
+    const ang = Math.random() * Math.PI * 2, r = ch?.strike && i === last ? 0 : Math.sqrt(Math.random()) * AR;
     const p = { x: center.x + Math.cos(ang) * r, y: center.y, z: center.z + Math.sin(ang) * r };
     if (ch?.strike) {
-      try { ch.sky?.(c, center, ex.radius, i, ex.strikes); ch.telegraph?.(c, p, i, ex.strikes); } catch { /* ignore */ }
+      try { ch.sky?.(c, center, AR, i, ex.strikes); ch.telegraph?.(c, p, i, ex.strikes); } catch { /* ignore */ }
       after(ch.delay ?? 4, () => {
         if (!isValid(player)) return;
         try { ch.strike(c, p, i, ex.strikes, ex); skillPart(c, sk, "strike", { at: p, pos: p }); const q = ch.strikeSfx?.(i, ex.strikes); if (q) snd(c, q.id, { vol: q.vol, pitch: q.pitch, at: p }); } catch { /* ignore */ }
@@ -129,16 +130,20 @@ registerExec("storm", (player, sk, s) => {
 
 // ------------------------------------------------------------------ field: zona persistente (puxa/empurra/queima)
 registerExec("field", (player, sk, s) => {
-  const { aim, around, hitOne, mark, push } = H(), ex = sk.exec, a = aim(player, ex.range), L = look(sk), c = ctx(player);
+  const { aim, around, hitOne, mark, push, areaK } = H(), ex = sk.exec, a = aim(player, ex.range), L = look(sk), c = ctx(player);
   mark(a.head, a.point);
-  const center = a.point, total = Math.round(ex.sec * 2);
+  const center = a.point, total = Math.round(ex.sec * 2), FR = ex.radius * (ex.grand ? areaK(player, sk) : 1);   // 8.28: grande escala
   every(10, total, (i) => {
     if (!isValid(player)) return false;
-    ringFlat(c, center, { col: L.A, tile: L.tile, radius: ex.radius, n: 14, life: 0.5, size: 0.4, start: ex.pull ? ex.radius : 0.5, spd: ex.pull ? -ex.radius / 0.5 : undefined });
-    column(c, center, { col: L.B, tile: L.tile, n: 4, h: 2.5, life: 0.7, r: ex.radius * 0.5 });
+    if (!ex.grand) {   // 8.28: as de grande escala têm visual próprio (systems/tensuramagic.js)
+      ringFlat(c, center, { col: L.A, tile: L.tile, radius: ex.radius, n: 14, life: 0.5, size: 0.4, start: ex.pull ? ex.radius : 0.5, spd: ex.pull ? -ex.radius / 0.5 : undefined });
+      column(c, center, { col: L.B, tile: L.tile, n: 4, h: 2.5, life: 0.7, r: ex.radius * 0.5 });
+    }
     skillPart(c, sk, "pulse", { at: center, pos: center });   // partículas portadas a cada pulso do campo
-    for (const e of around(player.dimension, center, ex.radius, player)) {
-      hitOne(player, e, sk, s, ex.power > 0.5 ? 0.5 : 0.4);
+    for (const e of around(player.dimension, center, FR, player)) {
+      let m = ex.power > 0.5 ? 0.5 : 0.4;
+      if (ex.fall > 0) { try { m *= 1 - ex.fall * Math.pow(Math.min(1, Math.hypot(e.location.x - center.x, e.location.z - center.z) / FR), 1.5); } catch { /* ignore */ } }
+      hitOne(player, e, sk, s, m);
       if (ex.pull) push(e, center, ex.pull, 0.1, true);
       if (ex.push) push(e, center, ex.push, 0.1);
     }
