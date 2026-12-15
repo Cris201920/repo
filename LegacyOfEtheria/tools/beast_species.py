@@ -6,7 +6,7 @@
 #      juba, chifres, espinhos) são escalados pelas animações de transição -> orelhas/garras surgem primeiro (forma parcial), depois focinho,
 #      presas, cauda e pelagem (híbrida), por fim juba/chifres/espinhos (completa/desperta). "evo"/"evo_h" = peças da forma EVOLUÍDA
 #      (estágio 3+ ou Lorde: etheria:tier / etheria:lord, propriedades já sincronizadas).
-#  (2) 9 texturas 256 px INDEXADAS (paleta), olhos/marcas brilhantes pelo alfa (material entity_emissive_alpha = Material.tr_glow).
+#  (2) 9 texturas 512 px INDEXADAS (paleta; pintura 3D por texel de tools/beast_hd.py), olhos/marcas brilhantes pelo alfa (material entity_emissive_alpha = Material.tr_glow).
 #  (3) animações PEQUENAS em 3 arquivos (vida, marcha/ataque por espécie, transições), só com anim_time / is_on_ground / is_sneaking /
 #      modified_move_speed / query.property; loops com animation_length 3600; transições "hold_on_last_frame".
 #  (4) render controller (índice = bsp*3 + bform-1), player.entity.json (geometrias/texturas/animações/animate/escala) e BP player.json
@@ -476,20 +476,21 @@ def wire(SC):
             k = f"bform_{f}" if sp == "leao" else f"bform_{sp}_{f}"
             D["geometry"][k] = f"geometry.etheria_beastform_{f}" if sp == "leao" else f"geometry.etheria_beastform_{sp}_{f}"
             D["textures"][k] = f"textures/entity/etheria_beastform_{f}" if sp == "leao" else f"textures/entity/etheria_beastform_{sp}_{f}"
-    A = D["animations"]
-    for k in [k for k in A if k.startswith("bform_")]: del A[k]
-    A["bform_life"] = "animation.etheria.bform.life"
+    A = D["animations"]; want = {"bform_life": "animation.etheria.bform.life"}
     for i, sp in enumerate(SPECIES):
-        A[f"bform_gait_{sp}"] = f"animation.etheria.bform.gait_{sp}"
-        A[f"bform_attack{'' if sp == 'leao' else '_' + sp}"] = "animation.etheria.bform.attack" if sp == "leao" else f"animation.etheria.bform.attack_{sp}"
-    for n_, (kind, L, M) in TR.items(): A[f"bform_tr_{kind}"] = f"animation.etheria.bform.tr_{kind}"
-    an = [x for x in D["scripts"]["animate"] if not (isinstance(x, dict) and any(k.startswith("bform_") for k in x))]
-    an.append({"bform_life": f"{BF} > 0"})
+        want[f"bform_gait_{sp}"] = f"animation.etheria.bform.gait_{sp}"
+        want[f"bform_attack{'' if sp == 'leao' else '_' + sp}"] = "animation.etheria.bform.attack" if sp == "leao" else f"animation.etheria.bform.attack_{sp}"
+    for n_, (kind, L, M) in TR.items(): want[f"bform_tr_{kind}"] = f"animation.etheria.bform.tr_{kind}"
+    for k in [k for k in A if k.startswith("bform_") and k not in want]: del A[k]
+    A.update(want)                                     # chaves existentes mantêm a posição (diff mínimo)
+    old = D["scripts"]["animate"]; isb = lambda x: isinstance(x, dict) and any(k.startswith("bform_") for k in x)
+    pos = next((i for i, x in enumerate(old) if isb(x)), len(old)); pos = sum(1 for x in old[:pos] if not isb(x))   # mantém o lugar na lista
+    an = [x for x in old if not isb(x)]; new = [{"bform_life": f"{BF} > 0"}]
     for i, sp in enumerate(SPECIES):
-        an.append({f"bform_gait_{sp}": f"{BF} > 0 && {BS} == {i}"})
-        an.append({f"bform_attack{'' if sp == 'leao' else '_' + sp}": f"{BF} > 0 && {BS} == {i} && variable.attack_time > 0"})
-    for n_, (kind, L, M) in TR.items(): an.append({f"bform_tr_{kind}": f"{BF} > 0 && {BT} == {n_}"})
-    D["scripts"]["animate"] = an
+        new.append({f"bform_gait_{sp}": f"{BF} > 0 && {BS} == {i}"})
+        new.append({f"bform_attack{'' if sp == 'leao' else '_' + sp}": f"{BF} > 0 && {BS} == {i} && variable.attack_time > 0"})
+    for n_, (kind, L, M) in TR.items(): new.append({f"bform_tr_{kind}": f"{BF} > 0 && {BT} == {n_}"})
+    D["scripts"]["animate"] = an[:pos] + new + an[pos:]
     pre = D["scripts"]["pre_animation"]; tag = f" || {BF} > 0"
     for k, line in enumerate(pre):
         if line.startswith("variable.etheria_dragon = (") and tag not in line:
@@ -522,28 +523,35 @@ def wire(SC):
 
 def build_all():
     """devolve {(sp, form): (geo_json, png RGBA, n_cubos)} sem gravar nada (usado também pela prévia)."""
+    # 10.y: modelos/texturas HD de tools/beast_hd.py (build_sp/build_texture/evo_extras abaixo ficam só como referência antiga)
+    import beast_hd
     out = {}
     for sp in SPECIES:
         for f in FORMS:
-            tex, slots = build_texture(sp, f)
-            G = BB.build(f, slots) if sp == "leao" else build_sp(sp, f, slots)
-            evo_extras(sp, f, G, slots)
-            geo, n = G.json(None); out[(sp, f)] = (geo, tex, n, G.stretch)
+            geo, tex, n, dens = beast_hd.render_assets(sp, f); out[(sp, f)] = (geo, tex, n, round(dens, 2))
     return out
 
+def body_height(geo):
+    """altura do CORPO (sem orelhas/chifres/cristas/juba da cabeça) -> a escala não encolhe o corpo por causa das orelhas altas."""
+    g = json.loads(json.dumps(geo)); skip = {"ear_l", "ear_r", "horns", "spines", "fur_h", "evo_h", "evo"}
+    for b in g["minecraft:geometry"][0]["bones"]:
+        if b["name"] in skip: b.pop("cubes", None)
+    return BB.height(g)
+
 def main():
+    import beast_hd
     out = build_all(); H = {}
     for (sp, f), (geo, tex, n, st) in out.items():
         assert n <= MAX_CUBES, (sp, f, n)
         name = f"etheria_beastform_{f}" if sp == "leao" else f"etheria_beastform_{sp}_{f}"
-        save_indexed(tex, os.path.join(RP, f"textures/entity/{name}.png"))
+        beast_hd.save_indexed(tex, os.path.join(RP, f"textures/entity/{name}.png"))
         open(os.path.join(RP, f"models/entity/{name}.geo.json"), "w").write(json.dumps(geo, separators=(",", ":")) + "\n")
-        H[(sp, f)] = BB.height(geo)
+        H[(sp, f)] = body_height(geo)
     for fn, js in anim_files().items(): json.dump(js, open(os.path.join(RP, "animations", fn), "w"), indent=1)
     SC = {sp: {f: round(FACTOR[sp][f] * 30.0 / H[(sp, f)], 3) for f in FORMS} for sp in SPECIES}
     wire(SC)
     for (sp, f), (geo, tex, n, st) in out.items():
-        print(f"{sp:5s} {f:4s}: {n:3d} cubos, altura {H[(sp, f)]:.1f} px, escala {SC[sp][f]} (x{FACTOR[sp][f]}), faces esticadas {st}")
+        print(f"{sp:5s} {f:4s}: {n:3d} cubos, altura {H[(sp, f)]:.1f} px, escala {SC[sp][f]} (x{FACTOR[sp][f]}), {st} texels/px")
 
 if __name__ == "__main__":
     main()

@@ -132,7 +132,7 @@ def setup(sp, form):
         if not hasattr(BS.build_all, "cache"): BS.build_all.cache = BS.build_all()
         out = BS.build_all.cache[(sp, form)]
     geo, tex = out[0], out[1]
-    return BRig(geo, tex), BS.BB.height(geo)
+    return BRig(geo, tex), BS.body_height(geo)
 
 SIZE = 360
 def frame(rig, h_px, sp, form, A, active, ctx, yaw=32, pitch=12, fxk=None, ground_off=None, lab=None, vphase=None, extra_scale=1.0):

@@ -32,7 +32,7 @@ def A(*v): return np.array(v, float)
 # ==================================================================== construtor com pilha de transformações
 class Bld:
     def __init__(s, ident, seed):
-        s.g = DK.Geo(ident); s.R = np.eye(3); s.t = np.zeros(3); s.st = []; s.rng = np.random.default_rng(seed)
+        s.g = DK.Geo(ident); s.R = np.eye(3); s.t = np.zeros(3); s.st = []; s.rng = np.random.default_rng(seed); s.two = True
     def push(s, R=None, t=(0, 0, 0)):
         s.st.append((s.R, s.t)); s.t = s.R @ np.asarray(t, float) + s.t; s.R = s.R @ (np.eye(3) if R is None else R)
     def pop(s): s.R, s.t = s.st.pop()
@@ -71,6 +71,7 @@ class Bld:
             cubes.append(s.g.box(bone, s.P(cc), s.R @ R, (2 * r[0] * cap, ch + 0.04, 2 * r[2] * cap), zb))
         return cubes
     def tuft(s, bone, base, d, L, w, t, z, out=(0, 1, 0), two=True):
+        two = two and s.two
         """mecha de pelo achatada (largura w, espessura t) da base para a ponta; 2 degraus afinando."""
         d = nz(np.asarray(d, float)); b = np.asarray(base, float)
         if two and L > 3.1:
@@ -177,7 +178,7 @@ class Painter:
             col = col * (0.95 + 0.1 * noise3(P * 0.12, 2))[:, None]
             lk = z.get("lk", (2.4, 1.5))
             sh, fa = s.locks(z, P, Nf, lk)
-            col = col * (1 + sh * z.get("lks", 1.0))[:, None]
+            col = col * (1 + sh * z.get("lks", 1.0 if pal.get("longfur") else 0.7))[:, None]
             if m == "ear_in":
                 col = C(pal["ear_in"]) * (0.92 + 0.12 * noise3(P * 0.8, 4) + 0.5 * np.clip(sh, -0.2, 0.2))[:, None]
             st = z.get("stripes")
@@ -193,7 +194,7 @@ class Painter:
                 scol = C(pal["stripe"])
                 col = np.where(msk[:, None], scol * (0.85 + 0.25 * np.clip(fa, 0, 1))[:, None], col)
                 if pal.get("stripe_glow"):
-                    core = g > 1 - w * 0.45
+                    core = (g > 1 - w * 0.25) & (dv > 0.05)
                     col = np.where((msk & core)[:, None], C(pal["stripe_glow"]), col); alpha = np.where(msk & core, 0.0, alpha)
             if z.get("solid") is not None:
                 col = C(pal[z["solid"]]) * (0.9 + 0.2 * np.clip(fa, 0, 1))[:, None] * (1 + sh * 0.5)[:, None]
@@ -203,10 +204,10 @@ class Painter:
                 mc = C(pal[mk["col"]][2] if isinstance(pal.get(mk["col"]), (tuple, list)) and len(pal[mk["col"]]) == 3 and isinstance(pal[mk["col"]][0], (tuple, list)) else (pal[mk["col"]] if isinstance(mk["col"], str) else mk["col"]))
                 col = mixc(col, mc * (1 + sh * 0.6)[:, None], a)
             if z.get("runes") and pal.get("rune"):
-                r = noise3(P * 0.42, 41); line = (np.abs(r - 0.5) < 0.03) & (dv > -0.3)
+                r = noise3(P * 0.36, 41); line = (np.abs(r - 0.5) < 0.022) & (dv > -0.1)
                 col = np.where(line[:, None], C(pal["rune"]), col); alpha = np.where(line, 0.0, alpha)
             if m == "mane" and pal.get("mane_glow"):
-                t = s.tpar(z, P); gl = (t > 0.68) & (noise3(P * 0.9, 51) + (t - 0.68) * 1.4 > 0.62)
+                t = s.tpar(z, P); gl = (t > 0.78) & (noise3(P * 0.9, 51) + (t - 0.78) * 1.6 > 0.6)
                 col = np.where(gl[:, None], mixc(C(pal["mane_glow"][0]), C(pal["mane_glow"][1]), sm(0.68, 1.0, t)), col); alpha = np.where(gl, 0.0, alpha)
         elif m in ("claw", "tooth", "horn", "bone"):
             b0, b1 = (C(c) for c in pal[m]); t = s.tpar(z, P)
@@ -220,7 +221,7 @@ class Painter:
             if f == "north":
                 sx, sy = cb.size[0], cb.size[1]
                 for sgn in (-1, 1):
-                    d = np.hypot((loc[:, 0] - sgn * 0.27 * sx) / (0.15 * sx), (loc[:, 1] + 0.1 * sy) / (0.22 * sy))
+                    d = np.hypot((loc[:, 0] - sgn * 0.26 * sx) / (0.11 * sx), (loc[:, 1] + 0.12 * sy) / (0.17 * sy))
                     col = np.where((d < 1)[:, None], col * 0.35, col)
                 col = np.where((loc[:, 1] > 0.25 * sy)[:, None], col * 1.35, col)
         elif m in ("mouth", "tongue", "lip", "pad", "skin", "whisker"):
@@ -269,15 +270,15 @@ class Painter:
 def P3(d, m, l): return (d, m, l)
 PAL = {
     "lobo": {
-        "fera": dict(fur=P3((70, 64, 58), (134, 126, 114), (226, 216, 196)), mane=P3((60, 56, 52), (128, 120, 108), (214, 204, 184)),
+        "fera": dict(longfur=True, fur=P3((70, 64, 58), (134, 126, 114), (226, 216, 196)), mane=P3((60, 56, 52), (128, 120, 108), (214, 204, 184)),
                      claw=((34, 30, 30), (186, 178, 166)), tooth=((214, 204, 178), (252, 250, 242)), horn=((60, 60, 70), (220, 230, 255)), bone=((200, 190, 170), (240, 236, 224)),
                      nose=(30, 27, 29), lip=(40, 36, 38), mouth=(120, 44, 52), tongue=(206, 104, 118), pad=(46, 40, 42), skin=(52, 46, 46), whisker=(236, 234, 228),
                      ear_in=(150, 112, 108), lid=(30, 26, 26), eye=((255, 214, 92), (206, 112, 18)), gold=((255, 226, 120), (170, 110, 30)), stripe=None),
-        "rei": dict(fur=P3((44, 44, 52), (102, 102, 110), (200, 198, 192)), mane=P3((28, 28, 34), (84, 84, 92), (196, 194, 190)),
+        "rei": dict(longfur=True, fur=P3((64, 64, 72), (112, 112, 120), (206, 204, 198)), mane=P3((28, 28, 34), (84, 84, 92), (196, 194, 190)),
                     claw=((22, 20, 22), (170, 166, 160)), tooth=((214, 204, 178), (252, 250, 242)), horn=((60, 60, 70), (220, 230, 255)), bone=((200, 190, 170), (240, 236, 224)),
                     nose=(34, 32, 36), lip=(40, 38, 42), mouth=(110, 32, 42), tongue=(196, 92, 108), pad=(36, 32, 36), skin=(40, 36, 40), whisker=(230, 230, 226),
                     ear_in=(104, 82, 86), lid=(20, 18, 20), eye=((255, 232, 96), (222, 120, 10)), gold=((255, 226, 120), (170, 110, 30)), stripe=None),
-        "real": dict(fur=P3((84, 100, 146), (180, 192, 218), (244, 247, 255)), mane=P3((110, 126, 170), (200, 210, 232), (250, 252, 255)),
+        "real": dict(longfur=True, fur=P3((84, 100, 146), (180, 192, 218), (244, 247, 255)), mane=P3((110, 126, 170), (200, 210, 232), (250, 252, 255)),
                      claw=((50, 80, 150), (226, 244, 255)), tooth=((220, 228, 240), (255, 255, 255)), horn=((120, 200, 255), (245, 252, 255)), bone=((200, 210, 235), (245, 248, 255)),
                      nose=(34, 38, 60), lip=(46, 52, 80), mouth=(56, 30, 80), tongue=(170, 120, 200), pad=(44, 50, 78), skin=(60, 66, 96), whisker=(240, 246, 255),
                      ear_in=(140, 150, 200), lid=(28, 32, 54), eye=((170, 245, 255), (40, 150, 255)), crystal=((70, 150, 255), (235, 252, 255)), rune=(130, 225, 255),
@@ -292,7 +293,7 @@ PAL = {
                     claw=((110, 92, 80), (248, 242, 228)), tooth=((226, 214, 186), (255, 252, 244)), horn=((40, 30, 30), (200, 170, 240)), bone=((220, 208, 184), (246, 240, 226)),
                     nose=(170, 92, 96), lip=(30, 20, 18), mouth=(118, 32, 44), tongue=(206, 102, 116), pad=(56, 34, 32), skin=(62, 38, 34), whisker=(250, 250, 246),
                     ear_in=(230, 196, 180), lid=(22, 14, 10), eye=((255, 228, 80), (226, 126, 12)), gold=((255, 226, 120), (170, 110, 30))),
-        "real": dict(fur=P3((16, 14, 22), (46, 40, 58), (164, 154, 188)), mane=P3((30, 26, 40), (120, 110, 146), (190, 182, 214)), stripe=(10, 6, 16), stripe_glow=(200, 130, 255),
+        "real": dict(fur=P3((16, 14, 22), (46, 40, 58), (164, 154, 188)), mane=P3((30, 26, 40), (120, 110, 146), (190, 182, 214)), stripe=(10, 6, 16), stripe_glow=(160, 100, 255),
                      claw=((60, 30, 110), (236, 220, 255)), tooth=((214, 206, 232), (250, 248, 255)), horn=((20, 16, 26), (190, 140, 255)), bone=((140, 120, 180), (230, 220, 250)),
                      nose=(40, 30, 50), lip=(14, 10, 18), mouth=(70, 16, 70), tongue=(150, 70, 150), pad=(24, 18, 30), skin=(26, 20, 32), whisker=(220, 200, 255),
                      ear_in=(96, 76, 120), lid=(10, 6, 14), eye=((240, 180, 255), (150, 60, 255)), plate=(30, 24, 40), gold=((230, 200, 255), (110, 60, 180))),
@@ -318,28 +319,28 @@ for sp in PAL:
 # ==================================================================== proporções (unidades de modelo; frente = -Z)
 PRM = {
     "lobo": {
-        "fera": dict(hip=12.6, hipx=2.7, lean=16, spine=13.2, chest=(4.7, 3.7), waist=(3.0, 2.5), pelvis=(3.5, 2.8), sh=5.3, neck=(2.6, 2.1, 32), hk=1.0, hp=6,
+        "fera": dict(longfur=True, hip=12.6, hipx=2.7, lean=16, spine=13.2, chest=(4.7, 3.7), waist=(3.0, 2.5), pelvis=(3.5, 2.8), sh=5.3, neck=(2.6, 2.1, 32), hk=1.0, hp=6,
                      arm=(6.4, 6.8, 1.55, 1.55, 1.0), leg=(6.6, 5.6, 2.35, 1.45, 1.0), paw=(3.0, 1.4, 3.8), tail=(2.6, 1.0), claw=0.8, fur=0.6, fang=0.8),
         "rei": dict(hip=13.4, hipx=3.3, lean=30, spine=15.0, chest=(6.4, 4.9), waist=(3.7, 3.1), pelvis=(4.2, 3.4), sh=7.0, neck=(3.3, 2.8, 26), hk=1.16, hp=8,
                     arm=(7.6, 8.2, 2.05, 2.1, 1.2), leg=(7.2, 6.0, 2.9, 1.75, 1.15), paw=(3.6, 1.6, 4.4), tail=(3.0, 1.2), claw=1.15, fur=1.0, fang=1.0),
-        "real": dict(hip=14.4, hipx=3.8, lean=34, spine=16.6, chest=(7.8, 5.8), waist=(4.5, 3.7), pelvis=(4.9, 3.9), sh=8.4, neck=(3.7, 3.2, 24), hk=1.3, hp=8,
-                     arm=(8.6, 9.2, 2.5, 2.55, 1.35), leg=(7.8, 6.4, 3.4, 2.05, 1.3), paw=(4.1, 1.8, 5.0), tail=(3.4, 1.35), claw=1.45, fur=1.2, fang=1.2),
+        "real": dict(hip=14.4, hipx=4.0, lean=34, spine=16.6, chest=(8.7, 6.3), waist=(4.8, 3.9), pelvis=(5.2, 4.1), sh=9.1, neck=(3.7, 3.2, 24), hk=1.3, hp=8,
+                     arm=(8.6, 9.2, 2.8, 2.85, 1.4), leg=(7.8, 6.4, 3.75, 2.2, 1.35), paw=(4.1, 1.8, 5.0), tail=(3.4, 1.35), claw=1.45, fur=1.2, fang=1.2),
     },
     "tigre": {
         "fera": dict(hip=12.2, hipx=2.8, lean=12, spine=12.8, chest=(5.0, 3.5), waist=(3.4, 2.6), pelvis=(3.7, 2.9), sh=5.6, neck=(2.0, 2.3, 34), hk=1.0, hp=4,
                      arm=(6.0, 6.2, 1.75, 1.8, 1.05), leg=(6.4, 5.4, 2.55, 1.6, 1.05), paw=(3.3, 1.5, 3.8), tail=(3.6, 0.85), claw=0.8, fur=0.4, fang=1.0),
         "rei": dict(hip=13.2, hipx=3.4, lean=20, spine=14.6, chest=(7.2, 4.6), waist=(4.2, 3.3), pelvis=(4.5, 3.5), sh=7.6, neck=(2.4, 3.0, 28), hk=1.18, hp=6,
                     arm=(7.0, 7.4, 2.45, 2.55, 1.25), leg=(7.0, 5.8, 3.2, 1.95, 1.2), paw=(4.0, 1.7, 4.4), tail=(4.2, 1.05), claw=1.1, fur=0.6, fang=1.5),
-        "real": dict(hip=14.0, hipx=3.9, lean=24, spine=15.8, chest=(8.4, 5.4), waist=(4.8, 3.8), pelvis=(5.1, 4.0), sh=8.8, neck=(2.6, 3.4, 26), hk=1.3, hp=7,
-                     arm=(7.8, 8.2, 2.8, 2.9, 1.4), leg=(7.6, 6.2, 3.6, 2.2, 1.3), paw=(4.4, 1.9, 4.9), tail=(4.6, 1.15), claw=1.4, fur=0.7, fang=1.9),
+        "real": dict(hip=14.0, hipx=4.1, lean=24, spine=15.8, chest=(9.3, 5.9), waist=(5.0, 4.0), pelvis=(5.4, 4.2), sh=9.5, neck=(2.6, 3.4, 26), hk=1.3, hp=7,
+                     arm=(7.8, 8.2, 3.1, 3.2, 1.45), leg=(7.6, 6.2, 3.95, 2.35, 1.35), paw=(4.6, 1.9, 5.0), tail=(4.6, 1.2), claw=1.4, fur=0.7, fang=1.9),
     },
     "leao": {
         "fera": dict(hip=12.4, hipx=2.8, lean=14, spine=13.0, chest=(5.0, 3.6), waist=(3.3, 2.6), pelvis=(3.6, 2.9), sh=5.6, neck=(2.2, 2.3, 32), hk=1.0, hp=5,
                      arm=(6.2, 6.4, 1.7, 1.75, 1.05), leg=(6.5, 5.5, 2.5, 1.55, 1.05), paw=(3.2, 1.5, 3.8), tail=(3.2, 0.85), claw=0.8, fur=0.5, fang=0.9),
         "rei": dict(hip=13.4, hipx=3.4, lean=20, spine=14.8, chest=(7.0, 4.8), waist=(4.1, 3.3), pelvis=(4.4, 3.5), sh=7.4, neck=(2.6, 3.0, 28), hk=1.2, hp=6,
                     arm=(7.2, 7.6, 2.4, 2.5, 1.25), leg=(7.1, 5.9, 3.15, 1.9, 1.2), paw=(3.9, 1.7, 4.4), tail=(3.8, 1.0), claw=1.1, fur=1.0, fang=1.1),
-        "real": dict(hip=14.2, hipx=3.9, lean=26, spine=16.2, chest=(8.2, 5.6), waist=(4.7, 3.8), pelvis=(5.0, 4.0), sh=8.6, neck=(2.8, 3.4, 26), hk=1.32, hp=8,
-                     arm=(8.0, 8.6, 2.8, 2.9, 1.4), leg=(7.7, 6.3, 3.6, 2.2, 1.3), paw=(4.4, 1.9, 4.9), tail=(4.2, 1.15), claw=1.45, fur=1.2, fang=1.4),
+        "real": dict(hip=14.2, hipx=4.1, lean=26, spine=16.2, chest=(9.1, 6.1), waist=(4.9, 4.0), pelvis=(5.3, 4.2), sh=9.3, neck=(2.8, 3.4, 26), hk=1.32, hp=8,
+                     arm=(8.0, 8.6, 3.1, 3.2, 1.45), leg=(7.7, 6.3, 3.95, 2.35, 1.35), paw=(4.6, 1.9, 5.0), tail=(4.2, 1.2), claw=1.45, fur=1.2, fang=1.4),
     },
 }
 
@@ -378,7 +379,7 @@ def head_wolf(B, k, form, pk):
     F, K, X = form == "fera", form == "rei", form == "real"
     marks = [dict(c=A(s * 1.3, 3.75, -5.1) * k, r=0.75 * k, col="brow", k=0.9) for s in (-1, 1)] + \
             [dict(c=A(s * 2.0, 0.9, -5.0) * k, r=1.6 * k, col="cheek", k=0.85) for s in (-1, 1)]
-    zf = B.Z("fur", D=(0, 1, 0.15), flow=(0, -0.1, 1), lk=(1.5 * k, 0.95 * k), marks=marks)
+    zf = B.Z("fur", D=(0, 1, 0.15), flow=(0, -0.1, 1), lk=(1.6 * k, 1.1 * k), marks=marks)
     zdark = B.Z("fur", D=(0, 1, 0), flow=(0, 0.2, 1), lk=(1.4 * k, 0.9 * k), tone=0.55)
     zl = B.Z("fur", D=(0, 1, 0), flow=(0, 0, 1), lk=(1.3 * k, 0.9 * k), tone=-0.75)
     q = lambda *v: A(*v) * k
@@ -396,10 +397,10 @@ def head_wolf(B, k, form, pk):
     B.box("snout", q(0, 2.05, -10.15), q(1.1, 0.34, 0.9), B.Z("nose", dens=2.0))
     zlip = B.Z("lip")
     for s in (-1, 1):
-        B.box("snout", q(s * 1.2, 0.05, -7.9), q(0.3, 0.42, 5.2), zlip)
+        B.box("snout", q(s * 1.16, 0.08, -7.4), q(0.26, 0.36, 4.4), zlip)
         for i, z in enumerate((-9.6, -8.6, -7.6, -6.6)):
             B.box("snout", q(s * 1.02, -0.2, z), q(0.42, 0.55, 0.5), B.Z("tooth"))
-        fl = 1.9 * pk["fang"] * k
+        fl = 1.25 * pk["fang"] * k
         B.tube("snout", q(s * 1.05, 0.25, -9.15), q(s * 1.12, 0.0, -9.3) - A(0, fl, 0), 0.3 * k, 0.32 * k, B.Z("tooth"), n=1)
     B.box("snout", q(0, -0.15, -10.0), q(1.3, 0.45, 0.4), B.Z("tooth"))
     B.bone("jaw", "snout", q(0, 0.35, -3.8))
@@ -408,15 +409,15 @@ def head_wolf(B, k, form, pk):
     B.box("jaw", q(0, 0.42, -6.8), q(1.5, 0.2, 5.0), B.Z("mouth"))
     B.box("jaw", q(0, 0.56, -7.2), q(1.0, 0.16, 3.4), B.Z("tongue"))
     for s in (-1, 1):
-        for z in (-9.1, -8.2, -7.3):
+        for z in (-9.0, -7.8):
             B.box("jaw", q(s * 0.92, 0.82, z), q(0.36, 0.45, 0.42), B.Z("tooth"))
-        B.tube("jaw", q(s * 0.95, 0.5, -8.75), q(s * 1.0, 0.5, -8.85) + A(0, 1.3 * pk["fang"] * k, 0), 0.26 * k, 0.26 * k, B.Z("tooth"), n=1)
+        B.tube("jaw", q(s * 0.95, 0.5, -8.75), q(s * 1.0, 0.5, -8.85) + A(0, 0.9 * pk["fang"] * k, 0), 0.26 * k, 0.26 * k, B.Z("tooth"), n=1)
     zin = B.Z("ear_in", D=(0, 0, -1), flow=(0, 1, 0), lk=(0.9 * k, 0.45 * k))
-    ears_pointed(B, k, B.Z("fur", D=(0, 0, 1), flow=(0, 1, 0), lk=(1.1 * k, 0.8 * k), tone=0.2), zin,
-                 B.Z("fur", D=(0, 0, 1), flow=(0, 1, 0), lk=(1.0 * k, 0.7 * k), tone=0.7), 1.0 if F else 1.12, X)
+    ears_pointed(B, k, B.Z("fur", D=(0, 0, 1), flow=(0, 1, 0), lk=(1.6 * k, 1.4 * k), tone=0.2, lks=0.6), zin,
+                 B.Z("fur", D=(0, 0, 1), flow=(0, 1, 0), lk=(1.4 * k, 1.3 * k), tone=0.7, lks=0.6), 1.0 if F else 1.12, X)
     B.bone("fur_h", "head", q(0, 2.2, -2.0)); B.bone("horns", "head", q(0, 5.0, -2.0)); B.bone("evo_h", "fur_h", q(0, 5.0, -3.0))
     zr = B.Z("fur", D=(0, 1, 0.4), lk=(1.3 * k, 0.8 * k), tone=-0.35)
-    n_ = 3 if F else 4
+    n_ = 4 if K else 3
     for s in (-1, 1):                                   # bochechas de pelo varridas para trás
         for i in range(n_):
             B.tuft("fur_h", q(s * 2.45, 0.5 + i * 0.8, -3.2 + i * 0.3), (s * 0.42, -0.45 + i * 0.12, 1), (2.0 + 0.4 * i) * k * (0.9 if F else 1.05), 1.5 * k, 0.45 * k, zr, out=(s, 0.2, 0))
@@ -458,8 +459,8 @@ def head_cat(B, k, form, pk, lion):
         for j in range(3):
             B.tube("snout", q(s * 1.6, 1.0 + j * 0.42, -5.9 * ml), q(s * 5.6, 1.6 + j * 0.65 - 0.9, -4.6), 0.07 * k, 0.07 * k, B.Z("whisker"), n=1)
     nz_ = -4.3 - 2.6 * ml - 0.2
-    B.box("snout", q(0, 2.15, nz_), q(1.7 if not lion else 2.0, 0.95, 0.75), B.Z("nose", dens=2.0))
-    B.box("snout", q(0, 2.55, nz_ + 0.3), q(1.1, 0.4, 0.9), B.Z("nose", dens=2.0))
+    B.box("snout", q(0, 2.12, nz_), q(1.3 if not lion else 1.75, 0.72, 0.7), B.Z("nose", dens=2.0))
+    B.box("snout", q(0, 2.5, nz_ + 0.35), q(0.9 if not lion else 1.2, 0.35, 0.8), B.Z("fur", D=(0, 1, 0), lk=(1, 0.7), tone=0.2))
     B.box("snout", q(0, 1.55, nz_ + 0.05), q(0.28, 0.75, 0.22), B.Z("lip"))
     fl = (1.3 if F else 2.4 if K else 3.0) * pk["fang"] * k / (1.5 if not lion else 1.0)
     if lion: fl = 1.6 * pk["fang"] * k
@@ -473,8 +474,8 @@ def head_cat(B, k, form, pk, lion):
     zj = B.Z("fur", D=(0, 1, 0), flow=(0, 0, 1), lk=(1.0 * k, 0.7 * k), tone=-0.85)
     B.tube("jaw", q(0, 0.05, -4.0), q(0, -0.1, -6.6 * ml), 1.35 * k, 0.66 * k, zj, n=1)
     B.box("jaw", q(0, -0.4, -5.9 * ml), q(1.4, 0.6, 1.5), zj)
-    B.box("jaw", q(0, 0.56, -5.4 * ml), q(1.9, 0.2, 2.8 * ml), B.Z("mouth"))
-    B.box("jaw", q(0, 0.7, -5.6 * ml), q(1.1, 0.16, 1.8 * ml), B.Z("tongue"))
+    B.box("jaw", q(0, 0.5, -5.0 * ml), q(1.6, 0.2, 2.1 * ml), B.Z("mouth"))
+    B.box("jaw", q(0, 0.62, -5.1 * ml), q(1.0, 0.16, 1.6 * ml), B.Z("tongue"))
     for s in (-1, 1):
         B.tube("jaw", q(s * 0.85, 0.5, -6.1 * ml), q(s * 0.88, 0.5, -6.15 * ml) + A(0, 0.9 * k, 0), 0.24 * k, 0.24 * k, zt, n=1)
         B.box("jaw", q(s * 0.9, 0.8, -5.2 * ml), q(0.32, 0.4, 0.36), zt)
@@ -487,7 +488,7 @@ def head_cat(B, k, form, pk, lion):
         zr = B.Z("fur", D=(0, 1, 0), lk=(1.1 * k, 0.7 * k), tone=-0.7)
         for s in (-1, 1):
             for i in range(3 if F else 4):
-                B.tuft("fur_h", q(s * 3.0, 0.5 + i * 0.75, -2.4 + i * 0.25), (s * 0.95, -0.55 + i * 0.25, 0.35), (2.2 + 0.4 * i) * k * (0.85 if F else 1.05), 1.4 * k, 0.4 * k, zr, out=(s, 0, -0.3))
+                B.tuft("fur_h", q(s * 2.9, 0.5 + i * 0.75, -2.8 + i * 0.25), (s * 0.55, -0.5 + i * 0.2, 0.8), (2.2 + 0.4 * i) * k * (0.85 if F else 1.05), 1.4 * k, 0.4 * k, zr, out=(s, 0, -0.3))
     return dict(top=q(0, 5.0, -2.0))
 
 def lion_mane_face(B, k, form, pk):
@@ -501,16 +502,16 @@ def lion_mane_face(B, k, form, pk):
         for s in (-1, 1):
             for i in range(3): B.tuft("fur_h", q(s * 3.0, 1.0 + i * 1.1, -1.0), (s, -0.3, 0.6), 2.6 * k, 1.6 * k, 0.6 * k, zm, out=(s, 0, 0))
         return
-    rings = [(3.4, 3.6, 18, 3.6, -0.6, 2.4), (4.4, 4.6, 16, 4.6, 0.6, 2.8)] if K else [(3.5, 3.7, 16, 4.0, -0.6, 2.4), (4.5, 4.7, 14, 5.2, 0.6, 2.8)]
+    rings = [(3.3, 3.5, 16, 4.0, -0.4, 3.0), (4.2, 4.4, 14, 5.0, 0.9, 3.4)] if K else [(3.4, 3.6, 14, 4.4, -0.4, 3.2), (4.3, 4.5, 12, 5.6, 0.9, 3.6)]
     cy = 2.3
     for ri, (rxx, ryy, n, L, zz, w) in enumerate(rings):
         for i in range(n):
             a = 2 * math.pi * i / n + ri * 0.2
             x, y = math.cos(a) * rxx, cy + math.sin(a) * ryy
             if y < -0.6 and abs(x) < 1.6: continue      # deixa a boca/queixo livres
-            out = U(math.cos(a), math.sin(a) * 0.9 - 0.25, 0.55 + 0.25 * ri)
+            out = U(math.cos(a) * 0.9, math.sin(a) * 0.75 - 0.3, 0.55 + 0.5 * ri)
             L2 = L * (1.0 + 0.25 * (math.sin(a) < -0.3)) * (1 + 0.12 * B.rng.random())
-            B.tuft("fur_h", q(x * 0.85, y, zz), out, L2 * k, w * k, 0.75 * k, zm, out=U(math.cos(a), math.sin(a), -0.3))
+            B.tuft("fur_h", q(x * 0.85, y, zz), out, L2 * k, w * k, 0.85 * k, zm, out=U(math.cos(a), math.sin(a), -0.5))
     for x in (-1.6, 0, 1.6):                             # topete entre as orelhas
         B.tuft("fur_h", q(x, 5.1, -2.2), (x * 0.2, 0.7, 0.8), 3.6 * k, 2.0 * k, 0.7 * k, zm, out=(0, 1, 0))
 
@@ -537,7 +538,8 @@ def build(sp, form):
     B.bone("fur", "body", Pc + u * S * 0.6); B.bone("spines", "body", top + Dt * cz); B.bone("evo", "fur", top)
     # ---------------------------------------------------------------- tronco (referencial do tronco: y = coluna, +z = costas)
     B.push(Rt, Pc)
-    zt = B.Z("fur", D=(0, 0.2, 1), flow=(0, -1, 0.2), lk=LK, stripes=tstr, runes=X and W)
+    tt = 0.35 if T else (0.15 if L_ else 0.0)
+    zt = B.Z("fur", D=(0, 0.2, 1), flow=(0, -1, 0.2), lk=LK, stripes=tstr, runes=X and W, tone=tt)
     zpel = B.Z("fur", D=(0, 0.2, 1), flow=(0, -1, 0.3), lk=LK, stripes=tstr)
     B.tube("waist", (0, 2.6, 0.25), (0, -2.2, 0.45), px, pz, zpel, dorsal=(0, 0, 1))
     pts = [(0, S - 0.4, -0.1), (0, S * 0.66, 0.0), (0, S * 0.42, 0.15), (0, S * 0.22, 0.25), (0, 1.2, 0.3)]
@@ -567,7 +569,7 @@ def build(sp, form):
                 jx = B.rng.uniform(-0.5, 0.5); jy = B.rng.uniform(-0.6, 0.6)
                 B.tuft("fur", (x * (cx / 6) + jx, y + jy, cz * 0.8), (x * 0.12 + jx * 0.2, -1, 0.32), (3.4 + 0.5 * i) * p["fur"] * B.rng.uniform(0.95, 1.2), 2.6, 0.7, zfb, out=(0, 0, 1))
         for s in (-1, 1):
-            for i in range(3):
+            for i in range(3 if K else 2):
                 B.tuft("fur", (s * cx * 0.86, S * 0.45 + i * 1.7, 0.6), (s * 0.5, -1, 0.3), 2.4 * p["fur"] * 1.1, 1.7, 0.5, zfb, out=(s, 0, 0))
     else:
         for s in (-1, 1):
@@ -599,7 +601,7 @@ def build(sp, form):
     if W:
         for s in (-1, 1):
             for j in range(4):
-                B.tuft("evo", (s * (p["sh"] * 0.6 + j * 0.6), S - 0.6, -1.0 + j * 0.9), (s * 0.7, 0.35, 0.5), 3.6 * (1 + p["fur"] * 0.3), 2.2, 0.7, B.Z("mane", D=(0, 1, 0.5), lk=(2.2, 1.0)), out=(0, 1, 0))
+                B.tuft("evo", (s * (p["sh"] * 0.6 + j * 0.6), S - 0.6, -1.0 + j * 0.9), (s * 0.7, 0.35, 0.5), 3.6 * (1 + p["fur"] * 0.3), 2.2, 0.7, B.Z("mane", D=(0, 1, 0.5), lk=(2.2, 1.0)), out=(0, 1, 0), two=False)
     elif T:
         for i in range(4): B.tube("evo", (0, S - 2.0 - i * 2.3, cz * 0.85), (0, S - 1.4 - i * 2.3, cz * 0.85 + 2.6), 0.4, 1.0, B.Z("bone"), dorsal=(0, 1, 0), n=1)
     else:
@@ -611,7 +613,7 @@ def build(sp, form):
     B.tube("body", Nb - nd * 1.2, H0 + nd * 0.6, nr, nr * 1.05, B.Z("fur", D=ndor, flow=-nd, lk=LK, stripes=dict(tstr, ax=(0, 1, 0)) if T else None), dorsal=ndor, n=8)
     B.bone("mane", "body", Nb)
     if W:
-        nrf = 12 if F else 16
+        nrf = 12 if not K else 14
         zrm = B.Z("mane", D=(0, 1, 0.3), lk=(2.2, 1.1))
         for i in range(nrf):
             a = 2 * math.pi * i / nrf; side = math.cos(a); updn = math.sin(a)
@@ -668,20 +670,20 @@ def build(sp, form):
         a1 = U(s * 0.17, -1, -0.1 - th / 200); E = Sj + a1 * ul
         a2 = U(s * 0.04, -1, -0.42); Wr = E + a2 * fl; a3 = U(0, -1, -0.22)
         dors = U(s, 0.1, 0.55)
-        za = B.Z("fur", D=dors, flow=a1, lk=LK, stripes=dict(tube=True, per=2.0, w=0.33, warp=0.4, dvmin=-0.3) if T else None, runes=X and W)
+        za = B.Z("fur", D=dors, flow=a1, lk=LK, tone=0.4 if not W else 0.1, stripes=dict(tube=True, per=2.0, w=0.33, warp=0.4, dvmin=-0.3) if T else None, runes=X and W)
         B.blob(nm, Sj + a1 * 0.6 + A(s * 0.25, 0.3, 0), (ur * 1.38, ur * 1.45, ur * 1.32), za, R=frame(a1, (0, 0, 1)))   # deltoide
-        B.chain(nm, [Sj + a1 * 0.8, Sj + a1 * ul * 0.55, E], [(ur, ur * 1.08), (ur * 0.86, ur * 0.9)], za, dorsal=dors, n=8)
-        zfa = B.Z("fur", D=dors, flow=a2, lk=LK, stripes=dict(tube=True, per=2.0, w=0.33, warp=0.4, dvmin=-0.3, off=0.7) if T else None, runes=X and W)
+        B.tube(nm, Sj + a1 * 0.8, E, ur * 0.94, ur * 1.0, za, dorsal=dors, n=8)
+        zfa = B.Z("fur", D=dors, flow=a2, lk=LK, tone=0.35 if not W else 0.1, stripes=dict(tube=True, per=2.0, w=0.33, warp=0.4, dvmin=-0.3, off=0.7) if T else None, runes=X and W)
         B.chain(nm, [E - a2 * 0.5, E + a2 * fl * 0.42, Wr], [(fr * 1.05, fr * 1.12), (fr * 0.72, fr * 0.78)], zfa, dorsal=dors, n=8)
         if W:
             for kk in range(3):
                 b0 = E + a2 * (fl * (0.15 + 0.25 * kk)) + U(s * 0.4, 0, 1) * fr * 0.85
-                B.tuft(nm, b0, U(s * 0.4, -0.7, 0.75), (2.6 - 0.3 * kk) * p["fur"] * 1.1, 1.6, 0.45, B.Z("fur", D=dors, lk=(1.6, 1.0), tone=0.3), out=U(s * 0.3, 0, 1))
+                B.tuft(nm, b0, U(s * 0.4, -0.7, 0.75), (2.6 - 0.3 * kk) * p["fur"] * 1.1, 1.6, 0.45, B.Z("fur", D=dors, lk=(1.6, 1.0), tone=0.3), out=U(s * 0.3, 0, 1), two=False)
             B.tuft(nm, E + U(0, 0.2, 1) * ur * 0.9, U(s * 0.2, -0.5, 1), 2.6 * p["fur"] * 1.1, 1.8, 0.5, B.Z("fur", D=dors, lk=(1.6, 1.0), tone=0.3), out=(0, 0, 1))
         if K and L_:   # bracelete de ouro
             B.tube(nm, Wr - a2 * 1.6, Wr - a2 * 0.4, fr * 0.82, fr * 0.86, B.Z("gold"), dorsal=dors, n=8)
         if X and W:
-            B.tube(nm, Wr - a2 * 1.5, Wr - a2 * 0.6, fr * 0.84, fr * 0.88, B.Z("crystal"), dorsal=dors, n=8)
+            B.tube(nm, Wr - a2 * 1.5, Wr - a2 * 0.6, fr * 0.84, fr * 0.88, B.Z("crystal"), dorsal=dors, n=6)
         if X and T:
             for kk in range(3): B.tube(nm, E + a2 * (1 + kk * 1.8) + A(s * fr * 0.7, 0, 0.4), E + a2 * (1.6 + kk * 1.8) + A(s * (fr + 2.0), 0.5, 1.2), 0.22, 0.9, B.Z("plate"), dorsal=(0, 0, 1), n=1)
         if X and L_:
@@ -715,13 +717,14 @@ def build(sp, form):
         t2 = U(s * 0.02, -0.55, 0.83); Hk = Kn + t2 * shl
         t3 = U(0, -0.93, -0.36); by = ph * 0.5 + 0.15; Bb = Hk + t3 * ((Hk[1] - by) / 0.93)
         dl = U(s, 0.2, 0.35)
-        zl = B.Z("fur", D=dl, flow=t1, lk=LK, stripes=dict(tube=True, per=2.1, w=0.34, warp=0.4, dvmin=-0.2) if T else None)
+        zl = B.Z("fur", D=dl, flow=t1, lk=LK, tone=0.25 if not W else 0.0, stripes=dict(tube=True, per=2.1, w=0.34, warp=0.4, dvmin=-0.2) if T else None)
         B.chain(nm, [J - t1 * 1.6 + A(0, 0, 0.6), J + t1 * thl * 0.5, Kn], [(tr * 1.08, tr * 1.22), (tr * 0.8, tr * 0.9)], zl, dorsal=dl, n=8)
-        B.blob(nm, J + t1 * thl * 0.3 + A(s * 0.25, 0.1, 1.0), (tr * 1.15, tr * 1.45, tr * 1.25), zl, R=frame(t1, (0, 0, 1)), n=8)   # anca/glúteo
-        zs = B.Z("fur", D=dl, flow=t2, lk=LK, stripes=dict(tube=True, per=1.8, w=0.3, warp=0.4, dvmin=-0.2, off=0.5) if T else None)
-        B.chain(nm, [Kn - t2 * 0.4, Kn + t2 * shl * 0.5, Hk], [(sr * 1.12, sr * 1.18), (sr * 0.88, sr * 0.92)], zs, dorsal=dl, n=8)
+        zh_ = dict(zl, stripes=dict(ax=(0, 1, 0.3), per=2.2, w=0.3, warp=0.5, dvmin=-0.2)) if T else zl
+        B.blob(nm, J + t1 * thl * 0.3 + A(s * 0.25, 0.1, 1.0), (tr * 1.15, tr * 1.45, tr * 1.25), zh_, R=frame(t1, (0, 0, 1)), n=8)   # anca/glúteo
+        zs = B.Z("fur", D=dl, flow=t2, lk=LK, tone=0.25 if not W else 0.0, stripes=dict(tube=True, per=1.8, w=0.3, warp=0.4, dvmin=-0.2, off=0.5) if T else None)
+        B.tube(nm, Kn - t2 * 0.4, Hk, sr * 1.0, sr * 1.06, zs, dorsal=dl, n=8)
         zm = B.Z("fur", D=dl, flow=t3, lk=(1.8, 1.2), tone=0.25)
-        B.tube(nm, Hk - t3 * 0.5 + A(0, 0, 0.3), Bb, sr * 0.78, sr * 0.82, zm, dorsal=dl, n=8 if sr * 0.78 > 0.9 else 6)
+        B.tube(nm, Hk - t3 * 0.5 + A(0, 0, 0.3), Bb, sr * 0.78, sr * 0.82, zm, dorsal=dl, n=6)
         B.tube(nm, Hk + A(0, 0.2, 0.5), Hk + A(0, -0.9, 0.7), sr * 0.7, sr * 0.6, zm, dorsal=(0, 0, 1), n=1)          # jarrete (calcanhar)
         zp = B.Z("fur", D=(0, 1, 0), flow=(0, 0, -1), lk=(1.2, 0.8), tone=0.35)
         B.tube(nm, Bb + A(0, 0, 1.0), Bb + A(0, -0.15, -pl * 0.62), pw / 2, ph / 2, zp, dorsal=(0, 1, 0), n=6)
@@ -735,9 +738,9 @@ def build(sp, form):
             tp = Bb + A(tx * 1.08, -0.1, z0 - tl)
             B.tube(tn, tp + A(0, 0.15, 0.3), tp + U(0, -0.55, -1) * 1.3 * p["claw"] * mk, 0.28 * mk, 0.3 * mk, zc, n=1)
         if W:
-            B.tuft(nm, J + t1 * thl * 0.5 + U(s * 0.3, 0, 1) * tr * 1.0, U(s * 0.3, -0.7, 0.7), 2.8 * p["fur"] * 1.1, 2.0, 0.55, B.Z("fur", D=dl, lk=(1.6, 1.0), tone=0.25), out=(0, 0, 1))
-            B.tuft(nm, Hk + A(0, 0.6, sr * 0.7), U(0, -0.6, 1), 2.2 * p["fur"] * 1.1, 1.5, 0.45, B.Z("fur", D=dl, lk=(1.5, 1.0), tone=0.3), out=(0, 0, 1))
-            B.tuft(nm, J + t1 * thl * 0.35 + A(s * tr * 1.05, 0, 0), U(s * 0.6, -0.8, 0.3), 2.4 * p["fur"] * 1.1, 1.7, 0.5, B.Z("fur", D=dl, lk=(1.6, 1.0), tone=0.25), out=(s, 0, 0))
+            B.tuft(nm, J + t1 * thl * 0.5 + U(s * 0.3, 0, 1) * tr * 1.0, U(s * 0.3, -0.7, 0.7), 2.8 * p["fur"] * 1.1, 2.0, 0.55, B.Z("fur", D=dl, lk=(1.6, 1.0), tone=0.25), out=(0, 0, 1), two=False)
+            B.tuft(nm, Hk + A(0, 0.6, sr * 0.7), U(0, -0.6, 1), 2.2 * p["fur"] * 1.1, 1.5, 0.45, B.Z("fur", D=dl, lk=(1.5, 1.0), tone=0.3), out=(0, 0, 1), two=False)
+            B.tuft(nm, J + t1 * thl * 0.35 + A(s * tr * 1.05, 0, 0), U(s * 0.6, -0.8, 0.3), 2.4 * p["fur"] * 1.1, 1.7, 0.5, B.Z("fur", D=dl, lk=(1.6, 1.0), tone=0.25), out=(s, 0, 0), two=False)
         if X and L_:
             B.tube(nm, Kn + A(0, 0, -tr * 0.6), Kn + A(0, 1.2, -tr - 2.4), 0.6, 0.6, B.Z("bone"), n=1)
     # ---------------------------------------------------------------- cauda (tail0..5 em cadeia)
@@ -754,7 +757,7 @@ def build(sp, form):
         if L_ and last and not F: zz = B.Z("fur", D=(0, 1, 0), lk=(1.6, 1.0), tone=0.2)
         B.tube(nm, pt - dirs[i] * 0.3, nxt + dirs[i] * (0.25 if not last else 0), r, r, zz, dorsal=(0, 1, 0), n=8 if r > 0.9 else 1)
         if W:
-            nt = 4 if i in (1, 2, 3, 4) else 2
+            nt = 3 if i in (1, 2, 3, 4) else 1
             for j in range(nt):
                 a = 2 * math.pi * j / nt + i * 0.6; o = A(math.cos(a), math.sin(a) * 0.8, 0)
                 b0 = pt + dirs[i] * Ls * 0.35 + o * r * 0.85
@@ -773,12 +776,31 @@ def build(sp, form):
         B.tube("tail5", pt, pt + U(0, 0.3, 1) * 3.6, 0.9, 0.3, B.Z("bone"), n=1)
     return B, pal
 
+DENS = 2.6          # texels por pixel de modelo (igual nas 9 formas -> mesma "resolução" de pelo)
+
+def pack_fixed(geo, W, dens, gutter=1):
+    """retângulos por face com densidade FIXA (zone['dens'] multiplica); devolve a altura usada (múltiplo de 64)."""
+    items = []
+    for cb in geo.cubes:
+        dm = cb.zone.get("dens", 1.0)
+        for f in cb.faces:
+            ul, vl = DK.face_dims(f, *cb.size)
+            items.append((cb, f, max(1, int(math.ceil(ul * dens * dm - 0.15))), max(1, int(math.ceil(vl * dens * dm - 0.15)))))
+    order = sorted(range(len(items)), key=lambda i: (-items[i][3], -items[i][2]))
+    x = y = rowh = 0
+    for i in order:
+        cb, f, du, dv = items[i]; w, h = du + 2 * gutter, dv + 2 * gutter
+        if x + w > W: x = 0; y += rowh; rowh = 0
+        cb.uv[f] = (x + gutter, y + gutter, du, dv); x += w; rowh = max(rowh, h)
+    return int(math.ceil((y + rowh) / 64.0) * 64)
+
 def render_assets(sp, form):
-    """devolve (geo_json, imagem RGBA 512, n_cubos, densidade)"""
+    """devolve (geo_json, imagem RGBA 512 x H, n_cubos, densidade)"""
     B, pal = build(sp, form)
-    dens = DK.pack(B.g, TEX, TEX, base_dens=2.4, gutter=1)
+    dens = DENS; TH = pack_fixed(B.g, TEX, dens)
+    assert TH <= TEX, (sp, form, TH)
     pnt = Painter(B, pal)
-    img = DK.paint(B.g, TEX, TEX, pnt, gutter=1)
+    img = DK.paint(B.g, TEX, TH, pnt, gutter=1)
     a = np.array(img); a[:, :, 3] = np.where(a[:, :, 3] < 128, 0, 255)
     # texels sem uso: cor média (não interfere) e alfa 255
     used = np.zeros(a.shape[:2], bool)
@@ -786,5 +808,18 @@ def render_assets(sp, form):
         for f in cb.faces:
             x, y, du, dv = cb.uv[f]; used[int(y) - 1:int(y) + dv + 1, int(x) - 1:int(x) + du + 1] = True
     a[~used] = [90, 80, 72, 255]
-    geo = B.g.to_json(TEX, TEX, visible=(5, 5, 1.5))
+    geo = B.g.to_json(TEX, TH, visible=(5, 5, 1.5))
     return geo, Image.fromarray(a, "RGBA"), len(B.g.cubes), dens
+
+def save_indexed(img, path, n_main=184, n_glow=64):
+    """PNG com paleta: cores normais e cores brilhantes (alfa 0 = emissivo) quantizadas SEPARADAS -> o brilho nunca se perde."""
+    a = np.array(img.convert("RGBA")); rgb = a[:, :, :3].reshape(-1, 3); glow = a[:, :, 3].reshape(-1) == 0
+    idx = np.zeros(len(rgb), np.uint8); pal = []; trn = []
+    for msk, n, al in ((~glow, n_main, 255), (glow, n_glow, 0)):
+        if not msk.any(): continue
+        px = rgb[msk]; q = Image.fromarray(px[None, :, :], "RGB").quantize(colors=min(n, 256 - len(pal)), method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        k = len(q.getpalette()) // 3; used = int(np.array(q).max()) + 1
+        idx[msk] = np.array(q).reshape(-1) + len(pal)
+        p = q.getpalette()[:used * 3]; pal += [tuple(p[i * 3:i * 3 + 3]) for i in range(used)]; trn += [al] * used
+    P = Image.fromarray(idx.reshape(a.shape[:2]), "P"); P.putpalette(sum((list(c) for c in pal), []))
+    P.save(path, optimize=True, transparency=bytes(trn))
