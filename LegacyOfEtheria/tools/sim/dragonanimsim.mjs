@@ -88,17 +88,20 @@ const rows = [];
 for (const b of BASES) rows.push([b, checkEntity(`${b}.entity.json`, b)]);
 for (const [v, b] of Object.entries(VARIANTS)) rows.push([v, checkEntity(`${v}.entity.json`, b)]);
 
-// jogador: controladores p_<base>_* existem e tocam pd_<base>_<anim>
+// jogador (8.28.2): SEM controladores — animações diretas pd_<base>_<anim> no scripts.animate, ligadas por etheria:pdrg (número)
+// (a checagem completa, com avaliação das condições Molang e dos scripts, fica em tools/sim/dragonplayersim.mjs)
 {
   const d = J(join(RP, "entity", "player.entity.json"))["minecraft:client_entity"].description, map = d.animations ?? {};
-  for (const b of BASES) {
-    for (const [state, [anim, trig]] of Object.entries(STATES)) {
-      const [kind, sname] = trig.split(":"), sn = kind === "dact" ? "a" + sname : sname;
-      const c = ctrls[`controller.animation.etheria_ref.p_${b}_${kind === "dact" || kind === "act" ? "act" : kind}`];
-      const shorts = (c?.states?.[sn]?.animations ?? []).map((x) => (typeof x === "string" ? x : Object.keys(x)[0]));
-      ok(shorts.some((s) => map[s]?.endsWith(`_${b}.${anim}`)), `jogador/${b}: estado ${state} sem ${anim}`);
+  const animate = new Map(d.scripts.animate.filter((x) => typeof x === "object").map((x) => [Object.keys(x)[0], Object.values(x)[0]]));
+  ok(!Object.values(map).some((v) => /etheria_ref\.p_/.test(v)), "jogador: ainda usa controladores p_<lin>_*");
+  const PDRG_IX = { veldora: 1, velzard: 2, velgrynd: 3, veldanava: 4 };   // systems/raceparts.js PDRG_IX
+  BASES.forEach((b) => { const i = PDRG_IX[b] - 1;
+    for (const [state, [anim]] of Object.entries(STATES)) {
+      const k = `pd_${b}_${anim}`;
+      ok(map[k] === `animation.etheria_ref_${b}.${anim}` && !!anims[map[k]], `jogador/${b}: estado ${state} sem ${anim}`);
+      ok(animate.has(k) && animate.get(k).includes(`query.property('etheria:pdrg') == ${i + 1}`), `jogador/${b}: ${k} fora do scripts.animate ou sem etheria:pdrg == ${i + 1}`);
     }
-  }
+  });
   rows.push(["jogador", ["ok"]]);
 }
 
