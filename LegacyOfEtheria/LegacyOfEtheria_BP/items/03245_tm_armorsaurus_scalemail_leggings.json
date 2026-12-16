@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:tm_armorsaurus_scalemail_leggings",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_tm_armorsaurus_scalemail_leggings"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§9Calças de Escamas de Armorsauro"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.legs",
+    "protection": 5
+   },
+   "minecraft:durability": {
+    "max_durability": 330
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_legs",
+    "value": 12
+   }
+  }
+ }
+}

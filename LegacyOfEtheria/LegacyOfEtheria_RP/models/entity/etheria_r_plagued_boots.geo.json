@@ -1,0 +1,161 @@
+{
+ "format_version": "1.12.0",
+ "minecraft:geometry": [
+  {
+   "description": {
+    "identifier": "geometry.etheria_r_plagued_boots",
+    "texture_width": 128,
+    "texture_height": 128,
+    "visible_bounds_width": 3,
+    "visible_bounds_height": 4.5,
+    "visible_bounds_offset": [
+     0,
+     1.75,
+     0
+    ]
+   },
+   "bones": [
+    {
+     "name": "rightLeg",
+     "pivot": [
+      -2,
+      12,
+      0
+     ]
+    },
+    {
+     "name": "leftLeg",
+     "pivot": [
+      2,
+      12,
+      0
+     ]
+    },
+    {
+     "name": "armorLeftBoot",
+     "parent": "leftLeg",
+     "pivot": [
+      -2,
+      12,
+      -0.5
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -0.5,
+        0,
+        -3.5
+       ],
+       "size": [
+        5,
+        2,
+        6
+       ],
+       "inflate": 0.1,
+       "uv": [
+        0,
+        94
+       ]
+      },
+      {
+       "origin": [
+        -0.5,
+        2,
+        -2.5
+       ],
+       "size": [
+        5,
+        4,
+        5
+       ],
+       "inflate": 0.35,
+       "uv": [
+        52,
+        9
+       ]
+      },
+      {
+       "origin": [
+        -0.5,
+        1,
+        -2.5
+       ],
+       "size": [
+        5,
+        5,
+        5
+       ],
+       "inflate": 0.1,
+       "uv": [
+        0,
+        52
+       ]
+      }
+     ]
+    },
+    {
+     "name": "armorRightBoot",
+     "parent": "rightLeg",
+     "pivot": [
+      2,
+      12,
+      -0.5
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -4.5,
+        2,
+        -2.5
+       ],
+       "size": [
+        5,
+        4,
+        5
+       ],
+       "inflate": 0.35,
+       "uv": [
+        54,
+        0
+       ]
+      },
+      {
+       "origin": [
+        -4.5,
+        0,
+        -3.5
+       ],
+       "size": [
+        5,
+        2,
+        6
+       ],
+       "inflate": 0.1,
+       "uv": [
+        0,
+        81
+       ]
+      },
+      {
+       "origin": [
+        -4.5,
+        1,
+        -2.5
+       ],
+       "size": [
+        5,
+        5,
+        5
+       ],
+       "inflate": 0.1,
+       "uv": [
+        20,
+        50
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

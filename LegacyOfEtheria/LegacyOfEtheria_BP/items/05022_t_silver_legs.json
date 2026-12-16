@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:t_silver_legs",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_t_silver_legs"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§fCalças de Prata"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.legs",
+    "protection": 5
+   },
+   "minecraft:durability": {
+    "max_durability": 702
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_legs",
+    "value": 12
+   }
+  }
+ }
+}

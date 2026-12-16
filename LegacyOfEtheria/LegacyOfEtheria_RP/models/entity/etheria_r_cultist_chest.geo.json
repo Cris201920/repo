@@ -1,0 +1,267 @@
+{
+ "format_version": "1.12.0",
+ "minecraft:geometry": [
+  {
+   "description": {
+    "identifier": "geometry.etheria_r_cultist_chest",
+    "texture_width": 128,
+    "texture_height": 128,
+    "visible_bounds_width": 3,
+    "visible_bounds_height": 4.5,
+    "visible_bounds_offset": [
+     0,
+     1.75,
+     0
+    ]
+   },
+   "bones": [
+    {
+     "name": "body",
+     "pivot": [
+      0,
+      24,
+      0
+     ]
+    },
+    {
+     "name": "rightArm",
+     "pivot": [
+      -5,
+      22,
+      0
+     ]
+    },
+    {
+     "name": "leftArm",
+     "pivot": [
+      5,
+      22,
+      0
+     ]
+    },
+    {
+     "name": "armorBody",
+     "parent": "body",
+     "pivot": [
+      0,
+      24,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -4,
+        12,
+        -2
+       ],
+       "size": [
+        8,
+        12,
+        4
+       ],
+       "inflate": 0.26,
+       "uv": [
+        0,
+        16
+       ]
+      },
+      {
+       "origin": [
+        -4,
+        17,
+        -2
+       ],
+       "size": [
+        8,
+        7,
+        4
+       ],
+       "inflate": 0.6,
+       "uv": [
+        24,
+        16
+       ]
+      },
+      {
+       "origin": [
+        -4,
+        17,
+        -2
+       ],
+       "size": [
+        8,
+        7,
+        4
+       ],
+       "inflate": 0.7,
+       "uv": [
+        71,
+        0
+       ]
+      },
+      {
+       "origin": [
+        -4,
+        12,
+        -2
+       ],
+       "size": [
+        8,
+        4,
+        4
+       ],
+       "inflate": 0.4,
+       "uv": [
+        32,
+        41
+       ]
+      }
+     ]
+    },
+    {
+     "name": "armorRightArm",
+     "parent": "rightArm",
+     "pivot": [
+      -5,
+      22,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -9,
+        21.5,
+        -3
+       ],
+       "size": [
+        5,
+        3,
+        6
+       ],
+       "inflate": 0.25,
+       "pivot": [
+        -6,
+        21.5,
+        -1
+       ],
+       "rotation": [
+        0,
+        0,
+        -10
+       ],
+       "uv": [
+        44,
+        27
+       ]
+      },
+      {
+       "origin": [
+        -8.5,
+        11.5,
+        -2.5
+       ],
+       "size": [
+        5,
+        9,
+        5
+       ],
+       "uv": [
+        24,
+        27
+       ]
+      },
+      {
+       "origin": [
+        -8,
+        12,
+        -2
+       ],
+       "size": [
+        4,
+        12,
+        4
+       ],
+       "inflate": 0.26,
+       "uv": [
+        32,
+        0
+       ],
+       "mirror": true
+      }
+     ]
+    },
+    {
+     "name": "armorLeftArm",
+     "parent": "leftArm",
+     "pivot": [
+      5,
+      22,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        4,
+        12,
+        -2
+       ],
+       "size": [
+        4,
+        12,
+        4
+       ],
+       "inflate": 0.26,
+       "uv": [
+        32,
+        0
+       ]
+      },
+      {
+       "origin": [
+        4,
+        21.5,
+        -3
+       ],
+       "size": [
+        5,
+        3,
+        6
+       ],
+       "inflate": 0.25,
+       "pivot": [
+        6,
+        21.5,
+        -1
+       ],
+       "rotation": [
+        0,
+        0,
+        10
+       ],
+       "uv": [
+        48,
+        0
+       ]
+      },
+      {
+       "origin": [
+        3.5,
+        11.5,
+        -2.5
+       ],
+       "size": [
+        5,
+        9,
+        5
+       ],
+       "uv": [
+        56,
+        10
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

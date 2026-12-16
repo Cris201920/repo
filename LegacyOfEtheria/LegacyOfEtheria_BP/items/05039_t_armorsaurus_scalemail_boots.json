@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:t_armorsaurus_scalemail_boots",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_t_armorsaurus_scalemail_boots"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§6Botas de Cota de Escamas de Armorsaurus"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.feet",
+    "protection": 3
+   },
+   "minecraft:durability": {
+    "max_durability": 1095
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_feet",
+    "value": 12
+   }
+  }
+ }
+}

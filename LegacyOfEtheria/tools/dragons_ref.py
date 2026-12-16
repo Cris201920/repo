@@ -1326,20 +1326,53 @@ def wire_variant(vid):
     open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
     return seat
 
-def controllers_player():
-    """mesmos controladores das entidades, um conjunto por linhagem (o jogador tem as 4 no mesmo arquivo de entidade)"""
-    base = controllers()["animation_controllers"]; C_ = {}
-    for lin in LINS:
-        kind = "s" if KIND[lin] == "serpent" else "w"
-        for cid, suf in ((f"controller.animation.etheria_ref.loco_{kind}", "loco"), ("controller.animation.etheria_ref.lift", "lift"), ("controller.animation.etheria_ref.act", "act")):
-            s = json.loads(json.dumps(base[cid]).replace('"r_', f'"pd_{lin}_'))
-            C_[f"controller.animation.etheria_ref.p_{lin}_{suf}"] = s
-    return C_
-
 EMERGE = {"animation.etheria_ref.emerge": {"animation_length": 1.6, "bones": {"rb_root": {
     "scale": {"0.0": [0.15, 0.15, 0.15], "0.5": [1.12, 1.12, 1.12], "0.75": [0.96, 0.96, 0.96], "1.0": [1, 1, 1]},
     "rotation": {"0.0": [0, -270, 0], "0.6": [0, 0, 0]}}}}}
 OLD_PLAYER_SCALE = "(query.property('etheria:lform') == 'true' ? 0.85 : (query.property('etheria:lform') == 'draconic' ? 0.55 : 0.9375))"
+
+# 8.28.2: o jogador transformado NÃO usa mais controladores (p_<lin>_loco/lift/act). Causa do "dragão sem animação" no jogo:
+#  (1) os controladores eram ligados por comparação de TEXTO (etheria:lin == 'veldora' && etheria:lform == ...) no scripts.animate,
+#      ao contrário de tudo que comprovadamente anima no jogador (cauda/asas por tensura:tail/etheria:tier, Fera por etheria:bform/bsp:
+#      propriedade NUMÉRICA);
+#  (2) os estados "dead" (query.is_alive falso) não tinham saída: feitos para mobs, que não renascem. O jogador morre e renasce com o
+#      MESMO ator no cliente, então depois de uma morte (ou do instante sem vida ao entrar no mundo) loco/act ficavam presos em "dead"
+#      para sempre: loco sem nenhuma animação (dragão parado) e act segurando o último quadro da morte.
+# Agora: mesmo molde da Fera — animações DIRETAS no scripts.animate, cada uma com peso por propriedade NUMÉRICA etheria:pdrg
+# (0 humano · 1..4 linhagem transformada, escrita por systems/raceparts.js junto de etheria:lin/lform) + etheria:fly/dpose/dact e só
+# query.is_on_ground / query.modified_move_speed / query.is_alive. Andar/correr com peso contínuo pela velocidade (sem trocar de golpe).
+PDRG = "etheria:pdrg"
+PDRG_IX = {lin: i + 1 for i, lin in enumerate(LINS)}          # o MESMO mapa de systems/raceparts.js (PDRG_IX)
+MV = "query.modified_move_speed"
+def ramp(a, b): return f"math.clamp(({MV} - {a}) / {round(b - a, 3)}, 0, 1)"
+WALK_IN, RUN_IN = (0.04, 0.10), (0.24, 0.34)                  # andar entra 0.04..0.10, correr 0.24..0.34 (o controlador dos mobs: 0.08 / 0.3)
+
+def player_entries(lin):
+    """[(curto, id completo, condição/peso)] das animações do dragão do jogador nesta linhagem"""
+    G = f"query.property('{PDRG}') == {PDRG_IX[lin]}"
+    serp = KIND[lin] == "serpent"
+    FLYING = f"(!query.is_on_ground && {P_FLY} > 0)"; GR = f"!{FLYING}"           # GR: no chão ou pulando/caindo sem voo
+    LIVE = "query.is_alive"
+    RESTING = f"({P_POSE} == 1 && {MV} < 0.04)"
+    idle_w = f"(1 - {ramp(*WALK_IN)})" if serp else f"(1 - {ramp(*RUN_IN)})"   # serpente: o rastejar substitui o parado
+    out = []
+    def add(k, cond): out.append((f"pd_{lin}_{k}", f"animation.etheria_ref_{lin}.{k}", cond))
+    add("idle", f"({G} && {LIVE} && {GR} && {P_POSE} != 2 && !{RESTING}) * {idle_w}")
+    add("walk", f"({G} && {LIVE} && {GR} && {P_POSE} != 2) * {ramp(*WALK_IN)} * (1 - {ramp(*RUN_IN)})")
+    add("run", f"({G} && {LIVE} && {GR} && {P_POSE} != 2) * {ramp(*RUN_IN)}")
+    add("rest", f"{G} && {LIVE} && {GR} && {RESTING}")
+    add("defend", f"{G} && {LIVE} && {GR} && {P_POSE} == 2")
+    for a, n in AIR.items(): add(f"fly_{a}", f"{G} && {LIVE} && !query.is_on_ground && {P_FLY} == {n} && {P_POSE} != 3")
+    add("fly_fast", f"{G} && {LIVE} && {FLYING} && {P_POSE} == 3")
+    add("lift", f"{G} && {LIVE} && !query.is_on_ground")                         # decolagem/pulo: toca uma vez ao sair do chão
+    add("land", f"{G} && {LIVE} && query.is_on_ground")                          # pouso: toca uma vez ao tocar o chão
+    for n, an in DACT:
+        if an in ("lift", "land"): continue                                     # dact 6/7 reaproveitam as mesmas animações (abaixo)
+        add(an, f"{G} && {LIVE} && {P_ACT} == {n}")
+    out.append((f"pd_{lin}_act_lift", f"animation.etheria_ref_{lin}.lift", f"{G} && {LIVE} && {P_ACT} == 6"))
+    out.append((f"pd_{lin}_act_land", f"animation.etheria_ref_{lin}.land", f"{G} && {LIVE} && {P_ACT} == 7"))
+    add("death", f"{G} && !{LIVE}")
+    return out
 
 def wire_player():
     p = os.path.join(RP, "entity", "player.entity.json"); E = json.load(open(p)); D = E["minecraft:client_entity"]["description"]
@@ -1353,11 +1386,8 @@ def wire_player():
     an = {k: v for k, v in D["animations"].items() if not (k.startswith("drg_") and k not in keep_drg) and not k.startswith(("pd_", "pdc_"))}
     anim = [x for x in D["scripts"]["animate"] if not (isinstance(x, dict) and list(x)[0] not in an) and not (isinstance(x, str) and x not in an)]
     for lin in LINS:
-        for k in ANIM_KEYS + NEW_KEYS: an[f"pd_{lin}_{k}"] = f"animation.etheria_ref_{lin}.{k}"
-        cond = f"query.property('etheria:lin') == '{lin}' && {LF}"
-        for suf in ("loco", "lift", "act"):
-            # pdc_ (não pd_): "pd_<lin>_lift" já é a animação de decolagem; o mesmo nome no controlador a sobrescrevia
-            an[f"pdc_{lin}_{suf}"] = f"controller.animation.etheria_ref.p_{lin}_{suf}"; anim.append({f"pdc_{lin}_{suf}": cond})
+        for short, full, cond in player_entries(lin):
+            an[short] = full; anim.append({short: cond})
     D["animations"] = an; D["scripts"]["animate"] = anim
     K = " : ".join(f"(query.property('etheria:lin') == '{l}' ? {P_K[l]}" for l in LINS) + " : 1" + ")" * len(LINS)
     new = f"({LF} ? (query.property('etheria:lform') == 'true' ? 0.85 : 0.55) * {K} : 0.9375)"
@@ -1368,11 +1398,12 @@ def wire_player():
         rc[f"controller.render.etheria_player_dragon_{lin}"] = {"geometry": f"Geometry.drg_{lin}", "materials": [{"*": "Material.default"}, {"mem_*": "Material.ref_mem"}, {"rb_eye*": "Material.ref_eye"}],
                                                                "textures": [f"Texture.drg_{lin}"]}
     open(os.path.join(RP, "render_controllers", "etheria_player_dragon.render_controllers.json"), "w").write(json.dumps({"format_version": "1.8.0", "render_controllers": rc}, indent=1) + "\n")
-    # BP: ação/inclinação numéricas também no jogador (mesmas animações das entidades)
+    # BP: ação/inclinação/forma numéricas no jogador
     p = os.path.join(BP, "entities", "player.json"); E = json.load(open(p)); pr = E["minecraft:entity"]["description"].setdefault("properties", {})
     want = {"etheria:dact": {"type": "int", "range": [0, 15], "default": 0, "client_sync": True},
             "etheria:bank": {"type": "int", "range": [-2, 2], "default": 0, "client_sync": True},
-            "etheria:dpose": {"type": "int", "range": [0, 3], "default": 0, "client_sync": True}}
+            "etheria:dpose": {"type": "int", "range": [0, 3], "default": 0, "client_sync": True},
+            PDRG: {"type": "int", "range": [0, len(LINS)], "default": 0, "client_sync": True}}
     if any(pr.get(k) != v for k, v in want.items()):
         pr.update(want); open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
 
@@ -1418,7 +1449,7 @@ def main():
         if os.path.exists(os.path.join(RP, "textures", "entity", f"etheria_ref_{VARIANTS[v][0]}.png")):
             print(f"{v}: base {VARIANTS[v][0]}, assento {wire_variant(v)}")
     wire_player()
-    CT = controllers(); CT["animation_controllers"].update(controllers_player())
+    CT = controllers()                      # 8.28.2: só os dos mobs (o jogador usa animações diretas, wire_player)
     open(os.path.join(RP, "animations", "etheria_ref_common.animation.json"), "w").write(json.dumps({"format_version": "1.8.0", "animations": EMERGE}, indent=1) + "\n")
     open(os.path.join(RP, "animation_controllers", "etheria_ref_dragons.animation_controllers.json"), "w").write(json.dumps(CT, indent=1) + "\n")
     open(os.path.join(RP, "render_controllers", "etheria_ref_dragon.render_controllers.json"), "w").write(json.dumps(RENDER, indent=1) + "\n")

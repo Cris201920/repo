@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:t_low_magisteel_legs",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_t_low_magisteel_legs"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§7Calças de Magipedra Inferior"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.legs",
+    "protection": 5
+   },
+   "minecraft:durability": {
+    "max_durability": 843
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_legs",
+    "value": 12
+   }
+  }
+ }
+}

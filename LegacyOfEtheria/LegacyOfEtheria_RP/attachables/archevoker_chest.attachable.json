@@ -8,11 +8,11 @@
     "enchanted": "armor_enchanted"
    },
    "textures": {
-    "default": "textures/models/armor/etheria_t_archevoker",
+    "default": "textures/models/armor/etheria_r_archevoker",
     "enchanted": "textures/misc/enchanted_item_glint"
    },
    "geometry": {
-    "default": "geometry.etheria_t_archevoker_chest"
+    "default": "geometry.etheria_r_archevoker_chest"
    },
    "scripts": {
     "parent_setup": "variable.chest_layer_visible = 0.0;"

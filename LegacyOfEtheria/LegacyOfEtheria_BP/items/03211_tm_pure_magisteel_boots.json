@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:tm_pure_magisteel_boots",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_tm_pure_magisteel_boots"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§3Botas de Magiaço Puro"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.feet",
+    "protection": 3
+   },
+   "minecraft:durability": {
+    "max_durability": 429
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_feet",
+    "value": 12
+   }
+  }
+ }
+}

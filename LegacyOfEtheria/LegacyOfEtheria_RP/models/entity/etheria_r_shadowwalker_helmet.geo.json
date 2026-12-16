@@ -1,0 +1,175 @@
+{
+ "format_version": "1.12.0",
+ "minecraft:geometry": [
+  {
+   "description": {
+    "identifier": "geometry.etheria_r_shadowwalker_helmet",
+    "texture_width": 128,
+    "texture_height": 128,
+    "visible_bounds_width": 3,
+    "visible_bounds_height": 4.5,
+    "visible_bounds_offset": [
+     0,
+     1.75,
+     0
+    ]
+   },
+   "bones": [
+    {
+     "name": "head",
+     "pivot": [
+      0,
+      24,
+      0
+     ]
+    },
+    {
+     "name": "armorHead",
+     "parent": "head",
+     "pivot": [
+      0,
+      24,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -4,
+        24,
+        -4
+       ],
+       "size": [
+        8,
+        8,
+        8
+       ],
+       "inflate": 0.5,
+       "uv": [
+        0,
+        0
+       ]
+      },
+      {
+       "origin": [
+        -4,
+        24,
+        -4
+       ],
+       "size": [
+        8,
+        8,
+        8
+       ],
+       "inflate": 0.7,
+       "uv": [
+        0,
+        16
+       ]
+      },
+      {
+       "origin": [
+        -0.18784,
+        23.25,
+        -5.34154
+       ],
+       "size": [
+        5,
+        11,
+        2
+       ],
+       "pivot": [
+        0.81216,
+        24.25,
+        -4.34154
+       ],
+       "rotation": [
+        0,
+        -10,
+        0
+       ],
+       "uv": [
+        54,
+        75
+       ]
+      },
+      {
+       "origin": [
+        -4.81216,
+        23.25,
+        -5.34154
+       ],
+       "size": [
+        5,
+        11,
+        2
+       ],
+       "pivot": [
+        -0.81216,
+        24.25,
+        -4.34154
+       ],
+       "rotation": [
+        0,
+        10,
+        0
+       ],
+       "uv": [
+        68,
+        75
+       ]
+      },
+      {
+       "origin": [
+        -1,
+        32.5,
+        -4.25
+       ],
+       "size": [
+        2,
+        1,
+        9
+       ],
+       "uv": [
+        56,
+        16
+       ]
+      },
+      {
+       "origin": [
+        -0.5,
+        33.5,
+        -2.25
+       ],
+       "size": [
+        1,
+        1,
+        5
+       ],
+       "inflate": 0.15,
+       "uv": [
+        76,
+        4
+       ]
+      },
+      {
+       "origin": [
+        -0.5,
+        32.5,
+        -4.25
+       ],
+       "size": [
+        1,
+        10,
+        9
+       ],
+       "uv": [
+        2,
+        34
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:tm_monster_leather_chestplate_a",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_tm_monster_leather_chestplate_a"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§6Peitoral de Couro de Monstro A"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.chest",
+    "protection": 3
+   },
+   "minecraft:durability": {
+    "max_durability": 128
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_torso",
+    "value": 12
+   }
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:tm_serpent_scalemail_helmet",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_tm_serpent_scalemail_helmet"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§2Elmo de Escamas de Serpente"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.head",
+    "protection": 2
+   },
+   "minecraft:durability": {
+    "max_durability": 242
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_head",
+    "value": 12
+   }
+  }
+ }
+}

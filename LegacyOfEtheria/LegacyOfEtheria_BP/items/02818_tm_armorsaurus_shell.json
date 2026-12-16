@@ -1,0 +1,22 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:tm_armorsaurus_shell",
+   "menu_category": {
+    "category": "items"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_tm_armorsaurus_shell"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "Casco de Armorsaurus"
+   },
+   "minecraft:max_stack_size": 64
+  }
+ }
+}

@@ -7,7 +7,8 @@
 #   - magias (textures/entity/spell): tira vertical de N quadros (o uv_anim do controller.render.etheria_vfx usa variable.n),
 #     material entity_emissive_alpha: fundo alfa 0, brilho com alfa 140..235 (quanto mais baixo, mais emissivo);
 #   - partículas: atlas/flipbook nos tamanhos dos JSON (particles_blend = alfa suave, particles_alpha = recorte pontilhado);
-#   - armaduras etheria_t_*: layout de armadura 64x32; se o .geo da peça também faltar, gera um modelo simples de armadura;
+#   - armaduras etheria_t_*: SÓ ENTRA EM AÇÃO se a textura/.geo original (derivados do jar, fora do git) não estiver na pasta — evita o magenta num checkout
+#     limpo; as armaduras do jogador (etheria_r_*/etheria_a_*/etheria_t_*/tensura/*) sempre ganham e nunca são substituídas;
 #   - ícones 32x32 (penas, roupa do Rimuru) e entidades (Ranga, cavaleiro NPC, cauda 6).
 # Nunca sobrescreve: se o arquivo (ou o .geo) existir, ele ganha. Determinístico (sementes pelo nome).
 # Uso: python3 tools/fill_missing_textures.py            gera o que faltar
@@ -719,6 +720,9 @@ def generate(path, users):
         if im is not None: return im
     if path.startswith("textures/models/armor/etheria_t_"):
         key = re.sub(r"_[12]$", "", name[len("etheria_t_"):])
+        return paint_geo(FULL_ARMOR, armor_styler(key), name=name)
+    if path.startswith("textures/models/armor/tensura/") and "shield" not in name:   # texturas das peças do upload (derivadas do jar): só reserva se faltarem
+        key = re.sub(r"_layer_[12]$", "", name)
         return paint_geo(FULL_ARMOR, armor_styler(key), name=name)
     if path.startswith("textures/particle/") or kinds == {"particle"}:
         im = gen_particle(path, [u for u in users if u[0] == "particle"])

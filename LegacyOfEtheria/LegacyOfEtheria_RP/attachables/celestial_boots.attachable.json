@@ -8,11 +8,11 @@
     "enchanted": "armor_enchanted"
    },
    "textures": {
-    "default": "textures/models/armor/etheria_t_celestial",
+    "default": "textures/models/armor/etheria_r_celestial",
     "enchanted": "textures/misc/enchanted_item_glint"
    },
    "geometry": {
-    "default": "geometry.etheria_t_celestial_boots"
+    "default": "geometry.etheria_r_celestial_boots"
    },
    "scripts": {
     "parent_setup": "variable.boot_layer_visible = 0.0;"

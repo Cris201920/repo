@@ -4101,5 +4101,1181 @@ export const ITEMS = {
   },
   "price": 16000,
   "sell": 4000
+ },
+ "etheria:tm_angry_pierrot_mask": {
+  "id": "etheria:tm_angry_pierrot_mask",
+  "name": "Máscara do Pierrot Furioso",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Head",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 300
+ },
+ "etheria:tm_anti_magic_mask": {
+  "id": "etheria:tm_anti_magic_mask",
+  "name": "Máscara Antimagia",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Head",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 300
+ },
+ "etheria:tm_crazy_pierrot_mask": {
+  "id": "etheria:tm_crazy_pierrot_mask",
+  "name": "Máscara do Pierrot Louco",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Head",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 300
+ },
+ "etheria:tm_monster_leather_helmet_special_a": {
+  "id": "etheria:tm_monster_leather_helmet_special_a",
+  "name": "Elmo de Couro de Monstro Especial A",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 3
+  },
+  "slot": "Head",
+  "price": 1050,
+  "sell": 262,
+  "protection": 2,
+  "durability": 154
+ },
+ "etheria:tm_teary_pierrot_mask": {
+  "id": "etheria:tm_teary_pierrot_mask",
+  "name": "Máscara do Pierrot Chorão",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Head",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 300
+ },
+ "etheria:tm_wonder_pierrot_mask": {
+  "id": "etheria:tm_wonder_pierrot_mask",
+  "name": "Máscara do Pierrot Maravilha",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Head",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 300
+ },
+ "etheria:tm_low_magisteel_helmet": {
+  "id": "etheria:tm_low_magisteel_helmet",
+  "name": "Elmo de Magiaço Inferior",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Head",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 165
+ },
+ "etheria:tm_low_magisteel_chestplate": {
+  "id": "etheria:tm_low_magisteel_chestplate",
+  "name": "Peitoral de Magiaço Inferior",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Chest",
+  "price": 2100,
+  "sell": 525,
+  "protection": 6,
+  "durability": 240
+ },
+ "etheria:tm_low_magisteel_leggings": {
+  "id": "etheria:tm_low_magisteel_leggings",
+  "name": "Calças de Magiaço Inferior",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Legs",
+  "price": 1800,
+  "sell": 450,
+  "protection": 5,
+  "durability": 225
+ },
+ "etheria:tm_low_magisteel_boots": {
+  "id": "etheria:tm_low_magisteel_boots",
+  "name": "Botas de Magiaço Inferior",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Feet",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 195
+ },
+ "etheria:tm_high_magisteel_helmet": {
+  "id": "etheria:tm_high_magisteel_helmet",
+  "name": "Elmo de Magiaço Superior",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Head",
+  "price": 1500,
+  "sell": 375,
+  "protection": 3,
+  "durability": 275
+ },
+ "etheria:tm_high_magisteel_chestplate": {
+  "id": "etheria:tm_high_magisteel_chestplate",
+  "name": "Peitoral de Magiaço Superior",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Chest",
+  "price": 2700,
+  "sell": 675,
+  "protection": 7,
+  "durability": 400
+ },
+ "etheria:tm_high_magisteel_leggings": {
+  "id": "etheria:tm_high_magisteel_leggings",
+  "name": "Calças de Magiaço Superior",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Legs",
+  "price": 2400,
+  "sell": 600,
+  "protection": 6,
+  "durability": 375
+ },
+ "etheria:tm_high_magisteel_boots": {
+  "id": "etheria:tm_high_magisteel_boots",
+  "name": "Botas de Magiaço Superior",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Feet",
+  "price": 1500,
+  "sell": 375,
+  "protection": 3,
+  "durability": 325
+ },
+ "etheria:tm_pure_magisteel_helmet": {
+  "id": "etheria:tm_pure_magisteel_helmet",
+  "name": "Elmo de Magiaço Puro",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 6
+  },
+  "slot": "Head",
+  "price": 1800,
+  "sell": 450,
+  "protection": 3,
+  "durability": 363
+ },
+ "etheria:tm_pure_magisteel_chestplate": {
+  "id": "etheria:tm_pure_magisteel_chestplate",
+  "name": "Peitoral de Magiaço Puro",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 6
+  },
+  "slot": "Chest",
+  "price": 3300,
+  "sell": 825,
+  "protection": 8,
+  "durability": 528
+ },
+ "etheria:tm_pure_magisteel_leggings": {
+  "id": "etheria:tm_pure_magisteel_leggings",
+  "name": "Calças de Magiaço Puro",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 6
+  },
+  "slot": "Legs",
+  "price": 2700,
+  "sell": 675,
+  "protection": 6,
+  "durability": 495
+ },
+ "etheria:tm_pure_magisteel_boots": {
+  "id": "etheria:tm_pure_magisteel_boots",
+  "name": "Botas de Magiaço Puro",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 6
+  },
+  "slot": "Feet",
+  "price": 1800,
+  "sell": 450,
+  "protection": 3,
+  "durability": 429
+ },
+ "etheria:tm_mithril_helmet": {
+  "id": "etheria:tm_mithril_helmet",
+  "name": "Elmo de Mithril",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 7
+  },
+  "slot": "Head",
+  "price": 1950,
+  "sell": 487,
+  "protection": 3,
+  "durability": 385
+ },
+ "etheria:tm_mithril_chestplate": {
+  "id": "etheria:tm_mithril_chestplate",
+  "name": "Peitoral de Mithril",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 7
+  },
+  "slot": "Chest",
+  "price": 3450,
+  "sell": 862,
+  "protection": 8,
+  "durability": 560
+ },
+ "etheria:tm_mithril_leggings": {
+  "id": "etheria:tm_mithril_leggings",
+  "name": "Calças de Mithril",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 7
+  },
+  "slot": "Legs",
+  "price": 2850,
+  "sell": 712,
+  "protection": 6,
+  "durability": 525
+ },
+ "etheria:tm_mithril_boots": {
+  "id": "etheria:tm_mithril_boots",
+  "name": "Botas de Mithril",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 7
+  },
+  "slot": "Feet",
+  "price": 1950,
+  "sell": 487,
+  "protection": 3,
+  "durability": 455
+ },
+ "etheria:tm_orichalcum_helmet": {
+  "id": "etheria:tm_orichalcum_helmet",
+  "name": "Elmo de Oricalco",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 8
+  },
+  "slot": "Head",
+  "price": 2100,
+  "sell": 525,
+  "protection": 3,
+  "durability": 418
+ },
+ "etheria:tm_orichalcum_chestplate": {
+  "id": "etheria:tm_orichalcum_chestplate",
+  "name": "Peitoral de Oricalco",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 8
+  },
+  "slot": "Chest",
+  "price": 3600,
+  "sell": 900,
+  "protection": 8,
+  "durability": 608
+ },
+ "etheria:tm_orichalcum_leggings": {
+  "id": "etheria:tm_orichalcum_leggings",
+  "name": "Calças de Oricalco",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 8
+  },
+  "slot": "Legs",
+  "price": 3300,
+  "sell": 825,
+  "protection": 7,
+  "durability": 570
+ },
+ "etheria:tm_orichalcum_boots": {
+  "id": "etheria:tm_orichalcum_boots",
+  "name": "Botas de Oricalco",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 8
+  },
+  "slot": "Feet",
+  "price": 2100,
+  "sell": 525,
+  "protection": 3,
+  "durability": 494
+ },
+ "etheria:tm_adamantite_helmet": {
+  "id": "etheria:tm_adamantite_helmet",
+  "name": "Elmo de Adamantita",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 10
+  },
+  "slot": "Head",
+  "price": 2700,
+  "sell": 675,
+  "protection": 4,
+  "durability": 495
+ },
+ "etheria:tm_adamantite_chestplate": {
+  "id": "etheria:tm_adamantite_chestplate",
+  "name": "Peitoral de Adamantita",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 10
+  },
+  "slot": "Chest",
+  "price": 4200,
+  "sell": 1050,
+  "protection": 9,
+  "durability": 720
+ },
+ "etheria:tm_adamantite_leggings": {
+  "id": "etheria:tm_adamantite_leggings",
+  "name": "Calças de Adamantita",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 10
+  },
+  "slot": "Legs",
+  "price": 3600,
+  "sell": 900,
+  "protection": 7,
+  "durability": 675
+ },
+ "etheria:tm_adamantite_boots": {
+  "id": "etheria:tm_adamantite_boots",
+  "name": "Botas de Adamantita",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 10
+  },
+  "slot": "Feet",
+  "price": 2700,
+  "sell": 675,
+  "protection": 4,
+  "durability": 585
+ },
+ "etheria:tm_hihiirokane_helmet": {
+  "id": "etheria:tm_hihiirokane_helmet",
+  "name": "Elmo de Hihiirokane",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 13
+  },
+  "slot": "Head",
+  "price": 3450,
+  "sell": 862,
+  "protection": 5,
+  "durability": 605
+ },
+ "etheria:tm_hihiirokane_chestplate": {
+  "id": "etheria:tm_hihiirokane_chestplate",
+  "name": "Peitoral de Hihiirokane",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 13
+  },
+  "slot": "Chest",
+  "price": 4950,
+  "sell": 1237,
+  "protection": 10,
+  "durability": 880
+ },
+ "etheria:tm_hihiirokane_leggings": {
+  "id": "etheria:tm_hihiirokane_leggings",
+  "name": "Calças de Hihiirokane",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 13
+  },
+  "slot": "Legs",
+  "price": 4350,
+  "sell": 1087,
+  "protection": 8,
+  "durability": 825
+ },
+ "etheria:tm_hihiirokane_boots": {
+  "id": "etheria:tm_hihiirokane_boots",
+  "name": "Botas de Hihiirokane",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 13
+  },
+  "slot": "Feet",
+  "price": 3450,
+  "sell": 862,
+  "protection": 5,
+  "durability": 715
+ },
+ "etheria:tm_holy_armaments_chestplate": {
+  "id": "etheria:tm_holy_armaments_chestplate",
+  "name": "Peitoral de Armamento Sagrado",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 10
+  },
+  "slot": "Chest",
+  "price": 4200,
+  "sell": 1050,
+  "protection": 9,
+  "durability": 720
+ },
+ "etheria:tm_holy_armaments_leggings": {
+  "id": "etheria:tm_holy_armaments_leggings",
+  "name": "Calças de Armamento Sagrado",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 10
+  },
+  "slot": "Legs",
+  "price": 3600,
+  "sell": 900,
+  "protection": 7,
+  "durability": 675
+ },
+ "etheria:tm_holy_armaments_boots": {
+  "id": "etheria:tm_holy_armaments_boots",
+  "name": "Botas de Armamento Sagrado",
+  "rarity": "legendary",
+  "kind": "armor",
+  "stats": {
+   "defense": 10
+  },
+  "slot": "Feet",
+  "price": 2700,
+  "sell": 675,
+  "protection": 4,
+  "durability": 585
+ },
+ "etheria:tm_ant_carapace_helmet": {
+  "id": "etheria:tm_ant_carapace_helmet",
+  "name": "Elmo de Carapaça de Formiga",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Head",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 154
+ },
+ "etheria:tm_ant_carapace_chestplate": {
+  "id": "etheria:tm_ant_carapace_chestplate",
+  "name": "Peitoral de Carapaça de Formiga",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Chest",
+  "price": 1800,
+  "sell": 450,
+  "protection": 5,
+  "durability": 224
+ },
+ "etheria:tm_ant_carapace_leggings": {
+  "id": "etheria:tm_ant_carapace_leggings",
+  "name": "Calças de Carapaça de Formiga",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Legs",
+  "price": 1500,
+  "sell": 375,
+  "protection": 4,
+  "durability": 210
+ },
+ "etheria:tm_ant_carapace_boots": {
+  "id": "etheria:tm_ant_carapace_boots",
+  "name": "Botas de Carapaça de Formiga",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Feet",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 182
+ },
+ "etheria:tm_knight_spider_carapace_helmet": {
+  "id": "etheria:tm_knight_spider_carapace_helmet",
+  "name": "Elmo de Carapaça de Aranha Cavaleira",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 3
+  },
+  "slot": "Head",
+  "price": 1350,
+  "sell": 337,
+  "protection": 3,
+  "durability": 220
+ },
+ "etheria:tm_knight_spider_carapace_chestplate": {
+  "id": "etheria:tm_knight_spider_carapace_chestplate",
+  "name": "Peitoral de Carapaça de Aranha Cavaleira",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 3
+  },
+  "slot": "Chest",
+  "price": 2250,
+  "sell": 562,
+  "protection": 6,
+  "durability": 320
+ },
+ "etheria:tm_knight_spider_carapace_leggings": {
+  "id": "etheria:tm_knight_spider_carapace_leggings",
+  "name": "Calças de Carapaça de Aranha Cavaleira",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 3
+  },
+  "slot": "Legs",
+  "price": 1950,
+  "sell": 487,
+  "protection": 5,
+  "durability": 300
+ },
+ "etheria:tm_knight_spider_carapace_boots": {
+  "id": "etheria:tm_knight_spider_carapace_boots",
+  "name": "Botas de Carapaça de Aranha Cavaleira",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 3
+  },
+  "slot": "Feet",
+  "price": 1050,
+  "sell": 262,
+  "protection": 2,
+  "durability": 260
+ },
+ "etheria:tm_armorsaurus_helmet": {
+  "id": "etheria:tm_armorsaurus_helmet",
+  "name": "Elmo de Armorsauro",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 5
+  },
+  "slot": "Head",
+  "price": 1650,
+  "sell": 412,
+  "protection": 3,
+  "durability": 308
+ },
+ "etheria:tm_armorsaurus_chestplate": {
+  "id": "etheria:tm_armorsaurus_chestplate",
+  "name": "Peitoral de Armorsauro",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 5
+  },
+  "slot": "Chest",
+  "price": 2850,
+  "sell": 712,
+  "protection": 7,
+  "durability": 448
+ },
+ "etheria:tm_armorsaurus_leggings": {
+  "id": "etheria:tm_armorsaurus_leggings",
+  "name": "Calças de Armorsauro",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 5
+  },
+  "slot": "Legs",
+  "price": 2550,
+  "sell": 637,
+  "protection": 6,
+  "durability": 420
+ },
+ "etheria:tm_armorsaurus_boots": {
+  "id": "etheria:tm_armorsaurus_boots",
+  "name": "Botas de Armorsauro",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 5
+  },
+  "slot": "Feet",
+  "price": 1650,
+  "sell": 412,
+  "protection": 3,
+  "durability": 364
+ },
+ "etheria:tm_armorsaurus_scalemail_helmet": {
+  "id": "etheria:tm_armorsaurus_scalemail_helmet",
+  "name": "Elmo de Escamas de Armorsauro",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Head",
+  "price": 1200,
+  "sell": 300,
+  "protection": 2,
+  "durability": 242
+ },
+ "etheria:tm_armorsaurus_scalemail_chestplate": {
+  "id": "etheria:tm_armorsaurus_scalemail_chestplate",
+  "name": "Peitoral de Escamas de Armorsauro",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Chest",
+  "price": 2400,
+  "sell": 600,
+  "protection": 6,
+  "durability": 352
+ },
+ "etheria:tm_armorsaurus_scalemail_leggings": {
+  "id": "etheria:tm_armorsaurus_scalemail_leggings",
+  "name": "Calças de Escamas de Armorsauro",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Legs",
+  "price": 2100,
+  "sell": 525,
+  "protection": 5,
+  "durability": 330
+ },
+ "etheria:tm_armorsaurus_scalemail_boots": {
+  "id": "etheria:tm_armorsaurus_scalemail_boots",
+  "name": "Botas de Escamas de Armorsauro",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Feet",
+  "price": 1200,
+  "sell": 300,
+  "protection": 2,
+  "durability": 286
+ },
+ "etheria:tm_serpent_scalemail_helmet": {
+  "id": "etheria:tm_serpent_scalemail_helmet",
+  "name": "Elmo de Escamas de Serpente",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Head",
+  "price": 1200,
+  "sell": 300,
+  "protection": 2,
+  "durability": 242
+ },
+ "etheria:tm_serpent_scalemail_chestplate": {
+  "id": "etheria:tm_serpent_scalemail_chestplate",
+  "name": "Peitoral de Escamas de Serpente",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Chest",
+  "price": 2400,
+  "sell": 600,
+  "protection": 6,
+  "durability": 352
+ },
+ "etheria:tm_serpent_scalemail_leggings": {
+  "id": "etheria:tm_serpent_scalemail_leggings",
+  "name": "Calças de Escamas de Serpente",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Legs",
+  "price": 2100,
+  "sell": 525,
+  "protection": 5,
+  "durability": 330
+ },
+ "etheria:tm_serpent_scalemail_boots": {
+  "id": "etheria:tm_serpent_scalemail_boots",
+  "name": "Botas de Escamas de Serpente",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 4
+  },
+  "slot": "Feet",
+  "price": 1200,
+  "sell": 300,
+  "protection": 2,
+  "durability": 286
+ },
+ "etheria:tm_charybdis_scalemail_helmet": {
+  "id": "etheria:tm_charybdis_scalemail_helmet",
+  "name": "Elmo de Escamas de Caríbdis",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 7
+  },
+  "slot": "Head",
+  "price": 1950,
+  "sell": 487,
+  "protection": 3,
+  "durability": 385
+ },
+ "etheria:tm_charybdis_scalemail_chestplate": {
+  "id": "etheria:tm_charybdis_scalemail_chestplate",
+  "name": "Peitoral de Escamas de Caríbdis",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 7
+  },
+  "slot": "Chest",
+  "price": 3450,
+  "sell": 862,
+  "protection": 8,
+  "durability": 560
+ },
+ "etheria:tm_charybdis_scalemail_leggings": {
+  "id": "etheria:tm_charybdis_scalemail_leggings",
+  "name": "Calças de Escamas de Caríbdis",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 7
+  },
+  "slot": "Legs",
+  "price": 2850,
+  "sell": 712,
+  "protection": 6,
+  "durability": 525
+ },
+ "etheria:tm_charybdis_scalemail_boots": {
+  "id": "etheria:tm_charybdis_scalemail_boots",
+  "name": "Botas de Escamas de Caríbdis",
+  "rarity": "epic",
+  "kind": "armor",
+  "stats": {
+   "defense": 7
+  },
+  "slot": "Feet",
+  "price": 1950,
+  "sell": 487,
+  "protection": 3,
+  "durability": 455
+ },
+ "etheria:tm_silver_helmet": {
+  "id": "etheria:tm_silver_helmet",
+  "name": "Elmo de Prata",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Head",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 165
+ },
+ "etheria:tm_silver_chestplate": {
+  "id": "etheria:tm_silver_chestplate",
+  "name": "Peitoral de Prata",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Chest",
+  "price": 1800,
+  "sell": 450,
+  "protection": 5,
+  "durability": 240
+ },
+ "etheria:tm_silver_leggings": {
+  "id": "etheria:tm_silver_leggings",
+  "name": "Calças de Prata",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Legs",
+  "price": 1500,
+  "sell": 375,
+  "protection": 4,
+  "durability": 225
+ },
+ "etheria:tm_silver_boots": {
+  "id": "etheria:tm_silver_boots",
+  "name": "Botas de Prata",
+  "rarity": "uncommon",
+  "kind": "armor",
+  "stats": {
+   "defense": 2
+  },
+  "slot": "Feet",
+  "price": 900,
+  "sell": 225,
+  "protection": 2,
+  "durability": 195
+ },
+ "etheria:tm_monster_leather_helmet_a": {
+  "id": "etheria:tm_monster_leather_helmet_a",
+  "name": "Elmo de Couro de Monstro A",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Head",
+  "price": 450,
+  "sell": 112,
+  "protection": 1,
+  "durability": 88
+ },
+ "etheria:tm_monster_leather_chestplate_a": {
+  "id": "etheria:tm_monster_leather_chestplate_a",
+  "name": "Peitoral de Couro de Monstro A",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Chest",
+  "price": 1050,
+  "sell": 262,
+  "protection": 3,
+  "durability": 128
+ },
+ "etheria:tm_monster_leather_leggings_a": {
+  "id": "etheria:tm_monster_leather_leggings_a",
+  "name": "Calças de Couro de Monstro A",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Legs",
+  "price": 750,
+  "sell": 187,
+  "protection": 2,
+  "durability": 120
+ },
+ "etheria:tm_monster_leather_boots_a": {
+  "id": "etheria:tm_monster_leather_boots_a",
+  "name": "Botas de Couro de Monstro A",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Feet",
+  "price": 450,
+  "sell": 112,
+  "protection": 1,
+  "durability": 104
+ },
+ "etheria:tm_monster_leather_helmet_b": {
+  "id": "etheria:tm_monster_leather_helmet_b",
+  "name": "Elmo de Couro de Monstro B",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Head",
+  "price": 450,
+  "sell": 112,
+  "protection": 1,
+  "durability": 88
+ },
+ "etheria:tm_monster_leather_chestplate_b": {
+  "id": "etheria:tm_monster_leather_chestplate_b",
+  "name": "Peitoral de Couro de Monstro B",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Chest",
+  "price": 1050,
+  "sell": 262,
+  "protection": 3,
+  "durability": 128
+ },
+ "etheria:tm_monster_leather_leggings_b": {
+  "id": "etheria:tm_monster_leather_leggings_b",
+  "name": "Calças de Couro de Monstro B",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Legs",
+  "price": 750,
+  "sell": 187,
+  "protection": 2,
+  "durability": 120
+ },
+ "etheria:tm_monster_leather_boots_b": {
+  "id": "etheria:tm_monster_leather_boots_b",
+  "name": "Botas de Couro de Monstro B",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Feet",
+  "price": 450,
+  "sell": 112,
+  "protection": 1,
+  "durability": 104
+ },
+ "etheria:tm_monster_leather_helmet_c": {
+  "id": "etheria:tm_monster_leather_helmet_c",
+  "name": "Elmo de Couro de Monstro C",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Head",
+  "price": 450,
+  "sell": 112,
+  "protection": 1,
+  "durability": 88
+ },
+ "etheria:tm_monster_leather_chestplate_c": {
+  "id": "etheria:tm_monster_leather_chestplate_c",
+  "name": "Peitoral de Couro de Monstro C",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Chest",
+  "price": 1050,
+  "sell": 262,
+  "protection": 3,
+  "durability": 128
+ },
+ "etheria:tm_monster_leather_leggings_c": {
+  "id": "etheria:tm_monster_leather_leggings_c",
+  "name": "Calças de Couro de Monstro C",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Legs",
+  "price": 750,
+  "sell": 187,
+  "protection": 2,
+  "durability": 120
+ },
+ "etheria:tm_monster_leather_boots_c": {
+  "id": "etheria:tm_monster_leather_boots_c",
+  "name": "Botas de Couro de Monstro C",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Feet",
+  "price": 450,
+  "sell": 112,
+  "protection": 1,
+  "durability": 104
+ },
+ "etheria:tm_monster_leather_helmet_d": {
+  "id": "etheria:tm_monster_leather_helmet_d",
+  "name": "Elmo de Couro de Monstro D",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Head",
+  "price": 450,
+  "sell": 112,
+  "protection": 1,
+  "durability": 88
+ },
+ "etheria:tm_monster_leather_chestplate_d": {
+  "id": "etheria:tm_monster_leather_chestplate_d",
+  "name": "Peitoral de Couro de Monstro D",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Chest",
+  "price": 1050,
+  "sell": 262,
+  "protection": 3,
+  "durability": 128
+ },
+ "etheria:tm_monster_leather_leggings_d": {
+  "id": "etheria:tm_monster_leather_leggings_d",
+  "name": "Calças de Couro de Monstro D",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Legs",
+  "price": 750,
+  "sell": 187,
+  "protection": 2,
+  "durability": 120
+ },
+ "etheria:tm_monster_leather_boots_d": {
+  "id": "etheria:tm_monster_leather_boots_d",
+  "name": "Botas de Couro de Monstro D",
+  "rarity": "common",
+  "kind": "armor",
+  "stats": {
+   "defense": 1
+  },
+  "slot": "Feet",
+  "price": 450,
+  "sell": 112,
+  "protection": 1,
+  "durability": 104
+ },
+ "etheria:tm_monster_leather_chestplate_special_a": {
+  "id": "etheria:tm_monster_leather_chestplate_special_a",
+  "name": "Peitoral de Couro de Monstro Especial A",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 3
+  },
+  "slot": "Chest",
+  "price": 1950,
+  "sell": 487,
+  "protection": 5,
+  "durability": 224
+ },
+ "etheria:tm_monster_leather_leggings_special_a": {
+  "id": "etheria:tm_monster_leather_leggings_special_a",
+  "name": "Calças de Couro de Monstro Especial A",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 3
+  },
+  "slot": "Legs",
+  "price": 1650,
+  "sell": 412,
+  "protection": 4,
+  "durability": 210
+ },
+ "etheria:tm_monster_leather_boots_special_a": {
+  "id": "etheria:tm_monster_leather_boots_special_a",
+  "name": "Botas de Couro de Monstro Especial A",
+  "rarity": "rare",
+  "kind": "armor",
+  "stats": {
+   "defense": 3
+  },
+  "slot": "Feet",
+  "price": 1050,
+  "sell": 262,
+  "protection": 2,
+  "durability": 182
  }
 };

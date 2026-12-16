@@ -5,6 +5,10 @@ LegacyOfEtheria/LegacyOfEtheria_RP/models/entity/etheria_w_reid_dragon_sword.geo
 LegacyOfEtheria/LegacyOfEtheria_RP/textures/attachable/w_reid_dragon_sword.png
 LegacyOfEtheria/LegacyOfEtheria_RP/textures/items/etheria_reid_dragon_sword.png
 LegacyOfEtheria/LegacyOfEtheria_RP/textures/items/etheria_rimuru_outfit_*.png
+# 9.x: armaduras/escudos do upload 8.26.3 derivados do Tensura (texturas das peças, ícones tm_*/t_* e geo dos escudos; uso pessoal)
+LegacyOfEtheria/LegacyOfEtheria_RP/textures/models/armor/tensura/
+LegacyOfEtheria/LegacyOfEtheria_RP/textures/items/tensura/
+LegacyOfEtheria/LegacyOfEtheria_RP/models/entity/etheria_sh_*.geo.json
 LegacyOfEtheria/LegacyOfEtheria_RP/textures/particle/tensura/
 LegacyOfEtheria/tools/tensura_race_src/
 race_parts_*.png

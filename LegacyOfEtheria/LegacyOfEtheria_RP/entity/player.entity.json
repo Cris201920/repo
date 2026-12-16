@@ -918,40 +918,340 @@
       "bform_tr_tired": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 6"
      },
      {
-      "pdc_veldora_loco": "query.property('etheria:lin') == 'veldora' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_idle": "(query.property('etheria:pdrg') == 1 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2 && !(query.property('etheria:dpose') == 1 && query.modified_move_speed < 0.04)) * (1 - math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1))"
      },
      {
-      "pdc_veldora_lift": "query.property('etheria:lin') == 'veldora' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_walk": "(query.property('etheria:pdrg') == 1 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2) * math.clamp((query.modified_move_speed - 0.04) / 0.06, 0, 1) * (1 - math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1))"
      },
      {
-      "pdc_veldora_act": "query.property('etheria:lin') == 'veldora' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_run": "(query.property('etheria:pdrg') == 1 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2) * math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1)"
      },
      {
-      "pdc_velzard_loco": "query.property('etheria:lin') == 'velzard' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_rest": "query.property('etheria:pdrg') == 1 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && (query.property('etheria:dpose') == 1 && query.modified_move_speed < 0.04)"
      },
      {
-      "pdc_velzard_lift": "query.property('etheria:lin') == 'velzard' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_defend": "query.property('etheria:pdrg') == 1 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') == 2"
      },
      {
-      "pdc_velzard_act": "query.property('etheria:lin') == 'velzard' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_fly_hover": "query.property('etheria:pdrg') == 1 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 1 && query.property('etheria:dpose') != 3"
      },
      {
-      "pdc_velgrynd_loco": "query.property('etheria:lin') == 'velgrynd' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_fly_rise": "query.property('etheria:pdrg') == 1 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 2 && query.property('etheria:dpose') != 3"
      },
      {
-      "pdc_velgrynd_lift": "query.property('etheria:lin') == 'velgrynd' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_fly_glide": "query.property('etheria:pdrg') == 1 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 3 && query.property('etheria:dpose') != 3"
      },
      {
-      "pdc_velgrynd_act": "query.property('etheria:lin') == 'velgrynd' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_fly_dive": "query.property('etheria:pdrg') == 1 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 4 && query.property('etheria:dpose') != 3"
      },
      {
-      "pdc_veldanava_loco": "query.property('etheria:lin') == 'veldanava' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_fly_fast": "query.property('etheria:pdrg') == 1 && query.is_alive && (!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') == 3"
      },
      {
-      "pdc_veldanava_lift": "query.property('etheria:lin') == 'veldanava' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_lift": "query.property('etheria:pdrg') == 1 && query.is_alive && !query.is_on_ground"
      },
      {
-      "pdc_veldanava_act": "query.property('etheria:lin') == 'veldanava' && (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic')"
+      "pd_veldora_land": "query.property('etheria:pdrg') == 1 && query.is_alive && query.is_on_ground"
+     },
+     {
+      "pd_veldora_bite": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 1"
+     },
+     {
+      "pd_veldora_claw": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 2"
+     },
+     {
+      "pd_veldora_tail": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 3"
+     },
+     {
+      "pd_veldora_roar": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 4"
+     },
+     {
+      "pd_veldora_breath": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 5"
+     },
+     {
+      "pd_veldora_hurt": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 8"
+     },
+     {
+      "pd_veldora_power": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 9"
+     },
+     {
+      "pd_veldora_aura": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 10"
+     },
+     {
+      "pd_veldora_intimidate": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 11"
+     },
+     {
+      "pd_veldora_aircharge": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 12"
+     },
+     {
+      "pd_veldora_lunge": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 13"
+     },
+     {
+      "pd_veldora_wings": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 14"
+     },
+     {
+      "pd_veldora_stomp": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 15"
+     },
+     {
+      "pd_veldora_act_lift": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 6"
+     },
+     {
+      "pd_veldora_act_land": "query.property('etheria:pdrg') == 1 && query.is_alive && query.property('etheria:dact') == 7"
+     },
+     {
+      "pd_veldora_death": "query.property('etheria:pdrg') == 1 && !query.is_alive"
+     },
+     {
+      "pd_velzard_idle": "(query.property('etheria:pdrg') == 2 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2 && !(query.property('etheria:dpose') == 1 && query.modified_move_speed < 0.04)) * (1 - math.clamp((query.modified_move_speed - 0.04) / 0.06, 0, 1))"
+     },
+     {
+      "pd_velzard_walk": "(query.property('etheria:pdrg') == 2 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2) * math.clamp((query.modified_move_speed - 0.04) / 0.06, 0, 1) * (1 - math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1))"
+     },
+     {
+      "pd_velzard_run": "(query.property('etheria:pdrg') == 2 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2) * math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1)"
+     },
+     {
+      "pd_velzard_rest": "query.property('etheria:pdrg') == 2 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && (query.property('etheria:dpose') == 1 && query.modified_move_speed < 0.04)"
+     },
+     {
+      "pd_velzard_defend": "query.property('etheria:pdrg') == 2 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') == 2"
+     },
+     {
+      "pd_velzard_fly_hover": "query.property('etheria:pdrg') == 2 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 1 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_velzard_fly_rise": "query.property('etheria:pdrg') == 2 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 2 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_velzard_fly_glide": "query.property('etheria:pdrg') == 2 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 3 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_velzard_fly_dive": "query.property('etheria:pdrg') == 2 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 4 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_velzard_fly_fast": "query.property('etheria:pdrg') == 2 && query.is_alive && (!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') == 3"
+     },
+     {
+      "pd_velzard_lift": "query.property('etheria:pdrg') == 2 && query.is_alive && !query.is_on_ground"
+     },
+     {
+      "pd_velzard_land": "query.property('etheria:pdrg') == 2 && query.is_alive && query.is_on_ground"
+     },
+     {
+      "pd_velzard_bite": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 1"
+     },
+     {
+      "pd_velzard_claw": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 2"
+     },
+     {
+      "pd_velzard_tail": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 3"
+     },
+     {
+      "pd_velzard_roar": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 4"
+     },
+     {
+      "pd_velzard_breath": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 5"
+     },
+     {
+      "pd_velzard_hurt": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 8"
+     },
+     {
+      "pd_velzard_power": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 9"
+     },
+     {
+      "pd_velzard_aura": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 10"
+     },
+     {
+      "pd_velzard_intimidate": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 11"
+     },
+     {
+      "pd_velzard_aircharge": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 12"
+     },
+     {
+      "pd_velzard_lunge": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 13"
+     },
+     {
+      "pd_velzard_wings": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 14"
+     },
+     {
+      "pd_velzard_stomp": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 15"
+     },
+     {
+      "pd_velzard_act_lift": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 6"
+     },
+     {
+      "pd_velzard_act_land": "query.property('etheria:pdrg') == 2 && query.is_alive && query.property('etheria:dact') == 7"
+     },
+     {
+      "pd_velzard_death": "query.property('etheria:pdrg') == 2 && !query.is_alive"
+     },
+     {
+      "pd_velgrynd_idle": "(query.property('etheria:pdrg') == 3 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2 && !(query.property('etheria:dpose') == 1 && query.modified_move_speed < 0.04)) * (1 - math.clamp((query.modified_move_speed - 0.04) / 0.06, 0, 1))"
+     },
+     {
+      "pd_velgrynd_walk": "(query.property('etheria:pdrg') == 3 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2) * math.clamp((query.modified_move_speed - 0.04) / 0.06, 0, 1) * (1 - math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1))"
+     },
+     {
+      "pd_velgrynd_run": "(query.property('etheria:pdrg') == 3 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2) * math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1)"
+     },
+     {
+      "pd_velgrynd_rest": "query.property('etheria:pdrg') == 3 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && (query.property('etheria:dpose') == 1 && query.modified_move_speed < 0.04)"
+     },
+     {
+      "pd_velgrynd_defend": "query.property('etheria:pdrg') == 3 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') == 2"
+     },
+     {
+      "pd_velgrynd_fly_hover": "query.property('etheria:pdrg') == 3 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 1 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_velgrynd_fly_rise": "query.property('etheria:pdrg') == 3 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 2 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_velgrynd_fly_glide": "query.property('etheria:pdrg') == 3 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 3 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_velgrynd_fly_dive": "query.property('etheria:pdrg') == 3 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 4 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_velgrynd_fly_fast": "query.property('etheria:pdrg') == 3 && query.is_alive && (!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') == 3"
+     },
+     {
+      "pd_velgrynd_lift": "query.property('etheria:pdrg') == 3 && query.is_alive && !query.is_on_ground"
+     },
+     {
+      "pd_velgrynd_land": "query.property('etheria:pdrg') == 3 && query.is_alive && query.is_on_ground"
+     },
+     {
+      "pd_velgrynd_bite": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 1"
+     },
+     {
+      "pd_velgrynd_claw": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 2"
+     },
+     {
+      "pd_velgrynd_tail": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 3"
+     },
+     {
+      "pd_velgrynd_roar": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 4"
+     },
+     {
+      "pd_velgrynd_breath": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 5"
+     },
+     {
+      "pd_velgrynd_hurt": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 8"
+     },
+     {
+      "pd_velgrynd_power": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 9"
+     },
+     {
+      "pd_velgrynd_aura": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 10"
+     },
+     {
+      "pd_velgrynd_intimidate": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 11"
+     },
+     {
+      "pd_velgrynd_aircharge": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 12"
+     },
+     {
+      "pd_velgrynd_lunge": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 13"
+     },
+     {
+      "pd_velgrynd_wings": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 14"
+     },
+     {
+      "pd_velgrynd_stomp": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 15"
+     },
+     {
+      "pd_velgrynd_act_lift": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 6"
+     },
+     {
+      "pd_velgrynd_act_land": "query.property('etheria:pdrg') == 3 && query.is_alive && query.property('etheria:dact') == 7"
+     },
+     {
+      "pd_velgrynd_death": "query.property('etheria:pdrg') == 3 && !query.is_alive"
+     },
+     {
+      "pd_veldanava_idle": "(query.property('etheria:pdrg') == 4 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2 && !(query.property('etheria:dpose') == 1 && query.modified_move_speed < 0.04)) * (1 - math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1))"
+     },
+     {
+      "pd_veldanava_walk": "(query.property('etheria:pdrg') == 4 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2) * math.clamp((query.modified_move_speed - 0.04) / 0.06, 0, 1) * (1 - math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1))"
+     },
+     {
+      "pd_veldanava_run": "(query.property('etheria:pdrg') == 4 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2) * math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1)"
+     },
+     {
+      "pd_veldanava_rest": "query.property('etheria:pdrg') == 4 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && (query.property('etheria:dpose') == 1 && query.modified_move_speed < 0.04)"
+     },
+     {
+      "pd_veldanava_defend": "query.property('etheria:pdrg') == 4 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') == 2"
+     },
+     {
+      "pd_veldanava_fly_hover": "query.property('etheria:pdrg') == 4 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 1 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_veldanava_fly_rise": "query.property('etheria:pdrg') == 4 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 2 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_veldanava_fly_glide": "query.property('etheria:pdrg') == 4 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 3 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_veldanava_fly_dive": "query.property('etheria:pdrg') == 4 && query.is_alive && !query.is_on_ground && query.property('etheria:fly') == 4 && query.property('etheria:dpose') != 3"
+     },
+     {
+      "pd_veldanava_fly_fast": "query.property('etheria:pdrg') == 4 && query.is_alive && (!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') == 3"
+     },
+     {
+      "pd_veldanava_lift": "query.property('etheria:pdrg') == 4 && query.is_alive && !query.is_on_ground"
+     },
+     {
+      "pd_veldanava_land": "query.property('etheria:pdrg') == 4 && query.is_alive && query.is_on_ground"
+     },
+     {
+      "pd_veldanava_bite": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 1"
+     },
+     {
+      "pd_veldanava_claw": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 2"
+     },
+     {
+      "pd_veldanava_tail": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 3"
+     },
+     {
+      "pd_veldanava_roar": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 4"
+     },
+     {
+      "pd_veldanava_breath": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 5"
+     },
+     {
+      "pd_veldanava_hurt": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 8"
+     },
+     {
+      "pd_veldanava_power": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 9"
+     },
+     {
+      "pd_veldanava_aura": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 10"
+     },
+     {
+      "pd_veldanava_intimidate": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 11"
+     },
+     {
+      "pd_veldanava_aircharge": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 12"
+     },
+     {
+      "pd_veldanava_lunge": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 13"
+     },
+     {
+      "pd_veldanava_wings": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 14"
+     },
+     {
+      "pd_veldanava_stomp": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 15"
+     },
+     {
+      "pd_veldanava_act_lift": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 6"
+     },
+     {
+      "pd_veldanava_act_land": "query.property('etheria:pdrg') == 4 && query.is_alive && query.property('etheria:dact') == 7"
+     },
+     {
+      "pd_veldanava_death": "query.property('etheria:pdrg') == 4 && !query.is_alive"
      }
     ]
    },
@@ -1239,10 +1539,14 @@
     "bform_tr_tired": "animation.etheria.bform.tr_tired",
     "pd_veldora_idle": "animation.etheria_ref_veldora.idle",
     "pd_veldora_walk": "animation.etheria_ref_veldora.walk",
+    "pd_veldora_run": "animation.etheria_ref_veldora.run",
+    "pd_veldora_rest": "animation.etheria_ref_veldora.rest",
+    "pd_veldora_defend": "animation.etheria_ref_veldora.defend",
     "pd_veldora_fly_hover": "animation.etheria_ref_veldora.fly_hover",
     "pd_veldora_fly_rise": "animation.etheria_ref_veldora.fly_rise",
     "pd_veldora_fly_glide": "animation.etheria_ref_veldora.fly_glide",
     "pd_veldora_fly_dive": "animation.etheria_ref_veldora.fly_dive",
+    "pd_veldora_fly_fast": "animation.etheria_ref_veldora.fly_fast",
     "pd_veldora_lift": "animation.etheria_ref_veldora.lift",
     "pd_veldora_land": "animation.etheria_ref_veldora.land",
     "pd_veldora_bite": "animation.etheria_ref_veldora.bite",
@@ -1251,27 +1555,26 @@
     "pd_veldora_roar": "animation.etheria_ref_veldora.roar",
     "pd_veldora_breath": "animation.etheria_ref_veldora.breath",
     "pd_veldora_hurt": "animation.etheria_ref_veldora.hurt",
-    "pd_veldora_death": "animation.etheria_ref_veldora.death",
-    "pd_veldora_run": "animation.etheria_ref_veldora.run",
-    "pd_veldora_rest": "animation.etheria_ref_veldora.rest",
-    "pd_veldora_defend": "animation.etheria_ref_veldora.defend",
-    "pd_veldora_fly_fast": "animation.etheria_ref_veldora.fly_fast",
-    "pd_veldora_lunge": "animation.etheria_ref_veldora.lunge",
+    "pd_veldora_power": "animation.etheria_ref_veldora.power",
+    "pd_veldora_aura": "animation.etheria_ref_veldora.aura",
     "pd_veldora_intimidate": "animation.etheria_ref_veldora.intimidate",
     "pd_veldora_aircharge": "animation.etheria_ref_veldora.aircharge",
+    "pd_veldora_lunge": "animation.etheria_ref_veldora.lunge",
     "pd_veldora_wings": "animation.etheria_ref_veldora.wings",
-    "pd_veldora_aura": "animation.etheria_ref_veldora.aura",
-    "pd_veldora_power": "animation.etheria_ref_veldora.power",
     "pd_veldora_stomp": "animation.etheria_ref_veldora.stomp",
-    "pdc_veldora_loco": "controller.animation.etheria_ref.p_veldora_loco",
-    "pdc_veldora_lift": "controller.animation.etheria_ref.p_veldora_lift",
-    "pdc_veldora_act": "controller.animation.etheria_ref.p_veldora_act",
+    "pd_veldora_act_lift": "animation.etheria_ref_veldora.lift",
+    "pd_veldora_act_land": "animation.etheria_ref_veldora.land",
+    "pd_veldora_death": "animation.etheria_ref_veldora.death",
     "pd_velzard_idle": "animation.etheria_ref_velzard.idle",
     "pd_velzard_walk": "animation.etheria_ref_velzard.walk",
+    "pd_velzard_run": "animation.etheria_ref_velzard.run",
+    "pd_velzard_rest": "animation.etheria_ref_velzard.rest",
+    "pd_velzard_defend": "animation.etheria_ref_velzard.defend",
     "pd_velzard_fly_hover": "animation.etheria_ref_velzard.fly_hover",
     "pd_velzard_fly_rise": "animation.etheria_ref_velzard.fly_rise",
     "pd_velzard_fly_glide": "animation.etheria_ref_velzard.fly_glide",
     "pd_velzard_fly_dive": "animation.etheria_ref_velzard.fly_dive",
+    "pd_velzard_fly_fast": "animation.etheria_ref_velzard.fly_fast",
     "pd_velzard_lift": "animation.etheria_ref_velzard.lift",
     "pd_velzard_land": "animation.etheria_ref_velzard.land",
     "pd_velzard_bite": "animation.etheria_ref_velzard.bite",
@@ -1280,27 +1583,26 @@
     "pd_velzard_roar": "animation.etheria_ref_velzard.roar",
     "pd_velzard_breath": "animation.etheria_ref_velzard.breath",
     "pd_velzard_hurt": "animation.etheria_ref_velzard.hurt",
-    "pd_velzard_death": "animation.etheria_ref_velzard.death",
-    "pd_velzard_run": "animation.etheria_ref_velzard.run",
-    "pd_velzard_rest": "animation.etheria_ref_velzard.rest",
-    "pd_velzard_defend": "animation.etheria_ref_velzard.defend",
-    "pd_velzard_fly_fast": "animation.etheria_ref_velzard.fly_fast",
-    "pd_velzard_lunge": "animation.etheria_ref_velzard.lunge",
+    "pd_velzard_power": "animation.etheria_ref_velzard.power",
+    "pd_velzard_aura": "animation.etheria_ref_velzard.aura",
     "pd_velzard_intimidate": "animation.etheria_ref_velzard.intimidate",
     "pd_velzard_aircharge": "animation.etheria_ref_velzard.aircharge",
+    "pd_velzard_lunge": "animation.etheria_ref_velzard.lunge",
     "pd_velzard_wings": "animation.etheria_ref_velzard.wings",
-    "pd_velzard_aura": "animation.etheria_ref_velzard.aura",
-    "pd_velzard_power": "animation.etheria_ref_velzard.power",
     "pd_velzard_stomp": "animation.etheria_ref_velzard.stomp",
-    "pdc_velzard_loco": "controller.animation.etheria_ref.p_velzard_loco",
-    "pdc_velzard_lift": "controller.animation.etheria_ref.p_velzard_lift",
-    "pdc_velzard_act": "controller.animation.etheria_ref.p_velzard_act",
+    "pd_velzard_act_lift": "animation.etheria_ref_velzard.lift",
+    "pd_velzard_act_land": "animation.etheria_ref_velzard.land",
+    "pd_velzard_death": "animation.etheria_ref_velzard.death",
     "pd_velgrynd_idle": "animation.etheria_ref_velgrynd.idle",
     "pd_velgrynd_walk": "animation.etheria_ref_velgrynd.walk",
+    "pd_velgrynd_run": "animation.etheria_ref_velgrynd.run",
+    "pd_velgrynd_rest": "animation.etheria_ref_velgrynd.rest",
+    "pd_velgrynd_defend": "animation.etheria_ref_velgrynd.defend",
     "pd_velgrynd_fly_hover": "animation.etheria_ref_velgrynd.fly_hover",
     "pd_velgrynd_fly_rise": "animation.etheria_ref_velgrynd.fly_rise",
     "pd_velgrynd_fly_glide": "animation.etheria_ref_velgrynd.fly_glide",
     "pd_velgrynd_fly_dive": "animation.etheria_ref_velgrynd.fly_dive",
+    "pd_velgrynd_fly_fast": "animation.etheria_ref_velgrynd.fly_fast",
     "pd_velgrynd_lift": "animation.etheria_ref_velgrynd.lift",
     "pd_velgrynd_land": "animation.etheria_ref_velgrynd.land",
     "pd_velgrynd_bite": "animation.etheria_ref_velgrynd.bite",
@@ -1309,27 +1611,26 @@
     "pd_velgrynd_roar": "animation.etheria_ref_velgrynd.roar",
     "pd_velgrynd_breath": "animation.etheria_ref_velgrynd.breath",
     "pd_velgrynd_hurt": "animation.etheria_ref_velgrynd.hurt",
-    "pd_velgrynd_death": "animation.etheria_ref_velgrynd.death",
-    "pd_velgrynd_run": "animation.etheria_ref_velgrynd.run",
-    "pd_velgrynd_rest": "animation.etheria_ref_velgrynd.rest",
-    "pd_velgrynd_defend": "animation.etheria_ref_velgrynd.defend",
-    "pd_velgrynd_fly_fast": "animation.etheria_ref_velgrynd.fly_fast",
-    "pd_velgrynd_lunge": "animation.etheria_ref_velgrynd.lunge",
+    "pd_velgrynd_power": "animation.etheria_ref_velgrynd.power",
+    "pd_velgrynd_aura": "animation.etheria_ref_velgrynd.aura",
     "pd_velgrynd_intimidate": "animation.etheria_ref_velgrynd.intimidate",
     "pd_velgrynd_aircharge": "animation.etheria_ref_velgrynd.aircharge",
+    "pd_velgrynd_lunge": "animation.etheria_ref_velgrynd.lunge",
     "pd_velgrynd_wings": "animation.etheria_ref_velgrynd.wings",
-    "pd_velgrynd_aura": "animation.etheria_ref_velgrynd.aura",
-    "pd_velgrynd_power": "animation.etheria_ref_velgrynd.power",
     "pd_velgrynd_stomp": "animation.etheria_ref_velgrynd.stomp",
-    "pdc_velgrynd_loco": "controller.animation.etheria_ref.p_velgrynd_loco",
-    "pdc_velgrynd_lift": "controller.animation.etheria_ref.p_velgrynd_lift",
-    "pdc_velgrynd_act": "controller.animation.etheria_ref.p_velgrynd_act",
+    "pd_velgrynd_act_lift": "animation.etheria_ref_velgrynd.lift",
+    "pd_velgrynd_act_land": "animation.etheria_ref_velgrynd.land",
+    "pd_velgrynd_death": "animation.etheria_ref_velgrynd.death",
     "pd_veldanava_idle": "animation.etheria_ref_veldanava.idle",
     "pd_veldanava_walk": "animation.etheria_ref_veldanava.walk",
+    "pd_veldanava_run": "animation.etheria_ref_veldanava.run",
+    "pd_veldanava_rest": "animation.etheria_ref_veldanava.rest",
+    "pd_veldanava_defend": "animation.etheria_ref_veldanava.defend",
     "pd_veldanava_fly_hover": "animation.etheria_ref_veldanava.fly_hover",
     "pd_veldanava_fly_rise": "animation.etheria_ref_veldanava.fly_rise",
     "pd_veldanava_fly_glide": "animation.etheria_ref_veldanava.fly_glide",
     "pd_veldanava_fly_dive": "animation.etheria_ref_veldanava.fly_dive",
+    "pd_veldanava_fly_fast": "animation.etheria_ref_veldanava.fly_fast",
     "pd_veldanava_lift": "animation.etheria_ref_veldanava.lift",
     "pd_veldanava_land": "animation.etheria_ref_veldanava.land",
     "pd_veldanava_bite": "animation.etheria_ref_veldanava.bite",
@@ -1338,21 +1639,16 @@
     "pd_veldanava_roar": "animation.etheria_ref_veldanava.roar",
     "pd_veldanava_breath": "animation.etheria_ref_veldanava.breath",
     "pd_veldanava_hurt": "animation.etheria_ref_veldanava.hurt",
-    "pd_veldanava_death": "animation.etheria_ref_veldanava.death",
-    "pd_veldanava_run": "animation.etheria_ref_veldanava.run",
-    "pd_veldanava_rest": "animation.etheria_ref_veldanava.rest",
-    "pd_veldanava_defend": "animation.etheria_ref_veldanava.defend",
-    "pd_veldanava_fly_fast": "animation.etheria_ref_veldanava.fly_fast",
-    "pd_veldanava_lunge": "animation.etheria_ref_veldanava.lunge",
+    "pd_veldanava_power": "animation.etheria_ref_veldanava.power",
+    "pd_veldanava_aura": "animation.etheria_ref_veldanava.aura",
     "pd_veldanava_intimidate": "animation.etheria_ref_veldanava.intimidate",
     "pd_veldanava_aircharge": "animation.etheria_ref_veldanava.aircharge",
+    "pd_veldanava_lunge": "animation.etheria_ref_veldanava.lunge",
     "pd_veldanava_wings": "animation.etheria_ref_veldanava.wings",
-    "pd_veldanava_aura": "animation.etheria_ref_veldanava.aura",
-    "pd_veldanava_power": "animation.etheria_ref_veldanava.power",
     "pd_veldanava_stomp": "animation.etheria_ref_veldanava.stomp",
-    "pdc_veldanava_loco": "controller.animation.etheria_ref.p_veldanava_loco",
-    "pdc_veldanava_lift": "controller.animation.etheria_ref.p_veldanava_lift",
-    "pdc_veldanava_act": "controller.animation.etheria_ref.p_veldanava_act"
+    "pd_veldanava_act_lift": "animation.etheria_ref_veldanava.lift",
+    "pd_veldanava_act_land": "animation.etheria_ref_veldanava.land",
+    "pd_veldanava_death": "animation.etheria_ref_veldanava.death"
    },
    "render_controllers": [
     {

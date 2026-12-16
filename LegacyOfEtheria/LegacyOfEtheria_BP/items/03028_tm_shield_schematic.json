@@ -1,0 +1,22 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:tm_shield_schematic",
+   "menu_category": {
+    "category": "items"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_tm_shield_schematic"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "Esquema de Escudo"
+   },
+   "minecraft:max_stack_size": 1
+  }
+ }
+}

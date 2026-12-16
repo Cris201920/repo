@@ -1,0 +1,40 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.etheria.sh.armorsaurus_shield.tp": {
+   "loop": true,
+   "bones": {
+    "eth_shield": {
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "position": [
+      "c.item_slot == 'off_hand' ? -8.6 : 8.6",
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "animation.etheria.sh.armorsaurus_shield.fp": {
+   "loop": true,
+   "bones": {
+    "eth_shield": {
+     "rotation": [
+      10,
+      -20,
+      -10
+     ],
+     "position": [
+      -2,
+      6,
+      -4
+     ],
+     "scale": 0.8
+    }
+   }
+  }
+ }
+}

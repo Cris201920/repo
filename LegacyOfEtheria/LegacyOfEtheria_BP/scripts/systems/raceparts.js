@@ -15,6 +15,11 @@ import { RACE_LOOK as TENSURA_LOOK } from "../data/tensura/racelook_tensura.js";
 
 export const RACE_PROP = "etheria:race";
 export const LIN_PROP = "etheria:lin", LFORM_PROP = "etheria:lform";
+// 8.28.2: forma de dragão do jogador em NÚMERO (0 humano · 1 Veldora · 2 Velzard · 3 Velgrynd · 4 Veldanava, transformado) — as animações
+// do dragão no player.entity (tools/dragons_ref.py PDRG_IX) são ligadas por este número, como a Fera (etheria:bform), e não pelo texto lin/lform
+export const PDRG_PROP = "etheria:pdrg";
+export const PDRG_IX = { veldora: 1, velzard: 2, velgrynd: 3, veldanava: 4 };
+export const pdrgOf = (lin, lf) => ((lf === "true" || lf === "draconic") ? (PDRG_IX[lin] ?? 0) : 0);
 // 6.57: estilo de corpo (postura/andar) por raça -> animações etheria_rstyle_* no player.entity (tools/race_styles.py)
 export const RSTYLE_PROP = "etheria:rstyle";
 export const LORD_PROP = "etheria:lord";
@@ -174,6 +179,7 @@ export function applyRaceLook(player, announce = false) {
     lineageActive = !!L;
     if (player.getProperty(LIN_PROP) !== lin) player.setProperty(LIN_PROP, lin);
     if (player.getProperty(LFORM_PROP) !== lf) player.setProperty(LFORM_PROP, lf);
+    try { const pd = pdrgOf(lin, lf); if ((player.getProperty(PDRG_PROP) ?? 0) !== pd) player.setProperty(PDRG_PROP, pd); } catch { /* BP antigo */ }
     applyFormCollision(player, lf);
   } catch { /* propriedades de linhagem indisponíveis */ }
   try { applySlimeForm(player, d); } catch { /* ignore */ }   // 6.80: forma slime / Mímico
@@ -210,6 +216,8 @@ export function startAngelGlide() {
   system.runInterval(() => {
     for (const p of world.getAllPlayers()) {
       try {
+        // 8.28.2: o número da forma de dragão (animações) sempre espelha o que o corpo mostra (lin/lform), inclusive em mundos antigos
+        try { const pd = pdrgOf(p.getProperty(LIN_PROP), p.getProperty(LFORM_PROP)); if ((p.getProperty(PDRG_PROP) ?? 0) !== pd) p.setProperty(PDRG_PROP, pd); } catch { /* BP antigo */ }
         if (p.hasTag("etheria_cine") || (p.getProperty(TFX_PROP) ?? "none") !== "none") continue;
         const d = getData(p); if (!d.raceChosen) continue;
         let body = bodyOfStage(d.raceStage);

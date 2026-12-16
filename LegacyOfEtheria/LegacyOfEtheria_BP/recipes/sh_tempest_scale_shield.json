@@ -1,0 +1,33 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:sh_tempest_scale_shield"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "CIC",
+   "CSC",
+   " C "
+  ],
+  "key": {
+   "S": {
+    "item": "etheria:tm_shield_schematic"
+   },
+   "A": {
+    "item": "etheria:tm_armorsaurus_shell"
+   },
+   "I": {
+    "item": "minecraft:iron_ingot"
+   },
+   "C": {
+    "item": "etheria:tm_charybdis_scale"
+   }
+  },
+  "result": {
+   "item": "etheria:sh_tempest_scale_shield"
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:tm_high_magisteel_helmet",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_tm_high_magisteel_helmet"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§bElmo de Magiaço Superior"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:wearable": {
+    "slot": "slot.armor.head",
+    "protection": 3
+   },
+   "minecraft:durability": {
+    "max_durability": 275
+   },
+   "minecraft:enchantable": {
+    "slot": "armor_head",
+    "value": 12
+   }
+  }
+ }
+}

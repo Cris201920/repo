@@ -1,0 +1,36 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:attachable": {
+  "description": {
+   "identifier": "etheria:sh_armorsaurus_shield",
+   "materials": {
+    "default": "entity_alphatest",
+    "enchanted": "entity_alphatest_glint"
+   },
+   "textures": {
+    "default": "textures/models/armor/tensura/armorsaurus_shield_model",
+    "enchanted": "textures/misc/enchanted_item_glint"
+   },
+   "geometry": {
+    "default": "geometry.etheria_sh_armorsaurus_shield"
+   },
+   "render_controllers": [
+    "controller.render.item_default"
+   ],
+   "animations": {
+    "fp": "animation.etheria.sh.armorsaurus_shield.fp",
+    "tp": "animation.etheria.sh.armorsaurus_shield.tp"
+   },
+   "scripts": {
+    "animate": [
+     {
+      "fp": "c.is_first_person"
+     },
+     {
+      "tp": "!c.is_first_person"
+     }
+    ]
+   }
+  }
+ }
+}

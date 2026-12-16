@@ -1,0 +1,36 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:attachable": {
+  "description": {
+   "identifier": "etheria:sh_tempest_scale_shield",
+   "materials": {
+    "default": "entity_alphatest",
+    "enchanted": "entity_alphatest_glint"
+   },
+   "textures": {
+    "default": "textures/models/armor/tensura/tempest_scale_shield_model",
+    "enchanted": "textures/misc/enchanted_item_glint"
+   },
+   "geometry": {
+    "default": "geometry.etheria_sh_tempest_scale_shield"
+   },
+   "render_controllers": [
+    "controller.render.item_default"
+   ],
+   "animations": {
+    "fp": "animation.etheria.sh.tempest_scale_shield.fp",
+    "tp": "animation.etheria.sh.tempest_scale_shield.tp"
+   },
+   "scripts": {
+    "animate": [
+     {
+      "fp": "c.is_first_person"
+     },
+     {
+      "tp": "!c.is_first_person"
+     }
+    ]
+   }
+  }
+ }
+}

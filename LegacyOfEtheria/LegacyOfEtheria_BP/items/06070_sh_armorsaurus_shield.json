@@ -1,0 +1,49 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:sh_armorsaurus_shield",
+   "menu_category": {
+    "category": "equipment"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_sh_armorsaurus_shield"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§6Escudo de Armorsaurus\n§7Mão secundária · agache para bloquear"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:allow_off_hand": true,
+   "minecraft:wearable": {
+    "slot": "slot.weapon.offhand",
+    "protection": 2
+   },
+   "minecraft:durability": {
+    "max_durability": 672
+   },
+   "minecraft:enchantable": {
+    "slot": "all",
+    "value": 10
+   },
+   "minecraft:repairable": {
+    "repair_items": [
+     {
+      "items": [
+       "etheria:tm_armorsaurus_shell"
+      ],
+      "repair_amount": "context.other->q.remaining_durability + 0.25 * context.other->q.max_durability"
+     }
+    ]
+   },
+   "minecraft:tags": {
+    "tags": [
+     "etheria:shield"
+    ]
+   }
+  }
+ }
+}

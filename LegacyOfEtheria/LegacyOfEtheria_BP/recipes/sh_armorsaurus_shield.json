@@ -1,0 +1,33 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "etheria:sh_armorsaurus_shield"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "AIA",
+   "ASA",
+   " A "
+  ],
+  "key": {
+   "S": {
+    "item": "etheria:tm_shield_schematic"
+   },
+   "A": {
+    "item": "etheria:tm_armorsaurus_shell"
+   },
+   "I": {
+    "item": "minecraft:iron_ingot"
+   },
+   "C": {
+    "item": "etheria:tm_charybdis_scale"
+   }
+  },
+  "result": {
+   "item": "etheria:sh_armorsaurus_shield"
+  }
+ }
+}

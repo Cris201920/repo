@@ -1,0 +1,320 @@
+{
+ "format_version": "1.12.0",
+ "minecraft:geometry": [
+  {
+   "description": {
+    "identifier": "geometry.etheria_r_knight_chest",
+    "texture_width": 128,
+    "texture_height": 128,
+    "visible_bounds_width": 3,
+    "visible_bounds_height": 4.5,
+    "visible_bounds_offset": [
+     0,
+     1.75,
+     0
+    ]
+   },
+   "bones": [
+    {
+     "name": "body",
+     "pivot": [
+      0,
+      24,
+      0
+     ]
+    },
+    {
+     "name": "rightArm",
+     "pivot": [
+      -5,
+      22,
+      0
+     ]
+    },
+    {
+     "name": "leftArm",
+     "pivot": [
+      5,
+      22,
+      0
+     ]
+    },
+    {
+     "name": "armorBody",
+     "parent": "body",
+     "pivot": [
+      0,
+      24,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -4,
+        12,
+        -2
+       ],
+       "size": [
+        8,
+        12,
+        4
+       ],
+       "inflate": 0.26,
+       "uv": [
+        0,
+        16
+       ]
+      },
+      {
+       "origin": [
+        -4,
+        17,
+        -2
+       ],
+       "size": [
+        8,
+        7,
+        4
+       ],
+       "inflate": 0.6,
+       "uv": [
+        24,
+        31
+       ]
+      },
+      {
+       "origin": [
+        -4,
+        17,
+        -2
+       ],
+       "size": [
+        8,
+        7,
+        4
+       ],
+       "inflate": 0.7,
+       "uv": [
+        0,
+        32
+       ]
+      },
+      {
+       "origin": [
+        -4,
+        12,
+        -2
+       ],
+       "size": [
+        8,
+        4,
+        4
+       ],
+       "inflate": 0.4,
+       "uv": [
+        40,
+        42
+       ]
+      }
+     ]
+    },
+    {
+     "name": "armorRightArm",
+     "parent": "rightArm",
+     "pivot": [
+      -5,
+      22,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -9,
+        21.5,
+        -3
+       ],
+       "size": [
+        5,
+        3,
+        6
+       ],
+       "inflate": 0.25,
+       "pivot": [
+        -6,
+        21.5,
+        -1
+       ],
+       "rotation": [
+        0,
+        0,
+        -10
+       ],
+       "uv": [
+        44,
+        15
+       ]
+      },
+      {
+       "origin": [
+        -5,
+        21.5,
+        -3.5
+       ],
+       "size": [
+        1,
+        6,
+        7
+       ],
+       "inflate": 0.3,
+       "pivot": [
+        -6,
+        21.5,
+        -0.5
+       ],
+       "rotation": [
+        0,
+        0,
+        -10
+       ],
+       "uv": [
+        0,
+        59
+       ]
+      },
+      {
+       "origin": [
+        -8.5,
+        11.5,
+        -2.5
+       ],
+       "size": [
+        5,
+        10,
+        5
+       ],
+       "uv": [
+        24,
+        16
+       ]
+      },
+      {
+       "origin": [
+        -8,
+        12,
+        -2
+       ],
+       "size": [
+        4,
+        12,
+        4
+       ],
+       "inflate": 0.26,
+       "uv": [
+        0,
+        43
+       ]
+      }
+     ]
+    },
+    {
+     "name": "armorLeftArm",
+     "parent": "leftArm",
+     "pivot": [
+      5,
+      22,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        4,
+        12,
+        -2
+       ],
+       "size": [
+        4,
+        12,
+        4
+       ],
+       "inflate": 0.26,
+       "uv": [
+        24,
+        42
+       ]
+      },
+      {
+       "origin": [
+        4,
+        21.5,
+        -3
+       ],
+       "size": [
+        5,
+        3,
+        6
+       ],
+       "inflate": 0.25,
+       "pivot": [
+        6,
+        21.5,
+        -1
+       ],
+       "rotation": [
+        0,
+        0,
+        10
+       ],
+       "uv": [
+        48,
+        24
+       ]
+      },
+      {
+       "origin": [
+        4,
+        21.5,
+        -3.5
+       ],
+       "size": [
+        1,
+        6,
+        7
+       ],
+       "inflate": 0.3,
+       "pivot": [
+        6,
+        21.5,
+        -0.5
+       ],
+       "rotation": [
+        0,
+        0,
+        10
+       ],
+       "uv": [
+        32,
+        60
+       ]
+      },
+      {
+       "origin": [
+        3.5,
+        11.5,
+        -2.5
+       ],
+       "size": [
+        5,
+        10,
+        5
+       ],
+       "uv": [
+        32,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
