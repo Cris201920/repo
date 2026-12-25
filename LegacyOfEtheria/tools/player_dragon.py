@@ -95,7 +95,8 @@ def main():
            {"drg_breathe": "variable.etheria_dragon && query.is_on_ground && query.modified_move_speed <= 0.05"},
            {"drg_land": "variable.etheria_dragon && query.is_on_ground && (query.life_time - variable.etheria_land) < 0.5"},
            {"drg_roar": "variable.etheria_dragon && query.property('etheria:tfx') != 'none'"},
-           {"drg_hide_humanoid": "variable.etheria_dragon && !variable.is_first_person"}]
+           {"drg_hide_humanoid": "(query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic' || (query.property('etheria:slime') && query.property('etheria:mimic') == 0)) && query.property('etheria:bform') == 0 && !variable.is_first_person"}]
+    # (feras e imitações usam os mesmos nomes de osso do corpo humano: a regra acima não pode valer para elas)
     # renders do humanoide (peças do Tensura, peças de raça/linhagem em escala humana) não aparecem na forma de dragão
     for r in D["render_controllers"]:
         if not isinstance(r, dict): continue
