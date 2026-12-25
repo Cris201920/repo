@@ -8,7 +8,7 @@ import { SKILLS } from "../data/skills.js";
 import { MOBS } from "../data/mobs.gen.js";
 import { RARITY } from "../config.js";
 import { LINES, LINE, POWER_CLASS } from "../data/powers.js";
-import { LINEAGES, tierState, bossTotal } from "../data/lineages.js";
+import { LINEAGES, tierState, bossTotal, isDragonFolk } from "../data/lineages.js";
 import { hasSkill, grantSkill } from "./skills.js";
 import { openCreator } from "./creator.js";
 import { sageStage } from "./voice.js";
@@ -46,7 +46,7 @@ export function stageReq(player, line, st) {
   }
   if (line.id === "veldora") {
     const L = LINEAGES.veldora;
-    out.push(R(d.race === "dragonoid" && d.lineage === "veldora", "Dragonoide da linhagem Veldora"));
+    out.push(R(isDragonFolk(d) && d.lineage === "veldora", "Povo dragão da linhagem Veldora"));
     for (const t of tierState(d, L)) if (st.tiers.includes(t.skill) && !hasSkill(d, t.skill)) out.push(R(t.ok, `${SKILLS[t.skill]?.name ?? t.skill}: Nv.${t.lvl}, estágio ${t.depth}${t.bosses ? `, ${t.bosses} chefes (${bossTotal(d)})` : ""}`));
     return out;
   }
@@ -192,7 +192,7 @@ export function openAgility(player, back) {
 // ---------------------------------------------------------------- Linhagens dracônicas (consulta dos tiers reais)
 function openLineages(player, back) {
   const d = getData(player), mine = LINEAGES[d.lineage];
-  const body = ["§l§6LINHAGENS DRACÔNICAS", "§7Só para Dragonoides. Cada tier é concedido sozinho ao cumprir nível, estágio da raça e chefes.", SEP,
+  const body = ["§l§6LINHAGENS DRACÔNICAS", "§7Só para o povo dragão (Dragonoide, Dragonewt, Dragonato). Cada tier é concedido sozinho ao cumprir nível, estágio da raça e chefes.", SEP,
     ...Object.values(LINEAGES).map((L) => { const ts = tierState(d, L), own = ts.filter((t) => hasSkill(d, t.skill)).length; return `${L.color}§l${L.name}§r §7${L.title}${mine?.id === L.id ? " §a(sua)" : ""}\n§7  ${own}/${ts.length} tiers`; })].join("\n");
   menu(player, "§l§6LINHAGENS DRACÔNICAS", body, [...Object.values(LINEAGES).map((L) => ({ text: `${L.color}§l${L.name}\n§r§7${L.title}`, icon: "menu_race", run: () => {
     const ts = tierState(d, L);

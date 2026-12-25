@@ -5,9 +5,13 @@
 import { RACES } from "./races.js";
 
 export const LINEAGE_RACE = "dragonoid";
+// 8.30: POVO DRAGÃO = Dragonoide (qualquer estágio) + Dragonewt / Dragonato Celeste (Homem-Lagarto que despertou o sangue de dragão, como Gabiru).
+// Na obra os dragonewts têm "Dragon Change" e "Dragon Body": aqui seguem uma linhagem e assumem os mesmos quatro dragões.
+const DRAGON_STAGE = /^lizard_[34](_ld)?$/;
+export const isDragonFolk = (d) => !!d && (d.race === LINEAGE_RACE || (d.race === "lizardman" && DRAGON_STAGE.test(String(d.raceStage ?? ""))));
 
 export const LINEAGE_FORMS = {
-  base:     { name: "Dragonoide",         lvl: 1,  depth: 1, drain: 0,  fx: 1, effects: [] },
+  base:     { name: "Forma Humanoide",    lvl: 1,  depth: 1, drain: 0,  fx: 1, effects: [] },
   draconic: { name: "Forma Dracônica",    lvl: 50, depth: 3, drain: 3,  fx: 2, mult: 1, cool: 20 },
   true:     { name: "Dragão Verdadeiro",  lvl: 90, depth: 3, drain: 6,  fx: 3, mult: 2, cool: 60 },
 };
@@ -101,7 +105,7 @@ export const bossTotal = (d) => Object.values(d.bossKills ?? {}).reduce((a, b) =
 
 /** null se a linhagem pode ser escolhida; senão o motivo */
 export function lineageLock(d, L) {
-  if (d.race !== LINEAGE_RACE || !d.raceChosen) return "Só para a raça Dragonoide";
+  if (!isDragonFolk(d) || !d.raceChosen) return "Só para o povo dragão (Dragonoide, Dragonewt e Dragonato Celeste)";
   const u = L.unlock ?? {};
   if (u.lvl && d.level < u.lvl) return `Requer nível ${u.lvl}`;
   if (u.depth && raceDepth(d) < u.depth) return `Requer evolução avançada da raça (estágio ${u.depth})`;
@@ -132,7 +136,7 @@ export const RELATIONS = {
   "etheria:milim_nava": { name: "Milim", veldanava: "§dMilim: §fWoah! Você cheira ao velho Ancestral! Vamos lutar!", velgrynd: "§dMilim: §fFogo! Também gosto de fogo!", default: "§dMilim: §fUau, você parece forte! Luta comigo?" },
 };
 
-export const lineageOf = (d) => (d && d.race === LINEAGE_RACE && d.lineage ? LINEAGES[d.lineage] ?? null : null);
+export const lineageOf = (d) => (isDragonFolk(d) && d.lineage ? LINEAGES[d.lineage] ?? null : null);
 export const formOfPlayer = (d) => (lineageOf(d) && LINEAGE_FORMS[d.lform] ? d.lform : "base");
 /** Bônus de stats da linhagem e da forma (usado por stats.js). */
 export function lineageStats(d) {

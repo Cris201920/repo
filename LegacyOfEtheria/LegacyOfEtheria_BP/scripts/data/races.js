@@ -127,7 +127,7 @@ export const RACES = {
     S("lizard_1", "Homem-Lagarto", null, { attrs: { strength: 1, defense: 2, intelligence: -1, agility: 3, vitality: 1 }, skills: ["piercing_shot"] }),
     S("lizard_2", "Guerreiro Lagarto", "lizard_1", { minLevel: 25, cost: 900, attrs: { strength: 4, defense: 4, intelligence: 0, agility: 5, vitality: 3 }, skills: ["wind_dash"] }),
     S("lizard_3b", "Grande Chefe dos Pântanos", "lizard_2", { minLevel: 60, cost: 5000, attrs: { strength: 9, defense: 9, intelligence: 2, agility: 6, vitality: 8 }, stats: { water: 12, res_physical: 6 }, skills: ["water_current", "water_blade"] }),   // 6.52: caminho de Abil, o chefe dos homens-lagarto
-    S("lizard_3", "Dragonewt", "lizard_2", { minLevel: 60, cost: 5000, attrs: { strength: 8, defense: 7, intelligence: 3, agility: 8, vitality: 6 }, skills: ["dragon_scales"] }),
+    S("lizard_3", "Dragonewt", "lizard_2", { minLevel: 60, cost: 5000, attrs: { strength: 8, defense: 7, intelligence: 3, agility: 8, vitality: 6 }, skills: ["dragon_scales", "dragon_transform"] }),
     S("lizard_4", "Dragonato Celeste", "lizard_3", { minLevel: 80, cost: 11000, kills: 200, attrs: { strength: 11, defense: 9, intelligence: 5, agility: 11, vitality: 8 }, stats: { res_physical: 6, crit: 4 }, skills: ["storm_scales", "thunder_breath"] }),   // 6.52: dragonatos alados de Gabiru (voam)
   ]),
   vampire: build("vampire", { name: "Vampiro", color: "§5", desc: "Nobres da noite: sedentos de sangue, rápidos e mágicos.", bonus: "Roubo de vida, dano de sangue e sombra", penalty: "Fraco ao fogo", traits: { lifesteal: 6, blood: 12, shadow: 8, res_fire: -10 } }, [

@@ -11,7 +11,7 @@ import { raceSheet, raceStyle, evoReqs, evoProgress, evoChanges, RACE_LOOK, STAG
 import { skillLine, rarityOf, tierOf } from "../../data/skillfmt.js";
 import { sageSay, sageStage } from "../voice.js";
 import { CLASSES } from "../../data/classes.js";
-import { LINEAGE_RACE, LINEAGES, LINEAGE_FORMS, lineageOf, formOfPlayer, raceDepth, bossTotal } from "../../data/lineages.js";
+import { isDragonFolk, LINEAGES, LINEAGE_FORMS, lineageOf, formOfPlayer, raceDepth, bossTotal } from "../../data/lineages.js";
 import { AGILITY_LINES, AGI_GATES } from "../../data/agility.js";
 import { getStats, getHealth } from "../stats.js";
 import { chooseRace, evolve, evolveCheck } from "../race.js";
@@ -92,7 +92,7 @@ export function openRaceV2(player, back) {
   if (d.race === "slime") B.push({ text: "§l§bForma do Slime\n§r§7slime · humana · Mímico", icon: "race_slime", run: () => openSlimeForms(player, () => openRaceV2(player, back), menu) });
   if (d.race === "beastkin") B.push({ text: "§l§6Transformações de Carrion\n§r§7Forma Fera · Rei Besta · Besta Real", icon: "race_beastkin", run: () => openBeastForms(player, () => openRaceV2(player, back)) });   // 7.x
   B.push({ text: "§l§5Lord Demônio\n§r§7caminho do Verdadeiro Lorde Demônio", icon: "race_" + r.id, run: () => openLordV2(player, back) });
-  if (d.race === LINEAGE_RACE) { const Lg = lineageOf(d); B.push({ text: Lg ? `§l${Lg.color}Linhagem: ${Lg.name}\n§r§7${LINEAGE_FORMS[formOfPlayer(d)].name} · árvore e formas` : "§l§6Escolher linhagem dracônica\n§r§7Veldora, Velzard, Velgrynd, Veldanava", icon: Lg ? `lin_${Lg.id}` : "race_dragonoid", run: () => openLineage(player) }); }
+  if (isDragonFolk(d)) { const Lg = lineageOf(d); B.push({ text: Lg ? `§l${Lg.color}Linhagem: ${Lg.name}\n§r§7${LINEAGE_FORMS[formOfPlayer(d)].name} · árvore e formas` : "§l§6Escolher linhagem dracônica\n§r§7Veldora, Velzard, Velgrynd, Veldanava", icon: Lg ? `lin_${Lg.id}` : "race_dragonoid", run: () => openLineage(player) }); }
   B.push({ text: "§l§6Skills Ultimate e Magias Gigantes\n§r§7como despertar cada uma", icon: "menu_status", run: () => openUltimates(player, () => openRaceV2(player, back)) });
   B.push({ text: "§l§eNível e evolução de nível\n§r§7o que cada nível libera", icon: "menu_status", run: () => openLevelV2(player, () => openRaceV2(player, back)) });
   B.push({ text: "§l§bComparar raças\n§r§7fichas e árvores de todas as raças", icon: "menu_race", run: () => openRaceListV2(player, true, back) });

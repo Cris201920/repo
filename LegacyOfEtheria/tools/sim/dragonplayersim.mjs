@@ -205,6 +205,25 @@ for (const lin of LINS) for (const form of ["draconic", "true"]) {
   LG.endForm(P, true); tick(3); s.base = prop("etheria:pdrg") === 0 && prop("etheria:lform") === "base";
   scen.push(s);
 }
+// 8.30: o povo dragão inteiro vira dragão: Dragonewt e Dragonato Celeste (linha do Homem-Lagarto) seguem linhagem e recebem a Transformação Dracônica
+{
+  const { isDragonFolk } = await import("./scripts/data/lineages.js");
+  const bad = [];
+  for (const st of ["lizard_3", "lizard_4"]) for (const lin of LINS) {
+    const d = getData(P); Object.assign(d, { race: "lizardman", raceChosen: true, raceStage: st, level: 200, mana: 9999, lineage: null, lform: "base", lcool: 0, bossKills: { a: 60 } }); d.unlockedSkills = d.unlockedSkills.filter((x) => x !== "dragon_transform");
+    applyRaceLook(P); tick(2);
+    const r = LG.chooseLineage(P, lin); if (!r.ok) { bad.push(`${st}/${lin}: ${r.msg}`); continue; }
+    if (!d.unlockedSkills.includes("dragon_transform")) bad.push(`${st}/${lin}: sem a habilidade`);
+    if (prop("etheria:lin") !== lin || prop("etheria:race") !== "none") bad.push(`${st}/${lin}: corpo humanoide`);
+    for (const form of ["draconic", "true"]) {
+      d.lcool = 0; d.mana = 9999; const q = LG.setForm(P, form); let w = 0; while (w < 600 && P.getProperty("etheria:lform") !== form) { tick(1); w++; } tick(3);
+      if (!q.ok || prop("etheria:pdrg") !== LINS.indexOf(lin) + 1) bad.push(`${st}/${lin}/${form}: ${q.msg}`);
+      LG.endForm(P, true); tick(3); if (prop("etheria:pdrg") !== 0) bad.push(`${st}/${lin}/${form}: não voltou`);
+    }
+  }
+  check("Dragonewt e Dragonato Celeste: linhagem, habilidade e os 4 dragões nas 2 formas", !bad.length, bad.slice(0, 4).join(" | "));
+  check("quem não é povo dragão continua sem linhagem", !["lizard_1", "lizard_2", "lizard_3b"].some((s) => isDragonFolk({ race: "lizardman", raceStage: s })) && !isDragonFolk({ race: "elf", raceStage: "elf_1" }) && isDragonFolk({ race: "lizardman", raceStage: "lizard_4_ld" }));
+}
 // 8.29: interruptor malha <-> cubos (systems/dragonmodel.js): o jogador recebe a propriedade, o mundo lembra a escolha
 {
   const DM = await import("./scripts/systems/dragonmodel.js"), wd = new Map(); world.setDynamicProperty = (k, v) => { wd.set(k, v); }; world.getDynamicProperty = (k) => wd.get(k);

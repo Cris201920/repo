@@ -132,7 +132,7 @@ export function lookOfStage(stage) {
 let warnedT = false;
 /** Define as partes do Tensura para o estágio atual. Com linhagem dracônica ativa, o corpo é o da linhagem: todas ficam em 0 (Dragonoide em linhagem usa só o kit corporal de escamas). */
 function applyTensuraLook(player, d, lineageActive) {
-  let look = lineageActive ? (d.race === "dragonoid" ? { body: 3 } : {}) : lookOfStage(d.raceStage);
+  let look = lineageActive ? { body: 3 } : lookOfStage(d.raceStage);
   if (lineageActive && isDragonForm(formOfPlayer(d))) look = {};   // 6.52: na forma de dragão nada do corpo humanoide é desenhado (antes o traje de escamas aparecia dentro do dragão)
   if (!lineageActive && !Object.prototype.hasOwnProperty.call(STAGE_LOOK_MAP, mapKey(d.raceStage))) look = {};
   const hide = lineageActive ? [] : (HIDE[bodyOfStage(d.raceStage)] ?? []);

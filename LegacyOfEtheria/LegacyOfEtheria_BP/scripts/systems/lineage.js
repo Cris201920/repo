@@ -5,7 +5,7 @@
 import { world, system } from "@minecraft/server";
 import { getData, saveNow, markDirty } from "../core/db.js";
 import { say, toast, playSound } from "../core/utils.js";
-import { LINEAGES, LINEAGE_FORMS, LINEAGE_RACE, lineageLock, tierState, formLock } from "../data/lineages.js";
+import { LINEAGES, LINEAGE_FORMS, raceDepth, lineageLock, tierState, formLock } from "../data/lineages.js";
 import { RELATIONS, lineageOf, formOfPlayer, lineageStats } from "../data/lineages.js";
 import { grantSkill, registerExec } from "./skills.js";
 import { applyDerivedStats, dropStats } from "./stats.js";
@@ -24,6 +24,8 @@ export function syncLineage(player, quiet = false) {
   const d = getData(player), L = lineageOf(d); if (!L) return [];
   const got = [];
   for (const t of tierState(d, L)) if (t.ok && !d.unlockedSkills.includes(t.skill)) { grantSkill(player, t.skill); got.push(t.skill); }
+  // 8.30: estágio final do povo dragão com linhagem = Transformação Dracônica garantida (Dragonewt/Dragonato evoluídos antes desta versão também recebem)
+  if (raceDepth(d) >= LINEAGE_FORMS.draconic.depth && !d.unlockedSkills.includes("dragon_transform")) { grantSkill(player, "dragon_transform"); got.push("dragon_transform"); }
   if (got.length && !quiet) { toast(player, `${L.color}§l${L.name}`, "§7Nova habilidade da linhagem!"); }
   return got;
 }
