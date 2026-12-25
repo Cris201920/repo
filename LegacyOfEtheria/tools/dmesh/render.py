@@ -35,7 +35,7 @@ class Rig:
                 P.append(p[list(tri)]); N.append(n[list(tri)]); U.append(uv[list(tri)]); B.append(bi); Mo.append(md)
         self.nquads = 0
         for bi, b in enumerate(g["bones"]):
-            md = 1 if b["name"].startswith("mem_") and "mesh" not in g["description"]["identifier"] else 2 if b["name"].startswith("rb_eye") else 0
+            md = 3 if "beast" in g["description"]["identifier"] else 1 if b["name"].startswith("mem_") and "mesh" not in g["description"]["identifier"] else 2 if b["name"].startswith("rb_eye") else 0
             for c in b.get("cubes", []):
                 o = np.array(c["origin"], float); s = np.array(c["size"], float); ctr = o + s / 2
                 R = M_bed(*c.get("rotation", [0, 0, 0])); pv = np.array(c.get("pivot", ctr), float)

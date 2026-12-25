@@ -77,7 +77,7 @@ class Patch:
 class Mesh:
     def __init__(self, ident, bones, tex=1024):
         self.ident = ident; self.bones = bones; self.tex = tex; self.m = {b[0]: [] for b in bones}; self.piv = {b[0]: np.array(b[2], float) for b in bones}
-        self.par = {b[0]: b[1] for b in bones}; self.patches = {}
+        self.par = {b[0]: b[1] for b in bones}; self.patches = {}; self.k = 1.0        # k: escala final (as feras são esculpidas 4x maiores)
     def patch(self, name, w, h, fn, **kw):
         if name not in self.patches: self.patches[name] = Patch(name, w, h, fn, **kw)
         return name
@@ -155,19 +155,19 @@ class Mesh:
         for name, par, piv in self.bones:
             jb = {"name": name}
             if par: jb["parent"] = par
-            jb["pivot"] = [num(x, 4) for x in piv]
+            jb["pivot"] = [num(x * self.k, 4) for x in piv]
             if self.m[name]:
                 pos, nor, uvs = {}, {}, {}; pl, nl, ul, polys = [], [], [], []
                 def ix(d, l, key):
                     if key not in d: d[key] = len(l); l.append(list(key))
                     return d[key]
                 for P, N, A, T, Q, pt in self.m[name]:
-                    p = self.patches[pt]; dg = 2 if pt in ("tooth", "eye", "claw", "gem") else 1
+                    p = self.patches[pt]; dg = 2 if self.k != 1 or pt in ("tooth", "eye", "claw", "gem") else 1
                     for q in Q:
                         f = []
                         for a in q:
                             u = (p.x + 0.5 + A[a] * (p.w - 1)) / W; v = 1 - (p.y + 0.5 + T[a] * (p.h - 1)) / W
-                            f.append([ix(pos, pl, tuple(num(x, dg) for x in P[a])), ix(nor, nl, tuple(num(round(x * 12) / 12, 2) for x in N[a])), ix(uvs, ul, (num(u, 4), num(v, 4)))])
+                            f.append([ix(pos, pl, tuple(num(x * self.k, dg) for x in P[a])), ix(nor, nl, tuple(num(round(x * 12) / 12, 2) for x in N[a])), ix(uvs, ul, (num(u, 4), num(v, 4)))])
                         polys.append(f)
                 jb["poly_mesh"] = {"normalized_uvs": True, "positions": pl, "normals": nl, "uvs": ul, "polys": polys}
             bones.append(jb)

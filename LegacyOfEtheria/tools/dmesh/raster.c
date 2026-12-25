@@ -16,7 +16,7 @@ void raster(int ntri,const float*v,const unsigned char*mode,int W,int H,float*co
       if(md==0&&tx[3]<.5f) continue; if(md==1&&tx[3]<.02f) continue;
       float nx=w0*a[5]+w1*b[5]+w2*c[5],ny=w0*a[6]+w1*b[6]+w2*c[6],nz=w0*a[7]+w1*b[7]+w2*c[7],l=sqrtf(nx*nx+ny*ny+nz*nz)+1e-9f; nx/=l;ny/=l;nz/=l;
       float d0=mx(0,nx*light[0]+ny*light[1]+nz*light[2]),d1=mx(0,nx*light[3]+ny*light[4]+nz*light[5]);
-      float br=mn(1.f,light[6]+light[7]*(d0+d1)); if(md==2) br=1.f;
+      float br=mn(1.f,light[6]+light[7]*(d0+d1)); if(md==2) br=1.f; if(md==3) br=br*tx[3]+1.f-tx[3];
       if(md==1){float al=tx[3]; for(int k=0;k<3;k++) col[i*3+k]=col[i*3+k]*(1-al)+tx[k]*br*al;}
       else {for(int k=0;k<3;k++) col[i*3+k]=tx[k]*br; zb[i]=z;} } } }
 /* oclusão: fração de raios (hemisfério) bloqueados até dist maxd; tris: n*9; pts: m*3; nrm: m*3 */
