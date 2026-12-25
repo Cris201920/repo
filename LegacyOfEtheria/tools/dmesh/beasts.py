@@ -92,8 +92,8 @@ def biped(sp, form):
     B += [("cloth_b", "waist", V(0, 60, 8)), ("cloth_l", "waist", V(8, 60, -4)), ("cloth_r", "waist", V(-8, 60, -4))]
     M = Mesh(f"geometry.etheria_mesh_beast_{sp}_{form}", B, 512); M.k = {"fera": 30.6, "rei": 33.8, "real": 36.8}[form] / float(H.p(0, 9.4, 0)[1]); (human_patches if hum else std_patches)(M, sp, form, S_)
     # ---- tronco
-    P = Path([V(0, 47, 1.5), V(0, 56, 2.5), V(0, 66, 2), tw(V(0, 78, 0.5), 0.8), tw(V(0, 91, 1.5)), tw(V(0, 101, 3)), neck + V(0, 1, 0.5), hc + V(0, -1, 3)], up=Z); k = P.kn; m = mus
-    tb = list(zip(*[(0, 7, 6, 6), (k[1], 14.6 * (0.8 + 0.2 * m), 9.6, 8.6), (k[2], 13.0 * (0.75 + 0.25 * m), 8.2, 8.2), (k[3], 12.2 * (0.6 + 0.4 * m), 8.0, 8.0), (k[4], 17.0 * m, 10.0 * m, 10.5 * m), (k[5], 15.5 * m, 9.5 * m, 9.0 * m), (k[6], 9.6 * (0.7 + 0.3 * m), 9.4, 7.8), (P.L, 7.5, 7.5, 6.5)])); f = lambda i: (lambda s: pchip(s, tb[0], tb[i]))
+    P = Path([V(0, 52.5 if hum else 47, 1.5), V(0, 56, 2.5), V(0, 66, 2), tw(V(0, 78, 0.5), 0.8), tw(V(0, 91, 1.5)), tw(V(0, 101, 3)), neck + V(0, 1, 0.5), hc + V(0, -1, 3)], up=Z); k = P.kn; m = mus
+    tb = list(zip(*[(0, 10.5, 5.0, 3.2) if hum else (0, 7, 6, 6), (k[1], 14.6 * (0.8 + 0.2 * m), 9.6, 8.6), (k[2], 13.0 * (0.75 + 0.25 * m), 8.2, 8.2), (k[3], 12.2 * (0.6 + 0.4 * m), 8.0, 8.0), (k[4], 17.0 * m, 10.0 * m, 10.5 * m), (k[5], 15.5 * m, 9.5 * m, 9.0 * m), (k[6], 9.6 * (0.7 + 0.3 * m), 9.4, 7.8), (P.L, 7.5, 7.5, 6.5)])); f = lambda i: (lambda s: pchip(s, tb[0], tb[i]))
     S = rings(P.L, 4.0, [k[2]]); T = Loft(P, S, f(1), f(2), f(3), 2.25, 20, [(152, k[4] + 2, 22, 6.5, 2.4 * m), (180, k[4] + 1, 9, 9, -1.7 * m, 1), (100, k[4] - 6, 20, 9, 1.6 * m), (30, k[4] + 1, 20, 8, 1.7 * m), (0, k[4] - 2, 9, 14, -1.2 * m, 1), (30, k[1] + 1, 24, 6, 2.4), (165, k[3], 12, 9, 0.8), (180, k[3], 6, 12, -0.7, 1), (22, k[5] + 4, 20, 6, 2.2 * m)]); i = int(np.argmin(np.abs(S - k[2])))
     emit_loft(M, T, [("waist", 0, i, "+"), ("body", i, len(S) - 1, "")], "torso", tip0=0.6, tip1=0.6); T.k = k
     # ---- braços e pernas
@@ -101,8 +101,8 @@ def biped(sp, form):
         A, E, W = SHO[s], ELB[s], WRI[s]; out = V(s, 0.15, 0.25); r = m
         limb3(M, [A + V(-s * 9, 3, 0), A, E, W, W + nz(W - E) * 4], [f"{L}Arm", f"arm2_{l}"], [(0, 5, 5, 5), (0.55, 7.6 * r, 6.6 * r, 6.4 * r), (1, 8.2 * r, 7.4 * r, 7.0 * r), (1.45, 7.0 * r, 5.8 * r, 5.6 * r), (1.85, 5.2 * r, 4.7 * r, 4.7 * r), (2.0, 5.2 * r, 4.8 * r, 4.7 * r), (2.35, 6.3 * r, 5.2 * r, 5.0 * r), (2.8, 4.4, 3.9, 3.8), (3, 4.3, 3.7, 3.6), (4, 4.6, 3.8, 3.6)], "arm", out,
               [(-60 * s, 1.5, 34, 6, 1.5 * r, 1), (110 * s, 1.45, 32, 6, 1.7 * r, 1), (0, 1.05, 40, 6, 1.0 * r)])
-        d = nz(nz(W - E) * 0.55 + V(s * 0.05, -0.8, -0.1)); up = V(s * 0.75, 0.0, -0.66); q = 0.80 if hum else 1 + 0.12 * b; paw(M, f"hand_{l}", f"claws_{l}", W, d, up, 6.4 * q, 3.3 * q, 8.6 * q, 8.8 * q, 1.95 * q, (5.2, 6.4, 7.0)[b], 1.35 * q, "hand", "toe", curl=0.30, spread=0.34, thumb=-s if False else (1 if np.cross(up, d) @ V(0, 0, -1) > 0 else -1))
-        J, K, O, N = HIP[s], KNE[s], HOC[s], ANK[s]; out = V(s * 0.75, 0.1, -0.66)
+        d = nz(nz(W - E) * 0.55 + V(s * 0.05, -0.8, -0.1)); up = V(s * 0.75, 0.0, -0.66); q = 0.80 if hum else 1 + 0.12 * b; paw(M, f"hand_{l}", f"claws_{l}", W, d, up, 6.4 * q, 3.3 * q, 8.6 * q, 8.8 * q, 1.95 * q, 2.9 if hum else (5.2, 6.4, 7.0)[b], (0.95 if hum else 1.35) * q, "hand", "toe", curl=0.30, spread=0.34, thumb=-s if False else (1 if np.cross(up, d) @ V(0, 0, -1) > 0 else -1))
+        J, K, O, N = HIP[s], KNE[s], HOC[s], ANK[s]; out = V(s * 0.75, 0.1, -0.66); r = r * (0.83 if hum else 1.0)
         limb3(M, [J + V(-s * 5, 6, 1), J, K, O, N, N + V(0, -3, -2)], [f"lg_{l}", f"leg2_{l}", f"leg3_{l}"], [(0, 5, 5, 5), (0.6, 7.6 * r, 7.0 * r, 7.6 * r), (1, 8.9 * r, 8.2 * r, 8.8 * r), (1.35, 8.9 * r, 7.9 * r, 8.3 * r), (1.9, 6.6 * r, 6.4 * r, 5.8 * r), (2.0, 6.4 * r, 6.4 * r, 5.8 * r), (2.35, 6.3 * r, 5.4 * r, 6.2 * r), (2.8, 3.9, 3.8, 4.4), (3, 3.8, 3.7, 4.6), (3.4, 3.5, 3.4, 3.7), (4, 4.6, 4.0, 4.0), (5, 5.0, 4.0, 3.6)], "leg", out,
               [(-20 * s, 1.35, 40, 8, 1.6 * r, 1), (170 * s, 1.4, 36, 8, 1.4 * r, 1), (170 * s, 2.3, 34, 6, 1.5 * r, 1)])
         if hum: boot(M, l, s, K, O, N, r); continue
@@ -168,10 +168,10 @@ def plate(M, bone, c, d, up, r, a0, a1, th, patch, nu=8, nv=3, sq=1.0):
     P, N = np.array(P), np.array(N); A = np.linspace(0, 1, nu + 1)[None]; Tt = np.linspace(0, 1, nv + 1)[:, None]; M.grid(bone, P, patch, A, Tt, N=N, out=N); M.grid(bone, P - N * th, patch, A, Tt, N=-N, out=-N)
     for i in (0, nv): e = np.stack([P[i], P[i] - N[i] * th], 1); o = (P[i] - P[nv // 2 if i == 0 else nv // 2 - 1 if nv > 1 else 0]); o = nzr(o); M.grid(bone, e, patch, np.array([[0.02, 0.05]]), np.linspace(0.3, 0.7, nu + 1)[:, None], N=np.stack([o, o], 1), out=np.stack([o, o], 1))
 
-def panels(M, T, s0, spec, thick=0.7, nx=9):
+def panels(M, T, s0, spec, thick=0.7, nx=9, off=0.0):
     """panos presos à cintura: (osso, ângulo inicial, final, comprimento, abertura)"""
     for bone, a0, a1, L_, fl in spec:
-        ang = np.linspace(a0, a1, nx); q = -1.4 if bone == "cloth_b" else 0.9; top = torso_ring(T, s0, ang, 1.6 + 0.35 * q); o = np.array([on_surface(T, s0, a)[1] for a in ang]); o[:, 1] = 0; o = nzr(o); P = []
+        ang = np.linspace(a0, a1, nx); q = -1.4 if bone == "cloth_b" else 0.9; top = torso_ring(T, s0, ang, 1.6 + 0.35 * q + off); o = np.array([on_surface(T, s0, a)[1] for a in ang]); o[:, 1] = 0; o = nzr(o); P = []
         for v in np.linspace(0, 1, 7): P.append(top + V(0, -1, 0) * L_ * v * (1 - 0.10 * np.abs(np.linspace(-1, 1, nx))[:, None] * v) + o * (fl * v ** 0.8 + 1.1 * np.sin(np.linspace(0, 5 * math.pi, nx))[:, None] * v))
         sheet(M, bone, np.array(P), "cloth", np.linspace(0, 1, nx)[None], np.linspace(0, 1, 7)[:, None], thick=thick)
 
@@ -183,11 +183,11 @@ def skirt(M, T, sp):
 
 def regalia(M, T, SHO, tw, m, b):
     """roupa do Carrion (anime): saia do casaco grafite com barra dourada, faixa roxa, cinto de corda dourada e a ombreira de 3 peças no ombro direito"""
-    k = T.k; hum = b < 0; M.patch("cloth", 72, 96, p_cloth(C("#2a2a30"), C("#46464f"), C("#eab04a"), C("#c98325"), tw=0.07)); s0 = k[1] + 5
+    k = T.k; hum = b < 0; bo = 1.7 if hum else 0.0; M.patch("cloth", 72, 96, p_cloth(C("#2a2a30"), C("#46464f"), C("#eab04a"), C("#c98325"), tw=0.07)); s0 = k[1] + (7.5 if hum else 5)
     if not hum: M.patch("gold", 40, 40, p_metal(C("#f6cf5c"), C("#b98526"), C("#5d3a10"))); M.patch("rope", 64, 16, p_rope(C("#ffeea6"), C("#c99a35"))); M.patch("sash", 40, 24, lambda c: mix(C("#3d2468"), C("#6a45a5"), 0.5 + 0.5 * np.sin(c.t * 15 + c.a * 9)))
     ln = 1.18 if hum else 1.0
-    panels(M, T, s0, (("cloth_b", -62, 62, 42 * ln, 15), ("cloth_l", 60, 150, 36 * ln, 9), ("cloth_r", -150, -60, 36 * ln, 9)))
-    ang = np.arange(0, 360, 20); ring = lambda off, e, pt, tt: M.grid("waist", np.array([torso_ring(T, s0 + q, ang, x) for q, x in off]), pt, (ang / 360.0)[None], np.array(tt)[:, None], closed=True)
+    panels(M, T, s0, (("cloth_b", -62, 62, 42 * ln, 15), ("cloth_l", 60, 150, 36 * ln, 9), ("cloth_r", -150, -60, 36 * ln, 9)) if not hum else (("cloth_b", -62, 62, 42 * ln, 15), ("cloth_l", 60, 140, 36 * ln, 13), ("cloth_r", -140, -60, 36 * ln, 13)), off=1.8 if hum else 0.0, nx=8 if hum else 9)
+    ang = np.arange(0, 360, 20); ring = lambda off, e, pt, tt: M.grid("waist", np.array([torso_ring(T, s0 + q, ang, x + (bo if x > 1 else 0)) for q, x in off]), pt, (ang / 360.0)[None], np.array(tt)[:, None], closed=True)
     ring([(-1.0, 0.3), (0.5, 2.0), (3.6, 1.8), (5.2, 0.2)], 0, "sash", [0.0, 0.3, 0.7, 1.0])
     for d_ in (-2.6, 0.4): ring([(d_ - 1.9, 0.8), (d_ - 0.9, 2.9), (d_ + 0.9, 2.9), (d_ + 1.9, 0.8)], 0, "rope", [0.0, 0.3, 0.7, 1.0])
     if hum: return
@@ -211,12 +211,13 @@ def human_patches(M, sp, form, S_):
         for t0 in (0.27, 0.345, 0.42, 0.495): ab = np.maximum(ab, np.exp(-((c.t - t0 - 0.05 * (1 - c.a)) / 0.0075) ** 2) * smooth(0.80, 0.86, c.a))
         pec = np.exp(-((c.t - 0.575 - 0.22 * (1 - c.a)) / 0.012) ** 2) * smooth(0.60, 0.68, c.a); sid = np.exp(-((c.a - 0.835) / 0.016) ** 2) * smooth(0.22, 0.28, c.t) * smooth(0.56, 0.50, c.t); nav = mix(nav, C("#12142a"), np.clip(0.85 * mu + 0.8 * ab + 0.95 * pec + 0.6 * sid, 0, 1)); nav = nav + (0.10 * np.exp(-(((c.t - 0.68) / 0.055) ** 2 + ((c.a - 0.84) / 0.07) ** 2)))[..., None]
         jag = 0.030 * np.abs(((c.t * 21 + 0.8 * np.sin(c.t * 9)) % 1) * 2 - 1) + 0.012 * np.sin(c.t * 90); lim = np.interp(c.t, [0.10, 0.22, 0.40, 0.52, 0.60, 0.72, 0.80, 0.86], [0.74, 0.735, 0.745, 0.68, 0.60, 0.60, 0.70, 0.90]) + jag; k = smooth(lim - 0.012, lim + 0.012, c.a); w = fur(c)[..., :3]; w = mix(w, w * 0.62, 0.7 * np.exp(-((c.a - lim + 0.018) / 0.02) ** 2)); col = mix(w, nav, k)
+        fl_ = 0.5 + 0.5 * np.sin(c.a * 9 + 6.0 * fbm(c.a * 3, c.t * 5, 3, 2)); col = mix(col, mix(C("#8a857d"), C("#b8b2a8"), fl_), smooth(0.168, 0.160, c.t))
         nk = smooth(0.0, 0.02, c.t - 0.80 - 0.35 * np.clip(0.97 - c.a, 0, 1)) * smooth(0.60, 0.68, c.a); return mix(col, mix(sk, sk2, 0.5 * smooth(0.95, 0.75, c.a)), nk)
     def pants(c):
         f = 0.5 + 0.5 * np.sin(c.w * 0.42 + 6.0 * fbm(c.w * 0.07, c.s * 0.045, 3, 2)); return mix(C("#7d7870"), C("#b2aca2"), f * 0.75 + 0.25 * fbm(c.w * 0.6, c.s * 0.25, 8, 2))
     def boots(c): return mix(C("#1e1f27"), C("#3b3d49"), 0.5 + 0.5 * np.cos(c.a * 5 + c.t * 9)) * (0.92 + 0.16 * fbm(c.a * 14, c.t * 18, 4))[..., None]
     def sleeve(c): return mix(C("#262a45"), C("#454b70"), 0.5 + 0.5 * np.cos((c.a * 1.2 + 0.1) * 2 * math.pi)) * (0.9 + 0.2 * fbm(c.a * 12, c.t * 12, 4))[..., None]
-    skin = lambda c: mix(sk, sk2, smooth(0.45, 0.95, c.a)) * (0.95 + 0.10 * fbm(c.a * 6, c.t * 9, 3))[..., None]
+    skin = lambda c: mix(sk, sk2, 0.45 * smooth(0.45, 0.95, c.a)) * (0.95 + 0.10 * fbm(c.a * 6, c.t * 9, 3))[..., None]
     M.patch("torso", 136, 216, chest, ao=(26, 9)); M.patch("arm", 80, 144, fur, ao=(22, 7)); M.patch("leg", 80, 144, pants, ao=(22, 7)); M.patch("tail", 40, 112, p_fur(GOLD, 6.0, 3.6, 0.9, 0.2, rel=0.5)); M.patch("face", 136, 168, p_face(sk, sk2, hr, C("#2a2730"), (C("#7f8fc9"), C("#dfe6ff"))), ao=(10, 5)); r, m, t = C("#a97f2e"), C("#f0d06a"), C("#fffbd6"); M.patch("scalp", 40, 48, lambda c: r[None, None] * (0.8 + 0.5 * fbm(c.a * 24, c.t * 5, 4))[..., None])
     M.patch("lock", 40, 112, p_lock(r, m, t, n=3)); M.patch("lockd", 40, 112, p_lock(r * 0.85, (r + m * 3) / 4, mix(m, t, 0.4), 7, n=3)); M.patch("lockw", 32, 72, p_lock(C("#bdb8b2"), C("#efece8"), C("#ffffff"), 9, n=3)); M.patch("hand", 40, 48, skin); M.patch("toe", 24, 32, skin); M.patch("claw", 16, 24, p_cone(C("#101015"), C("#34343e"), spec=0.5)); M.patch("sleeve", 48, 56, sleeve)
     M.patch("gem", 24, 24, lambda c: np.dstack([mix(C("#ffb04d"), C("#b5480c"), smooth(0.0, 0.5, np.hypot(c.a - 0.42, c.t - 0.40))), np.full(c.a.shape, 0.4)])); M.patch("boot", 48, 64, boots); M.patch("sash", 40, 24, lambda c: mix(C("#3d2468"), C("#6a45a5"), 0.5 + 0.5 * np.sin(c.t * 15 + c.a * 9)))
