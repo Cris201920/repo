@@ -531,7 +531,7 @@ PAL_VELDANAVA = dict(
 
 def build_veldanava():
     g = Geo("geometry.etheria_ref_veldanava"); info = {"kind": "western"}
-    g.bone("rb_root", None, (0, 56, 0)); g.bone("rb_body", "rb_root", (0, 56, 0)); info["ground_drop"] = 30
+    g.bone("rb_root", None, (0, 56, 0)); g.bone("rb_body", "rb_root", (0, 56, 0)); info["ground_drop"] = 30; info["belly"] = 30
     g.bone("rb_chest", "rb_body", (0, 58, -14)); g.bone("rb_hips", "rb_body", (0, 58, 16))
     # tronco: peito fundo, barriga pendente, quadril
     body_tubes(g, "rb_hips", [(0, 60, 40), (0, 58, 24), (0, 55, 8)], [(17, 19), (22, 25), (25, 29)], s0=0)
@@ -701,7 +701,7 @@ def wing_tucked(w):
 def add_wing(ab, w, eul, k=1.0):
     for b, e in zip((w["hum"], w["fore"], w["hand"]), eul): ab.add(b, rot=tuple(x * k if not isinstance(x, str) else x for x in e))
 
-CAPE = ("idle", "run", "defend")
+CAPE = ("idle", "run", "defend", "rest")
 def cape_bones(g):
     """8.29: ossos dos painéis da asa que só existem na malha (tools/dmesh): voo (_h, _ma, _mb) e cortina contínua da pose em pé (_c)"""
     for sd in "lr":
@@ -710,7 +710,7 @@ def cape_bones(g):
 def cape_scales(A):
     """em pé: só a cortina; nas outras poses de corpo inteiro: só os painéis de voo (por escala 0; não mexe nos cubos)"""
     for k, a in A.items():
-        if not (k in CAPE or k.startswith("fly") or k in ("rest", "death")): continue
+        if not (k in CAPE or k.startswith("fly") or k == "death"): continue
         for sd in "lr":
             for q in ("h", "ma", "mb", "c"):
                 if (k in CAPE) != (q == "c"): a["bones"].setdefault(f"mem_w{sd}_{q}", {})["scale"] = [0, 0, 0]
@@ -733,6 +733,21 @@ def tail_line(info, d0, bend=(0, 0, 0)):
     for i in range(n):
         out.append(d); d = rot_axis(V(0, 1, 0), bend[0]) @ d; d = rot_axis(V(1, 0, 0), bend[1]) @ d
     return out
+
+OG = "(query.is_on_ground ? 1 : 0.25)"      # no ar o pescoço já está esticado pela pose de voo: soma só um pouco
+
+def ground_line(pts, y0, r0, r1, yaw=0.0, bend=0.0, zd=1, slope=0.6):
+    """direções de uma corrente (cauda/pescoço) que desce até o chão e depois fica DEITADA nele (raio r0..r1), sem entrar no solo"""
+    n = len(pts) - 1; y = y0; out = []
+    for i in range(n):
+        L = float(np.linalg.norm(pts[i + 1] - pts[i])); rr = r0 + (r1 - r0) * (i + 1) / n; dy = max(-slope * L, min(slope * L, rr - y)); h = math.sqrt(max(L * L - dy * dy, 1e-6))
+        a = math.radians(yaw + bend * i); out.append(nz(V(math.sin(a) * h, dy, math.cos(a) * h * zd))); y += dy
+    return out
+
+def aim(ab, info, dirs, head_dir, k):
+    """8.29: pescoço e cabeça apontados para uma direção (pose calculada), com envelope k"""
+    n = len(info["neck"]); eul, he = neck_pose(info, [nz(V(0, y, -1)) for y in np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(dirs)), dirs)], nz(head_dir))
+    for b, e in list(zip(info["neck"], eul)) + [("rb_head", he)]: ab.add(b, rot=tuple(mul(x, k) if abs(x) > 0.05 else 0 for x in e))
 
 def anims_western(name, info):
     A = {}; biped = info.get("biped", False)
@@ -813,6 +828,8 @@ def anims_western(name, info):
     ab = AB()
     ab.add("rb_body", pos=(0, f"-8 * {bell(0, 0.6)}", 0)); ab.add("rb_chest", rot=(f"6 * {bell(0, 0.6)}", 0, 0))
     for b, sg in legsH: ab.add(b + "0", rot=(f"-22 * {bell(0, 0.6)}", 0, 0)); ab.add(b + "1", rot=(f"34 * {bell(0, 0.6)}", 0, 0)); ab.add(b + "2", rot=(f"-14 * {bell(0, 0.6)}", 0, 0))
+    if not biped:
+        for b, sg in legsF: ab.add(b + "0", rot=(f"28 * {bell(0, 0.6)}", 0, 0)); ab.add(b + "1", rot=(f"-68 * {bell(0, 0.6)}", 0, 0)); ab.add(b + "f", rot=(f"34 * {bell(0, 0.6)}", 0, 0))      # 8.29: dianteiras também amortecem
     for sd, w in W.items(): ab.add(w["hum"], rot=(0, 0, f"{-w['sg'] * 35} * {bell(0, 0.5)}"))
     for i, b in enumerate(tk): ab.add(b, rot=(f"{-3 if i < 4 else 2} * {bell(0.05, 0.6)}", 0, 0))
     A["land"] = ab.json(0.8, loop=False)
@@ -847,9 +864,10 @@ def anims_western(name, info):
     for sd, w in W.items(): ab.add(w["hum"], rot=(0, f"{w['sg'] * 12} * {bell(0, 1.4)}", f"{w['sg'] * 18} * {bell(0, 1.4)}")); ab.add(w["hand"], rot=(0, f"{-w['sg'] * 20} * {bell(0, 1.4)}", 0))
     A["roar"] = ab.json(1.4, loop=False)
     ab = AB()                                                                      # sopro: empina, cabeça para trás, depois estende e solta (boca aberta)
-    ab.add("rb_chest", rot=(f"-14 * {bell(0, 0.6)} + 6 * {bell(0.5, 1.6)}", 0, 0)); ab.add("rb_body", pos=(0, f"5 * {bell(0, 0.6)}", 0))
-    for i, b in enumerate(nk): ab.add(b, rot=(f"-12 * {bell(0, 0.6)} + 13 * {sm(0.45, 0.65)} * (1 - {sm(1.3, 1.6)})", 0, 0))
-    ab.add("rb_head", rot=(f"-35 * {bell(0, 0.6)} + 10 * {sm(0.45, 0.65)} * (1 - {sm(1.3, 1.6)})", 0, f"math.sin({T} * 1500) * 1.5 * {sm(0.6, 0.7)} * (1 - {sm(1.3, 1.6)})"))
+    ab.add("rb_chest", rot=(f"-12 * {bell(0, 0.6)} + 4 * {bell(0.5, 1.6)}", 0, 0)); ab.add("rb_body", pos=(0, f"5 * {bell(0, 0.6)}", 0))
+    for i, b in enumerate(nk): ab.add(b, rot=(f"{-7 if i < 3 else 4} * {bell(0, 0.6)}", 0, 0))
+    aim(ab, info, (0.75, 0.45, 0.15, -0.05, -0.12), V(0, -0.14, -1), f"{sm(0.42, 0.65)} * (1 - {sm(1.3, 1.6)}) * {OG}")          # 8.29: estende o pescoço para a frente e solta
+    ab.add("rb_head", rot=(f"-16 * {bell(0, 0.6)}", 0, f"math.sin({T} * 1500) * 1.5 * {sm(0.6, 0.7)} * (1 - {sm(1.3, 1.6)})"))
     ab.add("rb_jaw", rot=(f"18 * {bell(0, 0.5)} + 48 * {sm(0.45, 0.6)} * (1 - {sm(1.35, 1.6)})", 0, 0))
     for sd, w in W.items(): ab.add(w["hum"], rot=(0, 0, f"{w['sg'] * 14} * {bell(0, 1.6)}"))
     A["breath"] = ab.json(1.6, loop=False)
@@ -859,14 +877,27 @@ def anims_western(name, info):
     for i, b in enumerate(nk): ab.add(b, rot=(f"-4 * {bell(0, 0.4)}", 0, 0))
     A["hurt"] = ab.json(0.4, loop=False)
     ab = AB()                                                                      # morte: tomba de lado, pescoço e asas caem
-    ab.add("rb_root", rot=(0, 0, f"-78 * {sm(0.5, 1.9)}"), pos=(0, f"{-info['ground_drop']} * {sm(0.5, 1.9)}", 0))
-    ab.add("rb_body", rot=(f"-8 * {bell(0, 0.7)}", 0, 0))
-    for i, b in enumerate(nk): ab.add(b, rot=(f"-6 * {bell(0, 0.7)} + 9 * {sm(0.7, 2.2)}", f"{-3 - i} * {sm(0.8, 2.2)}", 0))
-    ab.add("rb_head", rot=(f"-25 * {bell(0, 0.7)} + 15 * {sm(1.0, 2.2)}", 0, 0)); ab.add("rb_jaw", rot=(f"40 * {bell(0, 0.8)} + 22 * {sm(1.2, 2.2)}", 0, 0))
-    for i, b in enumerate(tk): ab.add(b, rot=(0, f"{round(2 + 0.4 * i, 1)} * {sm(0.9, 2.3)}", 0))
+    # 8.29: as pernas cedem, o corpo desaba de barriga, pescoço e cauda deitam no chão e as asas caem abertas (antes tombava de lado e uma asa entrava no solo)
+    D = info["belly"]; fall = sm(0.45, 1.25); lay = sm(0.7, 1.9); y_ = lambda q: float(q[1]) - D
+    def put(b, e, k): ab.add(b, rot=tuple(mul(x, k) if abs(x) > 0.05 else 0 for x in e))
+    ab.add("rb_root", pos=(0, f"{-D} * {fall} + 3 * {bell(1.25, 1.6)}", 0), rot=(0, 0, f"5 * {bell(0.4, 1.5)}")); ab.add("rb_body", rot=(f"-10 * {bell(0, 0.7)}", 0, 0))
+    ab.add("rb_jaw", rot=(f"42 * {bell(0, 0.9)} + 14 * {sm(1.2, 2.2)}", 0, 0))
+    eul, he = neck_pose(info, ground_line(info["neck_pts"], y_(info["neck_pts"][0]), 13, 9, yaw=-6, bend=-7, zd=-1, slope=0.75), nz(V(-0.75, -0.02, -1)))
+    for i, (b, e) in enumerate(zip(nk, eul)): put(b, e, lay); ab.add(b, rot=(f"-7 * {bell(0, 0.8)}", 0, 0))
+    put("rb_head", he, lay); ab.add("rb_head", rot=(f"-22 * {bell(0, 0.8)}", 0, f"12 * {lay}"))
+    tl, _ = chain_targets(info["tail_pts"], ground_line(info["tail_pts"], y_(info["tail_pts"][0]), 12, 2.5, yaw=6, bend=6))
+    for b, e in zip(tk, tl): put(b, e, lay)
     for sd, w in W.items():
-        ab.add(w["hum"], rot=(0, 0, f"{w['sg'] * 25} * {sm(0.6, 2.0)}")); ab.add(w["fore"], rot=(0, 0, f"{w['sg'] * 20} * {sm(0.8, 2.2)}"))
-    for b, sg in legsF + legsH: ab.add(b + "0", rot=(f"{-20 if b in ('rb_al', 'rb_ar') else 20} * {sm(0.9, 2.2)}", 0, f"{sg * 12} * {sm(0.9, 2.2)}"))
+        sg = w["sg"]; yE = y_(w["S"]) + 0.12 * float(np.linalg.norm(w["E"] - w["S"])); Lf = float(np.linalg.norm(w["W"] - w["E"])); fy = max(-0.85, min(0.0, (13 - yE) / Lf)); Lh = float(np.linalg.norm(w["T0"] - w["W"])); hy = (5 - (yE + fy * Lf)) / Lh
+        he_, fe_, ha_ = nz(V(sg * 0.95, 0.12, 0.30)), V(sg * 0.93 * math.sqrt(1 - fy * fy), fy, 0.36 * math.sqrt(1 - fy * fy)), nz(V(sg * 0.80, max(-0.5, hy), 0.58))
+        up_ = lambda d: nz(V(0, 1, 0) - d * d[1])
+        for b, e in zip((w["hum"], w["fore"], w["hand"]), wing_pose(w, he_, up_(he_), fe_, up_(fe_), ha_, up_(ha_))): put(b, e, sm(0.6, 2.0))
+        ab.add(w["hum"], rot=(0, 0, f"{-sg * 22} * {bell(0.1, 1.0)}"))
+    for b, sg in legsH: ab.add(b + "0", rot=(f"-52 * {fall}", 0, f"{-sg * 20} * {fall}")); ab.add(b + "1", rot=(f"78 * {fall}", 0, 0)); ab.add(b + "2", rot=(f"-52 * {fall}", 0, 0)); ab.add(b + "f", rot=(f"26 * {fall}", 0, 0))
+    if biped:
+        for b, sg in legsF: ab.add(b + "0", rot=(f"-30 * {fall}", 0, f"{sg * 34} * {fall}")); ab.add(b + "1", rot=(f"24 * {fall}", 0, 0))
+    else:
+        for b, sg in legsF: ab.add(b + "0", rot=(f"42 * {fall}", 0, f"{-sg * 6} * {fall}")); ab.add(b + "1", rot=(f"-104 * {fall}", 0, 0)); ab.add(b + "f", rot=(f"62 * {fall}", 0, 0))
     A["death"] = ab.json(2.4, loop=False, hold=True)
     return A
 
@@ -884,7 +915,7 @@ PAL_VELDORA = dict(   # cores amostradas da arte (k-means): azul-claro #8ea9de/#
     gem0=C("#7fb6ff"), gem1=C("#e6f4ff"), plate=10, seam=C("#020308"), plate_edge=0.55)
 
 def build_veldora():
-    g = Geo("geometry.etheria_ref_veldora"); info = {"kind": "western", "biped": True, "ground_drop": 34}
+    g = Geo("geometry.etheria_ref_veldora"); info = {"kind": "western", "biped": True, "ground_drop": 34, "belly": 30}
     g.bone("rb_root", None, (0, 62, 4)); g.bone("rb_body", "rb_root", (0, 60, 10))
     g.bone("rb_hips", "rb_body", (0, 58, 16)); g.bone("rb_chest", "rb_body", (0, 70, 4))
     body_tubes(g, "rb_hips", [(0, 52, 30), (0, 58, 16), (0, 68, 4)], [(16, 15), (20, 18), (22, 20)], up=V(0, 0.4, 1))
@@ -908,7 +939,7 @@ def build_veldora():
             q = hf.p(sx * (4 + k * 2.0), 8.5 - k * 2.2, 4 - k * 3)
             g.blade("rb_crest", q, q - hf.f * (17 + 2 * k) + hf.y * (6 - 2 * k) + hf.x * sx * (5 + 3 * k), 6.0, {"part": "crest"}, up=hf.x * sx, shape="spike")
         for k in range(3):   # espinhos na bochecha
-            q = hf.p(sx * 11, -1.5 - k * 2.5, 12 - k * 5); g.blade("rb_head", q, q - hf.f * 13 + hf.x * sx * 7 - hf.y * 2, 4.5, {"part": "crest"}, up=hf.x * sx, shape="spike")
+            q = hf.p(sx * (10.4 - k * 1.3), -1.5 - k * 2.0, 12 - k * 5); g.blade("rb_head", q, q - hf.f * 13 + hf.x * sx * 7 - hf.y * 2, 4.5, {"part": "crest"}, up=hf.x * sx, shape="spike")
     for k in range(3): g.blade("rb_crest", hf.p(0, 9.5, 14 - k * 7), hf.p(0, 17 - k, -6 - k * 7), 7, {"part": "crest"}, up=-hf.f, shape="spike")
     for i, nb in enumerate(nk):   # espinhos dorsais no pescoço e costas
         for j in range(2):
@@ -1183,8 +1214,9 @@ def anims_serpent(name, info):
     for b, sg in arms: ab.add(b + "0", rot=(f"-45 * {bell(0.1, 1.2)}", 0, f"{-sg * 25} * {bell(0.1, 1.2)}")); ab.add(b + "f", rot=(f"30 * {bell(0.1, 1.2)}", 0, 0))
     A["roar"] = ab.json(1.4, loop=False)
     ab = AB()
-    for j, b in enumerate(nk): ab.add(b, rot=(f"-14 * {bell(0, 0.6)} + 16 * {sm(0.45, 0.65)} * (1 - {sm(1.3, 1.6)})", 0, 0))
-    ab.add("rb_head", rot=(f"-30 * {bell(0, 0.6)} + 8 * {sm(0.45, 0.65)} * (1 - {sm(1.3, 1.6)})", 0, f"math.sin({T} * 1500) * 1.5 * {sm(0.6, 0.7)} * (1 - {sm(1.3, 1.6)})"))
+    for j, b in enumerate(nk): ab.add(b, rot=(f"-12 * {bell(0, 0.6)}", 0, 0))
+    aim(ab, info, (1.1, 0.5, 0.05), V(0, -0.14, -1), f"{sm(0.42, 0.65)} * (1 - {sm(1.3, 1.6)}) * {OG}")          # 8.29
+    ab.add("rb_head", rot=(f"-24 * {bell(0, 0.6)}", 0, f"math.sin({T} * 1500) * 1.5 * {sm(0.6, 0.7)} * (1 - {sm(1.3, 1.6)})"))
     ab.add("rb_jaw", rot=(f"18 * {bell(0, 0.5)} + 50 * {sm(0.45, 0.6)} * (1 - {sm(1.35, 1.6)})", 0, 0))
     ab.add("rb_root", pos=(0, f"5 * {bell(0, 0.6)}", f"6 * {bell(0, 0.6)} - 6 * {bell(0.5, 1.6)}"))
     A["breath"] = ab.json(1.6, loop=False)
@@ -1192,7 +1224,7 @@ def anims_serpent(name, info):
     ab.add("rb_root", rot=(f"-4 * {bell(0, 0.4)}", 0, f"6 * {bell(0, 0.4)}"), pos=(0, f"3 * {bell(0, 0.4)}", 0))
     for i, b in enumerate(sk[::3]): ab.add(b, rot=(0, f"math.sin({T} * 1800 - {i * 90}) * 9 * (1 - {ease(0, 0.4)})", 0))
     A["hurt"] = ab.json(0.4, loop=False)
-    ab = AB(); ab.add("rb_root", rot=(f"10 * {sm(0.3, 1.2)}", 0, f"75 * {sm(0.6, 2.2)}"), pos=(0, f"-36 * {sm(0.8, 2.3)}", 0))
+    ab = AB(); ab.add("rb_root", rot=(f"10 * {sm(0.3, 1.2)}", 0, f"75 * {sm(0.6, 2.2)}"), pos=(0, f"-9 * {sm(0.8, 2.3)}", 0))
     ab.add("rb_jaw", rot=(f"35 * {sm(0.2, 1.4)}", 0, 0)); ab.add("rb_head", rot=(f"25 * {sm(0.4, 1.8)}", 0, 0))
     for j, b in enumerate(nk): ab.add(b, rot=(f"14 * {sm(0.4, 1.8)}", 0, 0))
     for i, b in enumerate(sk[::2]): ab.add(b, rot=(f"{1.8 if i % 3 else -1.2} * {sm(0.2, 2.0)} + math.sin({T} * 1200 - {i * 80}) * 7 * {bell(0, 0.9)}", f"{(i % 5 - 2) * 2.2} * {sm(0.4, 2.0)}", 0))
@@ -1457,7 +1489,7 @@ def build(name, tex=True):
         pal = dict(PALS[name]); pal.update(DSK.SKIN_PAL.get(name, {}))
         shd = info.get("shader", Shader)(pal, load_swatches(name)); shd.ao = DSK.AOField(g)
         paint(g, TEX, TEX, shd).quantize(256, method=Image.FASTOCTREE, dither=Image.Dither.NONE).save(pngp, optimize=True)
-    geo = g.to_json(TEX, TEX, visible=(48, 30, 6))
+    geo = g.to_json(TEX, TEX, visible=(84, 60, 6))
     open(os.path.join(RP, "models", "entity", f"etheria_ref_{name}.geo.json"), "w").write(json.dumps(geo, separators=(",", ":")) + "\n")
     anim = {"format_version": "1.8.0", "animations": {f"animation.etheria_ref_{name}.{k}": A[k] for k in ANIM_KEYS}}
     open(os.path.join(RP, "animations", f"etheria_ref_{name}.animation.json"), "w").write(json.dumps(anim, separators=(",", ":")) + "\n")

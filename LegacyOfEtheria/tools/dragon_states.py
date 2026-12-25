@@ -110,7 +110,7 @@ def add_eul(ab, w, eul, k):
 
 def reach(ab, info, dirs_fn, head_dir, k, R0=None):
     """pescoço inteiro estendido numa direção (pose calculada, não soma de ângulos por osso -> não enrola): soma eulers * k"""
-    nk = info["neck"]
+    nk = info["neck"]; k = f"{k} * {R.OG}"
     eul, he = R.neck_pose(info, [nz(dirs_fn(i, len(nk))) for i in range(len(nk))], nz(head_dir))
     for b, e in zip(nk, eul): ab.add(b, rot=tuple(mul(round(x, 2), k) if abs(x) > 0.05 else 0 for x in e))
     ab.add("rb_head", rot=tuple(mul(round(x, 2), k) if abs(x) > 0.05 else 0 for x in he))
@@ -187,7 +187,7 @@ def western(name, info, A):
     ab.add("rb_body", pos=(0, f"-8 * {bell(0.05, 0.6)}", 0)); ab.add("rb_chest", rot=(f"7 * {bell(0.05, 0.6)}", 0, 0))
     for b, sg in legsH: ab.add(b + "0", rot=(f"-24 * {bell(0.05, 0.6)}", 0, 0)); ab.add(b + "1", rot=(f"36 * {bell(0.05, 0.6)}", 0, 0)); ab.add(b + "2", rot=(f"-15 * {bell(0.05, 0.6)}", 0, 0))
     if not biped:
-        for b, sg in legsF: ab.add(b + "0", rot=(f"-12 * {bell(0.1, 0.6)}", 0, 0)); ab.add(b + "1", rot=(f"18 * {bell(0.1, 0.6)}", 0, 0))
+        for b, sg in legsF: ab.add(b + "0", rot=(f"28 * {bell(0.05, 0.6)}", 0, 0)); ab.add(b + "1", rot=(f"-68 * {bell(0.05, 0.6)}", 0, 0)); ab.add(b + "f", rot=(f"34 * {bell(0.05, 0.6)}", 0, 0))
     grip(ab, info, feetH + ([] if biped else hands), f"-25 * {bell(0, 0.25)} + 18 * {bell(0.2, 0.7)}")
     for sd, w in W.items():
         add_eul(ab, w, diff(wing_spread(w, 0.5), fold[sd]), f"(1 - {sm(0.15, 0.95)})")
@@ -248,10 +248,10 @@ def western(name, info, A):
     for i, (b, e) in enumerate(zip(nk, eul)): ab.add(b, rot=tuple(x * 0.75 for x in e)); ab.add(b, rot=(S_(br, -40 - 25 * i, 0.8), 0, 0))
     ab.add("rb_head", rot=tuple(x * 0.6 for x in he)); ab.add("rb_head", rot=(0, 0, 8))
     ab.add("rb_jaw", rot=(f"math.pow(math.max(0, math.sin({T} * 9)), 30) * 22", 0, 0))      # bocejo raro
-    tl, _ = R.chain_targets(info["tail_pts"], R.tail_line(info, V(0.5, -0.35, 1), (11, -0.5)))
-    for i, (b, e) in enumerate(zip(tk, tl)): ab.add(b, rot=tuple(x * 0.7 for x in e)); ab.add(b, rot=(0, S_(17, -i * 25, 1.2 + 0.2 * i), 0))
+    tl, _ = R.chain_targets(info["tail_pts"], R.ground_line(info["tail_pts"], float(info["tail_pts"][0][1]) - drop * (0.5 if not biped else 0.42), 12, 3, yaw=22, bend=9))
+    for i, (b, e) in enumerate(zip(tk, tl)): ab.add(b, rot=tuple(e)); ab.add(b, rot=(0, S_(17, -i * 25, 1.2 + 0.2 * i), 0))
     if not biped:   # esfinge: dianteiras dobradas à frente, traseiras dobradas sob o corpo
-        for b, sg in legsF: ab.add(b + "0", rot=(-62, 0, -sg * 4)); ab.add(b + "1", rot=(54, 0, 0)); ab.add(b + "f", rot=(20, 0, 0))
+        for b, sg in legsF: ab.add(b + "0", rot=(29, 0, -sg * 3)); ab.add(b + "1", rot=(-70, 0, 0)); ab.add(b + "f", rot=(41, 0, 0))
         for b, sg in legsH: ab.add(b + "0", rot=(-48, 0, -sg * 10)); ab.add(b + "1", rot=(78, 0, 0)); ab.add(b + "2", rot=(-58, 0, 0)); ab.add(b + "f", rot=(30, 0, 0))
     else:           # Veldora: agachado, braços apoiados nos joelhos
         for b, sg in legsH: ab.add(b + "0", rot=(-46, 0, -sg * 14)); ab.add(b + "1", rot=(62, 0, 0)); ab.add(b + "2", rot=(-34, 0, 0)); ab.add(b + "f", rot=(18, 0, 0))
@@ -259,7 +259,7 @@ def western(name, info, A):
         ab.add("rb_chest", rot=(10, 0, 0))
     grip(ab, info, hands + feetH, 12)
     for sd, w in W.items():
-        add_eul(ab, w, R.wing_folded(w, lift=0.15), 1.0); ab.add(w["hum"], rot=(0, 0, S_(br, 30, -w["sg"] * 1.5)))
+        add_eul(ab, w, R.wing_folded(w, lift=0.75) if not biped else R.wing_cape(w, hi=0.62), 1.0); ab.add(w["hum"], rot=(0, 0, S_(br, 30, -w["sg"] * 1.5)))
     N["rest"] = ab.json()
     # ---------------------------------------------------------------- DEFESA (asas envolvendo, corpo baixo, cabeça recuada, olhar atento)
     ab = AB(); blink(ab, info, rate=0.5)
@@ -267,18 +267,18 @@ def western(name, info, A):
     for i, b in enumerate(nk): ab.add(b, rot=(-9 if i < len(nk) // 2 else 12, S_(29, i * 30, 2), 0))
     ab.add("rb_head", rot=(14, S_(23, 0, 9), 0)); ab.add("rb_jaw", rot=(f"8 + {S_(90, 0, 4)}", 0, 0)); brows(ab, info, 18)
     if "rb_crest" in info["bones"]: ab.add("rb_crest", rot=(-12, 0, 0))
-    tl, _ = R.chain_targets(info["tail_pts"], R.tail_line(info, V(0.7, -0.2, 0.7), (14, -0.6)))
-    for i, (b, e) in enumerate(zip(tk, tl)): ab.add(b, rot=tuple(x * 0.6 for x in e)); ab.add(b, rot=(0, S_(40, -i * 30, 1.5 + 0.3 * i), 0))
+    tl, _ = R.chain_targets(info["tail_pts"], R.ground_line(info["tail_pts"], float(info["tail_pts"][0][1]) - (8 if biped else 6), 12, 3, yaw=26, bend=9))
+    for i, (b, e) in enumerate(zip(tk, tl)): ab.add(b, rot=tuple(e)); ab.add(b, rot=(0, S_(40, -i * 30, 1.5 + 0.3 * i), 0))
     if biped:
         for b, sg in legsF: ab.add(b + "0", rot=(-40, -sg * 30, -sg * 10)); ab.add(b + "1", rot=(-60, 0, 0))
         for b, sg in legsH: ab.add(b + "0", rot=(-20, 0, -sg * 10)); ab.add(b + "1", rot=(28, 0, 0)); ab.add(b + "2", rot=(-12, 0, 0))
         grip(ab, info, hands, -20, spread=30)
     else:
-        for b, sg in legsF: ab.add(b + "0", rot=(-14, 0, -sg * 6)); ab.add(b + "1", rot=(22, 0, 0))
+        for b, sg in legsF: ab.add(b + "0", rot=(24, 0, -sg * 5)); ab.add(b + "1", rot=(-56, 0, 0)); ab.add(b + "f", rot=(38, 0, 0))
         for b, sg in legsH: ab.add(b + "0", rot=(-16, 0, -sg * 6)); ab.add(b + "1", rot=(24, 0, 0)); ab.add(b + "2", rot=(-10, 0, 0))
         grip(ab, info, hands + feetH, 22)
     for sd, w in W.items():
-        add_eul(ab, w, R.wing_folded(w, lift=0.25) if not biped else R.wing_cape(w, hi=0.45), 1.0)   # asas recolhidas sobre o corpo
+        add_eul(ab, w, R.wing_folded(w, lift=0.7) if not biped else R.wing_cape(w, hi=0.45), 1.0)   # asas recolhidas sobre o corpo
         ab.add(w["hum"], rot=(-10, 0, -w["sg"] * 8)); ab.add(w["hand"], rot=(0, 0, S_(60, 0, w["sg"] * 2)))
     N["defend"] = ab.json()
     # ---------------------------------------------------------------- VOO ACELERADO (asas meio varridas, batidas rápidas e curtas, corpo esticado)
@@ -314,12 +314,12 @@ def western(name, info, A):
         ab.add(b + "1", rot=(f"-25 * {bell(0.45, 0.85)}", 0, 0))
     grip(ab, info, hands, f"-35 * {bell(0.4, 0.65)} + 50 * {bell(0.6, 0.9)}", spread=f"40 * {bell(0.4, 0.7)}")
     for sd, w in W.items(): ab.add(w["hum"], rot=(f"10 * {bell(0, 0.5)}", 0, f"{w['sg'] * 14} * {bell(0, 0.5)} - {w['sg'] * 10} * {bell(0.45, 0.8)}"))
-    for i, b in enumerate(tk): ab.add(b, rot=(f"{-4 + 0.6 * i} * {bell(0, 0.5)}", f"{round(2 + 0.6 * i, 1)} * {bell(0.42, 0.95)}", 0))
+    for i, b in enumerate(tk): ab.add(b, rot=(f"{round(1.5 - 0.2 * i, 2) if not biped else round(-4 + 0.6 * i, 2)} * {bell(0, 0.5)}", f"{round(2 + 0.6 * i, 1)} * {bell(0.42, 0.95)}", 0))
     N["lunge"] = ab.json(LEN["lunge"], loop=False)
     # rugido de intimidação: ergue-se, asas abertas ao máximo, crista eriçada, cabeça sacode, boca escancarada
     ab = AB(); Li = LEN["intimidate"]; up = bell(0, Li)
     if not biped:
-        ab.add("rb_body", rot=(f"-20 * {up}", 0, 0), pos=(0, f"6 * {up}", 0))
+        ab.add("rb_body", rot=(f"-20 * {up}", 0, 0), pos=(0, f"6 * {up}", 0)); ab.add(tk[0], rot=(f"13 * {up}", 0, 0)); ab.add(tk[2], rot=(f"9 * {up}", 0, 0))
         for b, sg in legsH: ab.add(b + "0", rot=(f"24 * {up}", 0, 0)); ab.add(b + "1", rot=(f"-10 * {up}", 0, 0))
         for b, sg in legsF: ab.add(b + "0", rot=(f"-35 * {up}", 0, f"{-sg * 18} * {up}")); ab.add(b + "1", rot=(f"30 * {up}", 0, 0))
     else:
@@ -368,7 +368,7 @@ def western(name, info, A):
     # demonstração de poder: ergue-se, asas totalmente abertas, rugido para o céu, desce num pisão (onda de impacto em ~2,1 s)
     ab = AB(); Lp = LEN["power"]; rise = f"{sm(0, 0.6)} * (1 - {sm(1.85, 2.15)})"; slam = bell(1.95, 2.5)
     if not biped:
-        ab.add("rb_body", rot=(f"-28 * {rise} + 6 * {slam}", 0, 0), pos=(0, f"8 * {rise} - 4 * {slam}", 0))
+        ab.add("rb_body", rot=(f"-28 * {rise} + 6 * {slam}", 0, 0), pos=(0, f"8 * {rise} - 4 * {slam}", 0)); ab.add(tk[0], rot=(f"17 * {rise}", 0, 0)); ab.add(tk[2], rot=(f"17 * {rise}", 0, 0))
         for b, sg in legsH: ab.add(b + "0", rot=(f"30 * {rise}", 0, 0)); ab.add(b + "1", rot=(f"-12 * {rise} + 20 * {slam}", 0, 0))
         for b, sg in legsF: ab.add(b + "0", rot=(f"-45 * {rise} + 10 * {slam}", 0, f"{-sg * 20} * {rise}")); ab.add(b + "1", rot=(f"35 * {rise}", 0, 0))
     else:
@@ -389,7 +389,7 @@ def western(name, info, A):
     # pisão: empina e desce com as patas da frente (quadrúpede) / pisa forte (bípede): onda de impacto em ~0,5 s
     ab = AB(); Ls = LEN["stomp"]; up_ = bell(0, 0.5); hit = bell(0.42, 0.85)
     if not biped:
-        ab.add("rb_body", rot=(f"-20 * {up_} + 5 * {hit}", 0, 0), pos=(0, f"6 * {up_} - 3 * {hit}", 0))
+        ab.add("rb_body", rot=(f"-20 * {up_} + 5 * {hit}", 0, 0), pos=(0, f"6 * {up_} - 3 * {hit}", 0)); ab.add(tk[0], rot=(f"13 * {up_}", 0, 0)); ab.add(tk[2], rot=(f"9 * {up_}", 0, 0))
         for b, sg in legsF: ab.add(b + "0", rot=(f"-50 * {up_} + 8 * {hit}", 0, 0)); ab.add(b + "1", rot=(f"45 * {up_}", 0, 0))
         for b, sg in legsH: ab.add(b + "0", rot=(f"20 * {up_}", 0, 0)); ab.add(b + "1", rot=(f"20 * {hit}", 0, 0))
     else:
@@ -474,7 +474,7 @@ def serpent(name, info, A):
     # ---------------------------------------------------------------- DESCANSO (enrolado e baixo, cabeça pousada, respiração lenta)
     br = 34 * tp
     ab = AB(); blink(ab, info, half=0.55, rate=0.6)
-    ab.add("rb_root", pos=(0, -16, 0), rot=(S_(br, 0, 1), 0, 0))
+    ab.add("rb_root", pos=(0, -5 if not zard else -4, 0), rot=(S_(br, 0, 1), 0, 0))
     for i, b in enumerate(sk):
         if i % 2: continue
         ab.add(b, rot=(S_(br, -i * 10, 0.6), -1.4 if i < NB * 0.7 else -2.5, 0))      # aperta a espiral

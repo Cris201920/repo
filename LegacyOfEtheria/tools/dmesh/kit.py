@@ -150,7 +150,7 @@ class Mesh:
                 q = np.pad(f, 1, constant_values=np.nan); f = np.where(np.isnan(f), np.nanmean(np.stack([q[:-2, 1:-1], q[2:, 1:-1], q[1:-1, :-2], q[1:-1, 2:]]), 0), f)
             self.patches[pt].AO = np.nan_to_num(f, nan=1.0)
     # ---- saída
-    def to_json(self, visible=(48, 30, 6)):
+    def to_json(self, visible=(84, 60, 6)):
         W = self.tex; bones = []
         for name, par, piv in self.bones:
             jb = {"name": name}

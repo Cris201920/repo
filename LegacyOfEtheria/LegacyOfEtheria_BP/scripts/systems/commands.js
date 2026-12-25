@@ -33,6 +33,7 @@ import { warCmd } from "./worldwar.js";
 import { bossCmd, openSummonAltar } from "./bossspawn.js";
 import { coreCmd } from "./charybdis.js";
 import { toggleForm, FORMS } from "./truedragon.js";
+import { setDragonModel, modelName } from "./dragonmodel.js";
 import { placeArena, anchorFromPlayer, keyOfBoss, arenaKeys, verifyAll, ARENAS, results as arenaResults } from "./arenas.js";
 import { pvpOn, setPvp, teamOf, setTeam } from "./combat.js";
 import { structCmd } from "./structcmd.js";
@@ -128,6 +129,10 @@ function run(p, cmd, args, trusted = false) {
       return say(p, `§6[Etheria] §7Cutscene de magias: §f${cur === "off" ? "desligada" : cur === "all" ? "Única e Ultimate" : "só Ultimate"}§7 (!cinemagia max|all|off; agache 2x para pular).`);
     }
     case "dragao": case "dragonform": {   // admin: alterna o Dragão Verdadeiro mais próximo entre estágio 1 (humano) e estágio 2 (dragão)
+      const mv = (args[0] ?? "").toLowerCase();   // 8.29: !dragao malha | cubos | modelo (aparência; não muda a forma)
+      if (["malha", "mesh", "3d"].includes(mv)) return say(p, setDragonModel(p, false));
+      if (["cubos", "cubo", "blocos"].includes(mv)) return say(p, setDragonModel(p, true));
+      if (mv === "modelo") return say(p, `§6[Etheria] §7Modelo dos dragões: §f${modelName()}§7 (§f!dragao malha§7 ou §f!dragao cubos§7).`);
       if (!p.hasTag(ADMIN_TAG)) return say(p, "§cSem permissão.");
       const es = p.dimension.getEntities({ location: p.location, maxDistance: 48 }).filter((e) => FORMS[e.typeId]);
       if (!es.length) return say(p, "§7Nenhum Dragão Verdadeiro por perto (48 blocos).");
@@ -140,7 +145,7 @@ function run(p, cmd, args, trusted = false) {
       if (q === "verificar") { const r = verifyWgen(), bad = r.filter((x) => !x.ok), a2 = verifyAll(), bad2 = a2.filter((x) => !x.ok); return say(p, `§6[Etheria] §7Estruturas: §a${r.length + a2.length - bad.length - bad2.length} OK§7, ${bad.length + bad2.length ? "§c" + (bad.length + bad2.length) + " com problema: §f" + [...bad.map((b) => `${b.id} (${b.why})`), ...bad2.map((b) => b.id)].join(", ") : "§a0 com problema"}§7.`); }
       return structCmd(p, args, trusted);
     }
-    case "help": case "ajuda": return say(p, "§6[Etheria] §7Use o §fRelógio§7 para abrir o menu. Comandos: §f!menu !status !lord !arena !octagrama !inferno !ceu !espiritos !voltar !voo !cratera !poderes !criar !skills !hotbar !cast N !quests !tempest !gerar !mundo !aldeia !guerra !invocar !pvp !time !nomear !alma !sussurro !ritual§7. Suas habilidades são §fitens na hotbar§7: selecione o slot e use. Sem chat de comandos? Use §f/scriptevent etheria:cmd menu§7.");
+    case "help": case "ajuda": return say(p, "§6[Etheria] §7Use o §fRelógio§7 para abrir o menu. Comandos: §f!menu !status !lord !arena !octagrama !inferno !ceu !espiritos !voltar !voo !cratera !poderes !criar !skills !hotbar !cast N !quests !tempest !gerar !mundo !aldeia !guerra !invocar !pvp !time !nomear !alma !sussurro !ritual !dragao malha|cubos§7. Suas habilidades são §fitens na hotbar§7: selecione o slot e use. Sem chat de comandos? Use §f/scriptevent etheria:cmd menu§7.");
   }
   if (!p.hasTag(ADMIN_TAG)) return say(p, `§cSem permissão para !${cmd}. Admin: /tag @s add ${ADMIN_TAG}`);
   const d = getData(p);

@@ -36,7 +36,7 @@ for (const f of readdirSync(join(RP, "animations")).filter((f) => f.startsWith("
 }
 const ctrls = J(join(RP, "animation_controllers", "etheria_ref_dragons.animation_controllers.json")).animation_controllers;
 const geos = {};
-for (const f of readdirSync(join(RP, "models", "entity")).filter((f) => f.startsWith("etheria_ref_"))) {
+for (const f of readdirSync(join(RP, "models", "entity")).filter((f) => /^etheria_(ref|mesh)_/.test(f))) {
   for (const g of J(join(RP, "models", "entity", f))["minecraft:geometry"]) geos[g.description.identifier] = new Set(g.bones.map((b) => b.name));
 }
 const BAD = /query\.vertical_speed|variable\./;

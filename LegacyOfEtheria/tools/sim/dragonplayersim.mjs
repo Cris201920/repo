@@ -14,7 +14,7 @@
 // NÃO prova (só no jogo): que o Bedrock aplica as animações aos ossos do geo extra do jogador, o tempo real de query.modified_move_speed
 // do jogador, a troca brusca entre estados (sem blend_transition), sincronização cliente/servidor das propriedades.
 // Uso (de LegacyOfEtheria/): node tools/sim/dragonplayersim.mjs
-import { cpSync, rmSync, readFileSync, readdirSync } from "node:fs";
+import { cpSync, rmSync, readFileSync, readdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)), ROOT = join(here, "../.."), RP = join(ROOT, "LegacyOfEtheria_RP"), BPD = join(ROOT, "LegacyOfEtheria_BP");
 const J = (p) => JSON.parse(readFileSync(p, "utf8"));
@@ -28,7 +28,7 @@ const MAP = ent.animations, ANIMATE = ent.scripts.animate;
 const PROPDEF = J(join(BPD, "entities/player.json"))["minecraft:entity"].description.properties;
 const anims = {}; for (const f of readdirSync(join(RP, "animations"))) { try { Object.assign(anims, J(join(RP, "animations", f)).animations ?? {}); } catch (e) { check(`JSON ${f}`, false, String(e)); } }
 const ctrls = {}; for (const f of readdirSync(join(RP, "animation_controllers"))) Object.assign(ctrls, J(join(RP, "animation_controllers", f)).animation_controllers ?? {});
-const geos = {}; for (const f of readdirSync(join(RP, "models/entity")).filter((f) => f.startsWith("etheria_ref_"))) for (const g of J(join(RP, "models/entity", f))["minecraft:geometry"]) geos[g.description.identifier] = new Set(g.bones.map((b) => b.name));
+const geos = {}; for (const f of readdirSync(join(RP, "models/entity")).filter((f) => /^etheria_(ref|mesh)_/.test(f))) for (const g of J(join(RP, "models/entity", f))["minecraft:geometry"]) geos[g.description.identifier] = new Set(g.bones.map((b) => b.name));
 const rcs = {}; for (const f of readdirSync(join(RP, "render_controllers"))) Object.assign(rcs, J(join(RP, "render_controllers", f)).render_controllers ?? {});
 
 // ------------------------------------------------------------ Molang mínimo (o que o player.entity usa nas condições do dragão)
@@ -64,6 +64,11 @@ const NEED = ["idle", "walk", "run", "rest", "defend", "fly_hover", "fly_rise", 
 for (const lin of LINS) {
   const geo = ent.geometry[`drg_${lin}`], bones = geos[geo];
   check(`${lin}: geometria ${geo} existe`, !!bones);
+  // 8.29: malha 3D: mesmos ossos dos cubos (as mesmas animações servem para os dois), textura e controlador próprios
+  const mgeo = ent.geometry[`drg_${lin}_m`], mb = geos[mgeo], tx = ent.textures[`drg_${lin}_m`];
+  check(`${lin}: malha ${mgeo} existe com os mesmos ossos dos cubos`, !!mb && !!bones && mb.size === bones.size && [...bones].every((b) => mb.has(b)));
+  check(`${lin}: textura da malha existe`, !!tx && existsSync(join(RP, `${tx}.png`)));
+  check(`${lin}: render controller da malha no RP e na lista`, !!rcs[`controller.render.etheria_player_dragon_${lin}_mesh`] && ent.render_controllers.some((r) => Object.keys(r)[0] === `controller.render.etheria_player_dragon_${lin}_mesh`));
   const missing = NEED.filter((a) => MAP[`pd_${lin}_${a}`] !== `animation.etheria_ref_${lin}.${a}` || !anims[MAP[`pd_${lin}_${a}`]]);
   check(`${lin}: 26 estados com animação existente`, missing.length === 0, missing.join(","));
   const badBones = []; let loopBad = [];
@@ -83,7 +88,7 @@ const W = pdEntries.map(([k, c]) => [k, molang(c)]);
 const RC = ent.render_controllers.map((r) => [Object.keys(r)[0], molang(Object.values(r)[0])]);
 const ctxOf = (lin, lform, s = {}) => {
   const ix = lin ? LINS.indexOf(lin) + 1 : 0;
-  return { props: { "etheria:lin": lin ?? "none", "etheria:lform": lform, "etheria:pdrg": lform === "base" ? 0 : ix, "etheria:race": "none", "etheria:fly": s.fly ?? 0, "etheria:dpose": s.dpose ?? 0, "etheria:dact": s.dact ?? 0, "etheria:slime": 0, "etheria:mimic": 0, "etheria:bform": 0, "etheria:tfx": "none" },
+  return { props: { "etheria:dcube": s.cube ? 1 : 0, "etheria:lin": lin ?? "none", "etheria:lform": lform, "etheria:pdrg": lform === "base" ? 0 : ix, "etheria:race": "none", "etheria:fly": s.fly ?? 0, "etheria:dpose": s.dpose ?? 0, "etheria:dact": s.dact ?? 0, "etheria:slime": 0, "etheria:mimic": 0, "etheria:bform": 0, "etheria:tfx": "none" },
     q: { is_on_ground: s.ground ?? 1, modified_move_speed: s.speed ?? 0, is_alive: s.alive ?? 1, is_sneaking: 0, is_spectator: 0, is_riding: 0, has_head_gear: 0, anim_time: 0 },
     v: { is_first_person: 0, map_face_icon: 0, etheria_dragon: lform === "base" ? 0 : 1, attack_time: 0 } };
 };
@@ -102,7 +107,9 @@ for (const lin of LINS) for (const lform of ["draconic", "true"]) {
   for (const [st, [s, want]] of Object.entries(STATES)) {
     const c = ctxOf(lin, lform, s), act = active(c), keys = Object.keys(act);
     const vis = RC.filter(([n, f]) => f(c) > 0).map(([n]) => n);
-    const okVis = vis.includes(`controller.render.etheria_player_dragon_${lin}`) && !vis.includes("controller.render.player.third_person");
+    const visC = RC.filter(([n, f]) => f(ctxOf(lin, lform, { ...s, cube: 1 })) > 0).map(([n]) => n), drg = (v) => v.filter((n) => /etheria_player_dragon_/.test(n)).join();
+    // exatamente UM modelo por vez: malha (padrão) ou cubos (reserva)
+    const okVis = drg(vis) === `controller.render.etheria_player_dragon_${lin}_mesh` && drg(visC) === `controller.render.etheria_player_dragon_${lin}` && !vis.includes("controller.render.player.third_person");
     const okWant = want.every((a) => (act[`pd_${lin}_${a}`] ?? 0) > 0);
     const okLin = keys.every((k) => k.startsWith(`pd_${lin}_`));
     row.push(okVis && okWant && okLin && keys.length > 0 ? "ok" : "X");
@@ -197,6 +204,13 @@ for (const lin of LINS) for (const form of ["draconic", "true"]) {
   // voltar à forma base
   LG.endForm(P, true); tick(3); s.base = prop("etheria:pdrg") === 0 && prop("etheria:lform") === "base";
   scen.push(s);
+}
+// 8.29: interruptor malha <-> cubos (systems/dragonmodel.js): o jogador recebe a propriedade, o mundo lembra a escolha
+{
+  const DM = await import("./scripts/systems/dragonmodel.js"), wd = new Map(); world.setDynamicProperty = (k, v) => { wd.set(k, v); }; world.getDynamicProperty = (k) => wd.get(k);
+  const a = prop("etheria:dcube"); DM.setDragonModel(P, true); const b = prop("etheria:dcube"), sv = wd.get(DM.WORLD_KEY);
+  P._props.set("etheria:dcube", false); tick(110); const c = prop("etheria:dcube"); DM.setDragonModel(P, false); const e = prop("etheria:dcube");
+  check("interruptor malha/cubos: padrão malha, troca para cubos, corrige sozinho, volta à malha e salva no mundo", !a && b === true && sv === true && c === true && e === false && wd.get(DM.WORLD_KEY) === false, [a, b, sv, c, e].join());
 }
 for (const s of scen) {
   const all = s.vis && s.pdrg && s.hit && s.hurt && s.rest && s.restOff && s.fast && s.bank && s.ground && s.acts && s.anim && s.base;

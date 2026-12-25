@@ -1,5 +1,6 @@
 import { openSummonAltar } from "../bossspawn.js";
 import { openInfusion } from "../infusion.js";
+import { dragonCubes, setDragonModel } from "../dragonmodel.js";
 import { openBonds } from "./bondmenus.js";   // 10.x: Nomeação e Pactos
 import { system } from "@minecraft/server";
 // systems/ui/menus.js - Menus principais do jogador (celular: botões grandes, textos curtos, sempre com "Voltar")
@@ -502,9 +503,11 @@ export function openSettings(player) {
     .toggle("Cerimônias em tela cheia (Voz do Mundo)", st.cinematic !== false)
     .toggle("Textos da Voz do Mundo em inglês (como no anime)", st.voiceLang === "en")
     .dropdown("Aura mágica (mostra sua classe de poder)", ["Automática (cor da raça)", "Brilho prateado (classe S+, habilidade Divina ou Ciel)", "Desligada"], Math.max(0, ["auto", "silver", "off"].indexOf(st.aura ?? "auto")))
-    .dropdown("Cutscene de magias (câmera + espetáculo; agache 2x para pular)", ["Só Ultimate (tier máximo)", "Única e Ultimate", "Desligada"], Math.max(0, ["max", "all", "off"].indexOf(st.cine ?? "max")));
+    .dropdown("Cutscene de magias (câmera + espetáculo; agache 2x para pular)", ["Só Ultimate (tier máximo)", "Única e Ultimate", "Desligada"], Math.max(0, ["max", "all", "off"].indexOf(st.cine ?? "max")))
+    .dropdown("Modelo dos dragões (se ficarem invisíveis, use Cubos)", ["Malha 3D (novo)", "Cubos (reserva)"], dragonCubes() ? 1 : 0);
   show(player, f, (r) => {
-    const [hud, compact, tracker, fx, announce, selSound, selInfo, strip, blockInteract, staged, themedUi, cine, en, aura, scine] = r.formValues;
+    const [hud, compact, tracker, fx, announce, selSound, selInfo, strip, blockInteract, staged, themedUi, cine, en, aura, scine, dmodel] = r.formValues;
+    if (typeof dmodel === "number" && (dmodel === 1) !== dragonCubes()) say(player, setDragonModel(player, dmodel === 1));
     st.cine = ["max", "all", "off"][scine] ?? "max";
     st.aura = ["auto", "silver", "off"][aura] ?? "auto";
     if (st.aura === "silver") { const pw = playerPower(player); if (!silverUnlocked(d, pw)) say(player, `§7Brilho prateado ainda bloqueado (sua classe: ${rankLabel(pw.rank)}§7). Requer classe S, uma habilidade Divina ou o Sábio Ciel; até lá a aura automática é usada.`); }
