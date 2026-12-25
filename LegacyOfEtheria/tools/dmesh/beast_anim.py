@@ -93,7 +93,7 @@ def gait_biped(m, check=None):
     b["waist"] = {"rotation": [f"{S} * {lean * 0.35:.1f}", cs(6 * YS), cs(2.5, 1, 90)]}; b["body"] = {"rotation": [f"{S} * {lean * 0.65:.1f} + {G} * 1.8 * math.cos({T} * {2 * P38:.2f} - 40)", cs(-11 * YS), cs(-3, 1, 90)]}
     b["head"] = {"rotation": [f"-{S} * {lean * 0.85:.1f} - {G} * 1.6 * math.cos({T} * {2 * P38:.2f} - 70)", cs(5 * YS), 0]}
     for s, l, L in ((1, "l", "left"), (-1, "r", "right")): b[f"arm2_{l}"] = {"rotation": [f"{G} * ({-8 if m.hum else -20} + {s * 16} * math.cos({T} * {P38} - 25))", 0, 0]}; b[f"hand_{l}"] = {"rotation": [f"{G} * (6 - {s * 12} * math.cos({T} * {P38} - 70))", 0, 0]}
-    if m.sp == "leao": b["cloth_b"] = {"rotation": [f"{G} * (16 + 7 * math.cos({T} * {2 * P38:.2f} - 100))", 0, cs(5, 1, 60)]}; b["cloth_l"] = {"rotation": [f"{G} * (6 - 20 * math.cos({T} * {P38} - 20))", 0, 0]}; b["cloth_r"] = {"rotation": [f"{G} * (6 + 20 * math.cos({T} * {P38} - 20))", 0, 0]}
+    if "cloth_b" in m.piv: b["cloth_b"] = {"rotation": [f"{G} * (16 + 7 * math.cos({T} * {2 * P38:.2f} - 100))", 0, cs(5, 1, 60)]}; b["cloth_l"] = {"rotation": [f"{G} * (6 - 20 * math.cos({T} * {P38} - 20))", 0, 0]}; b["cloth_r"] = {"rotation": [f"{G} * (6 + 20 * math.cos({T} * {P38} - 20))", 0, 0]}
     return anim(b, True)
 
 def gait_quad(m, gallop=False, check=None):
@@ -130,7 +130,7 @@ def life(sp, kind):
     if kind != "quad":
         b["body"] = {"rotation": [f"{t(1.3, 95)}", f"{t(1.6, 31)}", 0]}; b["waist"] = {"rotation": [f"{t(-0.5, 95)}", 0, f"{t(0.7, 31)}"]}; b["head"] = {"rotation": [f"{t(-1.4, 95, 40)}", f"{t(2.4, 23)}", 0]}; b["mane"] = {"rotation": [f"{t(1.5, 95, 50)} - {S} * 4", 0, t(1.0, 60)]}; b["fur_h"] = {"rotation": [f"{t(0.8, 95, 70)}", 0, 0]}
         for s, l, L in ((1, "l", "left"), (-1, "r", "right")): b[f"{L}Arm"] = {"rotation": [t(1.6, 95, 30), 0, t(-1.5 * s, 95, 30)]}; b[f"arm2_{l}"] = {"rotation": [t(-2.4, 95, 60), 0, 0]}; b[f"hand_{l}"] = {"rotation": [t(3, 95, 90), 0, 0]}
-        if sp == "leao": b["cloth_b"] = {"rotation": [f"2 + {t(1.8, 70)}", 0, t(1.2, 48)]}; b["cloth_l"] = {"rotation": [t(1.6, 66, 40), 0, 0]}; b["cloth_r"] = {"rotation": [t(1.6, 66, 90), 0, 0]}
+        b["cloth_b"] = {"rotation": [f"2 + {t(1.8, 70)}", 0, t(1.2, 48)]}; b["cloth_l"] = {"rotation": [t(1.6, 66, 40), 0, 0]}; b["cloth_r"] = {"rotation": [t(1.6, 66, 90), 0, 0]}
         if kind == "hum":
             b["hair1"] = {"rotation": [f"2 + {t(1.6, 70, 30)} + {S} * 16 + {S} * 3 * math.sin({T} * 420)", 0, t(1.4, 52)]}
             for s, l in ((1, "l"), (-1, "r")):              # asas meio recolhidas respirando no chão
@@ -161,7 +161,7 @@ def sneak(m):
 def air(kind, sp):
     if kind == "quad": return pose_anim({"q_hips": -6, "q_spine": -5, "q_chest": -7, "q_neck": 10, "head": 2, "jaw": 8, "qf_l": -52, "qf2_l": 26, "qf3_l": 12, "qf4_l": 24, "qf_r": -38, "qf2_r": 14, "qf3_r": 26, "qf4_r": 28, "qh_l": 46, "qh2_l": -14, "qh3_l": 26, "qh4_l": 34, "qh_r": 34, "qh2_r": -4, "qh3_r": 22, "qh4_r": 30, "tail0": 16, "tail2": -6, "ear_l": -16, "ear_r": -16})
     r = {"lg_l": -38, "leg2_l": 46, "leg3_l": -16, "foot_l": 26, "lg_r": 6, "leg2_r": 34, "leg3_r": 4, "foot_r": 30, "body": 8, "head": -8, "jaw": 8, "tail0": 18, "tail1": 6, "arm2_l": -30, "arm2_r": -30, "leftArm": [-22, 0, -26], "rightArm": [-22, 0, 26], "mane": -7}
-    if sp == "leao": r.update({"cloth_b": 38, "cloth_l": -18, "cloth_r": 10})
+    r.update({"cloth_b": 38, "cloth_l": -18, "cloth_r": 10})
     if kind != "hum": return pose_anim(r)
     r.update({"lg_l": 14, "leg2_l": 22, "leg3_l": 6, "foot_l": 34, "lg_r": 4, "leg2_r": 40, "leg3_r": 6, "foot_r": 34, "body": 16, "waist": 8, "head": -20, "hair1": f"26 + 5 * math.sin({T} * 330)", "leftArm": [6, 0, -24], "rightArm": [6, 0, 24]}); b = pose_anim(r)["bones"]; w = 300; fl = "(query.property('etheria:fly') == 3 ? 0.22 : 1)"      # planando: asas abertas, quase sem bater
     for s, l in ((1, "l"), (-1, "r")):                      # batida de asa: ombro puxa, cotovelo e punho atrasam
@@ -214,6 +214,7 @@ def transition(kind, L, M, B, Q, RQ):
             R[f"{n}Arm"] = kf((0, (0, 0, 0)), (h, (-26 if not tired else -10, 0, s * 14)), (L, (0, 0, 0))); R[f"arm2_{l}"] = kf((0, 0), (h, -34 * q), (L, 0)); Sc[f"wing_{l}0"] = ks((0, 1), (0.15 * L, 1), (0.6 * L, 0.05), (L, 0.05)); R[f"wing_{l}0"] = kf((0, (0, 0, 0)), (0.5 * L, (0, -46 * s * YS, -46 * s)), (L, (0, -46 * s * YS, -46 * s))); R[f"wing_{l}2"] = kf((0, (0, 0, 0)), (0.5 * L, (0, 0, -56 * s)), (L, (0, 0, -56 * s)))
             for bn in (f"lg_{l}", f"leg2_{l}", f"leg3_{l}", f"foot_{l}"): R[bn] = kf((0, 0), (h, B[bn] * (1.2 if tired else 0.8)), (0.9 * L, 0), (L, 0))
             R[f"qh_{l}"] = kf((0, 0), (h, 18), (0.85 * L, up - 14), (L, up - 14)); R[f"qh2_{l}"] = kf((0, 0), (h, 10), (L, -8)); R[f"qh3_{l}"] = kf((0, 0), (L, 18)); R[f"qf_{l}"] = kf((0, 0), (h, 10), (L, 30)); R[f"qf2_{l}"] = kf((0, 0), (h, -40), (L, -40)); R[f"qf4_{l}"] = kf((0, 0), (L, 20))
+    R["q_tail"] = {a: [round(max(0.0, -0.80 * v[0] - 4), 2), 0, 0] for a, v in R["q_hips"].items()}      # em pé: a cauda se levanta para não entrar no chão
     b = {}
     for D, ch in ((R, "rotation"), (X, "position"), (Sc, "scale")):
         for k, v in D.items(): b.setdefault(k, {})[ch] = v

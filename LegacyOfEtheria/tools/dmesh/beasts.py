@@ -10,29 +10,30 @@ from beast import *
 RP = os.path.join(os.path.dirname(os.path.dirname(HERE)), "LegacyOfEtheria_RP")
 
 # ------------------------------------------------------------------ paletas (referência: wiki/modelo do mod)
-GOLD = dict(dors=C("#bf8c3e"), flank=C("#d6ab5c"), belly=C("#f1e2bd"), mark=C("#6f4a1c"))
+GOLD = dict(dors=C("#c4954a"), flank=C("#dcb76c"), belly=C("#f1e2bd"), mark=C("#6f4a1c"))
 WTIG = dict(dors=C("#dfe3ea"), flank=C("#eef0f4"), belly=C("#ffffff"), mark=C("#20222b"))
-GREY = dict(dors=C("#5b606b"), flank=C("#868c97"), belly=C("#c9ccd1"), mark=C("#3a3e48"))
+GREY = dict(dors=C("#85888c"), flank=C("#b0b2b4"), belly=C("#dedfde"), mark=C("#4c4e55"))
 SP = {
  "tigre": dict(pal=WTIG, head=CAT, eye=(C("#59b7ff"), C("#dff4ff")), nose=C("#d98a93"), claw=(C("#6b6f78"), C("#1d1f26")), ear=dict(z=-0.6, an=46, d=(0.80, 1.0, -0.08), w=4.4, h=5.4, round=True), lock=(C("#aeb4c0"), C("#eef1f6"), C("#ffffff"))),
- "lobo": dict(pal=GREY, head=DOG, eye=(C("#c9d3dc"), C("#ffffff")), nose=C("#1b1c22"), claw=(C("#4b4d55"), C("#15161b")), ear=dict(z=-1.8, an=38, d=(0.46, 1.0, -0.14), w=4.7, h=11.0, round=False), lock=(C("#41454f"), C("#7d838f"), C("#c4c9d1"))),
- "leao": dict(pal=GOLD, head=CAT, eye=(C("#f2a51f"), C("#fff0b0")), nose=C("#6d3b34"), claw=(C("#5e5140"), C("#1d1915")), ear=dict(z=-1.0, an=44, d=(0.80, 1.0, -0.12), w=4.6, h=6.0, round=True), lock=(C("#8f5a1c"), C("#dca23c"), C("#ffe49a"))),
+ "lobo": dict(pal=GREY, head=DOG, eye=(C("#8f99a6"), C("#e8eef4")), nose=C("#1b1c22"), claw=(C("#4b4d55"), C("#15161b")), ear=dict(z=-1.8, an=38, d=(0.46, 1.0, -0.14), w=4.7, h=11.0, round=False), lock=(C("#6a6d72"), C("#a6a8ab"), C("#e6e7e6"))),
+ "leao": dict(pal=GOLD, head=CAT, eye=(C("#f2a51f"), C("#fff0b0")), nose=C("#6d3b34"), claw=(C("#5e5140"), C("#1d1915")), ear=dict(z=-1.0, an=44, d=(0.80, 1.0, -0.12), w=4.6, h=6.0, round=True), lock=(C("#9c6a22"), C("#e6bb55"), C("#fff0b0"))),
 }
 FANG = {"cat": dict(up=[(15.2, 5.0, 1.25), (13.0, 1.5, 0.65), (11.2, 1.8, 0.75)], lo=[(14.4, 3.2, 0.95), (12.2, 1.3, 0.55), (9.8, 1.4, 0.6)], **{"in": 0.74}),
         "dog": dict(up=[(19.2, 4.2, 1.1), (16.6, 1.5, 0.55), (14.2, 1.7, 0.65), (11.8, 1.8, 0.7)], lo=[(18.3, 3.0, 0.85), (15.6, 1.2, 0.5), (13.0, 1.3, 0.55)], **{"in": 0.78})}
 
-def tiger(freq, w0=0.40, face=False, lim=0.80):
+def tiger(freq, w0=0.46, face=False, lim=0.80):
     """listras do tigre: faixas atravessadas que se afinam e se partem para a barriga"""
     def m(c, f1, f2):
         wob = 1.7 * (fbm(c.w * 0.055, c.s * 0.05, 21, 2) - 0.5) + 0.16 * (f1 - 0.5); q = c.s * freq + wob + 0.30 * np.sin(c.a * 5.0); k = np.floor(q); f = np.abs(q - k - 0.5) * 2; th = w0 * (0.55 + 0.7 * h2(k, 3 * np.ones_like(k), 5)) * smooth(lim, lim - 0.42, c.a + 0.25 * (h2(k, np.zeros_like(k), 8) - 0.5))
         return smooth(1 - th, 1 - th + 0.12, f + 0.10 * (f2 - 0.5))
     return m
 def face_tiger(c, f1, f2):
-    """marcas do rosto: arcos na testa, risco acima dos olhos e faixas nas bochechas"""
+    """marcas do tigre branco (Suphia): risco central com barras atravessadas na testa, traços sobre os olhos e curvas nas bochechas"""
     a, t = c.a, c.t; r = lambda k, w: np.exp(-(k / w) ** 2); m = np.zeros_like(a)
-    for t0, a1, w, b in ((0.10, 0.60, 0.016, 0.02), (0.20, 0.58, 0.016, 0.04), (0.295, 0.34, 0.013, 0.09), (0.365, 0.27, 0.012, 0.13), (0.430, 0.21, 0.011, 0.16), (0.490, 0.15, 0.010, 0.18)): m = np.maximum(m, r(t - t0 - b * a + 0.008 * np.sin(a * 34), w) * smooth(a1, a1 - 0.08, a) * smooth(0.0, 0.025, a))
-    for t0, w, a0, a1 in ((0.30, 0.017, 0.46, 0.80), (0.385, 0.016, 0.49, 0.80), (0.465, 0.014, 0.53, 0.76)): m = np.maximum(m, r(t - t0 - 0.10 * (a - 0.6) + 0.01 * np.sin(a * 26), w) * smooth(a0, a0 + 0.06, a) * smooth(a1, a1 - 0.10, a))
-    m = np.maximum(m, r(a, 0.018) * smooth(0.52, 0.47, t) * smooth(0.22, 0.28, t)); return smooth(0.30, 0.62, m + 0.18 * (f2 - 0.5))
+    m = np.maximum(m, r(a, 0.034 * np.clip((0.70 - t) / 0.14, 0.25, 1)) * smooth(0.70, 0.66, t) * smooth(0.24, 0.28, t))
+    for t0, a1, w, b in ((0.29, 0.36, 0.020, 0.05), (0.375, 0.34, 0.019, 0.07), (0.455, 0.29, 0.017, 0.09), (0.53, 0.22, 0.015, 0.12), (0.595, 0.15, 0.013, 0.14)): m = np.maximum(m, r(t - t0 - b * a, w * np.clip((a1 - a) / a1 * 1.8, 0.2, 1)) * smooth(a1, a1 - 0.03, a))
+    for t0, w, a0, a1, sl in ((0.08, 0.020, 0.10, 0.66, 0.02), (0.18, 0.018, 0.30, 0.66, -0.06), (0.36, 0.019, 0.42, 0.68, -0.14), (0.44, 0.019, 0.40, 0.74, -0.16), (0.52, 0.018, 0.40, 0.72, -0.18), (0.595, 0.016, 0.42, 0.68, -0.16), (0.655, 0.013, 0.44, 0.62, -0.12), (0.555, 0.012, 0.19, 0.33, 0.30)): m = np.maximum(m, r(t - t0 - sl * (a - 0.55) + 0.012 * np.sin(a * 24 + t0 * 40), w * np.clip(np.sin(np.clip((a - a0) / (a1 - a0), 0, 1) * math.pi) ** 0.5, 0.05, 1)) * (a > a0) * (a < a1))
+    return smooth(0.32, 0.58, m + 0.16 * (f2 - 0.5))
 
 def face_extra(M, pal, stop, eye_a, nose, dark=0.7, muz=None, bridge=None):
     """rosto do animal: contorno dos olhos, focinho claro, linha da boca e interior da boca"""
@@ -51,11 +52,18 @@ def jaw_extra(pal, light):
         return mix(col, tg, i), h * (1 - 0.9 * i)
     return fx
 
+def pants(lim, sgn, jag=0.035):
+    """calça preta pintada na malha (não atravessa a perna): vale onde sgn*(t - lim) < 0, com barra rasgada"""
+    def fx(c, col, h):
+        z = lim + (jag * np.abs(((c.a * 5.0 + 0.7 * np.sin(c.a * 9)) % 1) * 2 - 1) + 0.5 * jag * np.sin(c.a * 47)) * (1 if jag else 0); k = smooth(0.008, -0.008, sgn * (c.t - z)); f = 0.5 + 0.5 * np.sin(c.w * 0.50 + 5.0 * fbm(c.w * 0.07, c.s * 0.05, 3, 2) + c.s * 0.10)
+        d = mix(C("#17181e"), C("#3d3e49"), f * 0.8 + 0.2 * fbm(c.w * 0.7, c.s * 0.3, 8, 2)); d = mix(d, C("#0c0c10"), 0.7 * np.exp(-((c.t - z + sgn * 0.012) / 0.009) ** 2)); return mix(col, d, k), h * (1 - k) + 0.10 * f * k
+    return fx
+
 def std_patches(M, sp, form, S_, limb_s=1.0):
-    pal, cat = S_["pal"], S_["head"] is CAT; T = sp == "tigre"; mk = lambda f, **k: tiger(f, **k) if T else None; rough = 0.75 if sp == "lobo" else 0.45
-    M.patch("torso", 128, 208, p_fur(pal, 7.0, 4.6, 0.70, 0.07, mk(0.115), rel=rough), ao=(26, 9)); M.patch("arm", 80, 176, p_fur(pal, 6.0, 4.0, 0.80, 0.10, mk(0.13, lim=1.05), rel=rough), ao=(22, 7)); M.patch("leg", 96, 176, p_fur(pal, 6.0, 4.2, 0.82, 0.10, mk(0.125, lim=1.05), rel=rough), ao=(22, 7))
-    M.patch("tail", 56, 160, p_fur(pal, 6.0, 3.6, 0.9, 0.2, mk(0.11, w0=0.52, lim=2.0), rel=rough)); zz = S_["head"]["z"]; L = zz[-1] - zz[0]; tz = lambda z: (z - zz[0]) / L
-    M.patch("head", 160, 176, p_fur(pal, 3.4, 2.4, 0.60 if cat else 0.52, 0.08, face_tiger if T else None, rel=0.40, extra=face_extra(M, pal, tz(S_["head"]["stop"]), S_["head"]["eye"][1] / 180, S_["nose"], muz=C("#ffffff") if T else C("#f6e6c4") if sp == "leao" else C("#aeb3bb"), bridge=C("#4c515c") if sp == "lobo" else None), dirn=-1.0), ao=(19, 10))
+    pal, cat = S_["pal"], S_["head"] is CAT; T = sp == "tigre"; mk = lambda f, **k: tiger(f, **k) if T else None; rough = {"lobo": 0.62, "tigre": 0.20}.get(sp, 0.42); sd = 0.045 if T else 0.10; pt = sp != "leao" and form != "real"; P1, P2 = (pants(0.215, 1, 0), pants(0.445, 1)) if pt else (None, None)
+    M.patch("torso", 128, 208, p_fur(pal, 7.0, 4.6, 0.70, 0.07, mk(0.115), rel=rough, strand=sd, extra=P1), ao=(26, 9)); M.patch("arm", 80, 176, p_fur(pal, 6.0, 4.0, 0.80, 0.10, mk(0.13, lim=1.05), rel=rough, strand=sd), ao=(22, 7)); M.patch("leg", 96, 176, p_fur(pal, 6.0, 4.2, 0.82, 0.10, mk(0.125, lim=1.05), rel=rough, strand=sd, extra=P2), ao=(22, 7))
+    M.patch("tail", 56, 160, p_fur(pal, 6.0, 3.6, 0.9, 0.2, mk(0.11, w0=0.52, lim=2.0), rel=rough, strand=sd)); zz = S_["head"]["z"]; L = zz[-1] - zz[0]; tz = lambda z: (z - zz[0]) / L
+    M.patch("head", 160, 176, p_fur(pal, 3.4, 2.4, 0.60 if cat else 0.52, 0.08, face_tiger if T else None, rel=0.18 if T else 0.40, strand=sd, extra=face_extra(M, pal, tz(S_["head"]["stop"]), S_["head"]["eye"][1] / 180, S_["nose"], dark=0.38 if T else 0.7, muz=C("#ffffff") if T else C("#f6e6c4") if sp == "leao" else C("#cfd0cf"), bridge=C("#7b7e83") if sp == "lobo" else None), dirn=-1.0), ao=(19, 10))
     M.patch("jaw", 72, 80, p_fur(pal, 3.0, 2.2, 0.5, 0.1, rel=0.3, dirn=-1.0, extra=jaw_extra(pal, pal["belly"]))); M.patch("hand", 48, 56, p_fur(dict(pal, dors=pal["flank"], belly=pal["mark"] * 0.9 if not T else C("#c98a93")), 3.6, 2.6, 0.80, 0.06, rel=0.35)); M.patch("toe", 32, 40, p_fur(dict(pal, dors=pal["flank"], belly=pal["mark"] * 0.9 if not T else C("#c98a93")), 3.2, 2.2, 0.80, 0.06, rel=0.3))
     M.patch("claw", 16, 40, p_cone(*S_["claw"], spec=0.35)); M.patch("tooth", 10, 24, p_cone(C("#e6d9bb"), C("#fffdf2"))); M.patch("eye", 40, 40, p_eye(S_["eye"][0], S_["eye"][1], C("#20242c") if sp != "leao" else C("#3a2410"), slit=0.15 if cat else 0.26, glow=0.25)); M.patch("nose", 24, 24, p_flat(S_["nose"], 0.18))
     r, m, t = S_["lock"]; M.patch("lock", 40, 96, p_lock(r, m, t)); M.patch("lockd", 32, 80, p_lock(r * 0.75, (r + m) / 2, m, 7)); M.patch("lockw", 32, 80, p_lock(pal["belly"] * 0.72, pal["belly"] * 0.92, np.clip(pal["belly"] * 1.05, 0, 1), 9)); M.patch("brow", 24, 40, p_lock(pal["mark"] if T else r, pal["flank"], pal["belly"], 4))
@@ -81,7 +89,7 @@ def biped(sp, form):
     if hum:
         WJ = {s: [V(s * 5.5, 98, 9.5), V(s * 21, 121, 17), V(s * 47, 131, 14), V(s * 66, 134, 10)] for s in (1, -1)}; B += [("hair1", "fur_h", H.p(0, 2, -8))]
         for s, l in ((1, "l"), (-1, "r")): B += [(f"wing_{l}0", "body", WJ[s][0]), (f"wing_{l}1", f"wing_{l}0", WJ[s][1]), (f"wing_{l}2", f"wing_{l}1", WJ[s][2])]
-    if sp == "leao": B += [("cloth_b", "waist", V(0, 60, 8)), ("cloth_l", "waist", V(8, 60, -4)), ("cloth_r", "waist", V(-8, 60, -4))]
+    B += [("cloth_b", "waist", V(0, 60, 8)), ("cloth_l", "waist", V(8, 60, -4)), ("cloth_r", "waist", V(-8, 60, -4))]
     M = Mesh(f"geometry.etheria_mesh_beast_{sp}_{form}", B, 512); M.k = {"fera": 30.6, "rei": 33.8, "real": 36.8}[form] / float(H.p(0, 9.4, 0)[1]); (human_patches if hum else std_patches)(M, sp, form, S_)
     # ---- tronco
     P = Path([V(0, 47, 1.5), V(0, 56, 2.5), V(0, 66, 2), tw(V(0, 78, 0.5), 0.8), tw(V(0, 91, 1.5)), tw(V(0, 101, 3)), neck + V(0, 1, 0.5), hc + V(0, -1, 3)], up=Z); k = P.kn; m = mus
@@ -110,6 +118,7 @@ def biped(sp, form):
     fg = {q: ([(z, h * (1 + 0.18 * b) if i == 0 else h, r) for i, (z, h, r) in enumerate(v)] if q != "in" else v) for q, v in FANG["cat" if cat else "dog"].items()}; HL = animal_head(M, H, S_["head"], (2.7, 1.85) if cat else (2.2, 1.45), S_["ear"], fg, whisk=cat)
     tail_mesh(M, sp, tp, S_, 1.0 + 0.1 * b); fur_coat(M, sp, form, S_, T, H, HL, neck, tw, m, b)
     if sp == "leao": regalia(M, T, SHO, tw, m, b)
+    else: skirt(M, T, sp)
     evo_parts(M, sp, H, tw, m); M.bake_ao(0.75, 14); return M
 
 def tail_mesh(M, sp, tp, S_, k=1.0, pre="tail"):
@@ -159,19 +168,35 @@ def plate(M, bone, c, d, up, r, a0, a1, th, patch, nu=8, nv=3, sq=1.0):
     P, N = np.array(P), np.array(N); A = np.linspace(0, 1, nu + 1)[None]; Tt = np.linspace(0, 1, nv + 1)[:, None]; M.grid(bone, P, patch, A, Tt, N=N, out=N); M.grid(bone, P - N * th, patch, A, Tt, N=-N, out=-N)
     for i in (0, nv): e = np.stack([P[i], P[i] - N[i] * th], 1); o = (P[i] - P[nv // 2 if i == 0 else nv // 2 - 1 if nv > 1 else 0]); o = nzr(o); M.grid(bone, e, patch, np.array([[0.02, 0.05]]), np.linspace(0.3, 0.7, nu + 1)[:, None], N=np.stack([o, o], 1), out=np.stack([o, o], 1))
 
+def panels(M, T, s0, spec, thick=0.7, nx=9):
+    """panos presos à cintura: (osso, ângulo inicial, final, comprimento, abertura)"""
+    for bone, a0, a1, L_, fl in spec:
+        ang = np.linspace(a0, a1, nx); q = -1.4 if bone == "cloth_b" else 0.9; top = torso_ring(T, s0, ang, 1.6 + 0.35 * q); o = np.array([on_surface(T, s0, a)[1] for a in ang]); o[:, 1] = 0; o = nzr(o); P = []
+        for v in np.linspace(0, 1, 7): P.append(top + V(0, -1, 0) * L_ * v * (1 - 0.10 * np.abs(np.linspace(-1, 1, nx))[:, None] * v) + o * (fl * v ** 0.8 + 1.1 * np.sin(np.linspace(0, 5 * math.pi, nx))[:, None] * v))
+        sheet(M, bone, np.array(P), "cloth", np.linspace(0, 1, nx)[None], np.linspace(0, 1, 7)[:, None], thick=thick)
+
+def skirt(M, T, sp):
+    """saiote preto liso com faixa: a saia da Suphia e a calça do Grucius são pretas"""
+    g = C("#24242b") if sp == "tigre" else C("#1f2026"); M.patch("cloth", 72, 96, p_cloth(g, g * 1.9, g * 2.3, g * 1.7, tw=0.035)); M.patch("sash", 40, 24, lambda c: mix(g * 1.5, g * 2.6, 0.5 + 0.5 * np.sin(c.t * 15 + c.a * 9))); s0 = T.k[1] + 5
+    panels(M, T, s0, (("cloth_b", -64, 64, 33, 13), ("cloth_l", 58, 118, 31, 10), ("cloth_r", -118, -58, 31, 10)), nx=10) if sp == "tigre" else None
+    ang = np.arange(0, 360, 20); M.grid("waist", np.array([torso_ring(T, s0 + q, ang, x) for q, x in ((-1.4, 0.4), (0.0, 2.4), (3.4, 2.2), (4.8, 0.2))]), "sash", (ang / 360.0)[None], np.array([0.0, 0.3, 0.7, 1.0])[:, None], closed=True)
+
 def regalia(M, T, SHO, tw, m, b):
-    """roupa do Carrion: pano preto com barra dourada, cinto e (do Rei em diante) a ombreira de 3 peças no ombro direito"""
-    k = T.k; M.patch("cloth", 72, 96, p_cloth(C("#17181f"), C("#2f313d"), C("#e8b53c"), C("#9a6a1c"))); M.patch("gold", 40, 40, p_metal(C("#f0c04a"), C("#a8741f"), C("#5d3a10"))); s0 = k[1] + 5
-    for bone, a0, a1, ln, fl in (("cloth_b", -62, 62, 40, 15), ("cloth_l", 78, 146, 30, 8), ("cloth_r", -146, -78, 30, 8)):
-        ang = np.linspace(a0, a1, 9); top = torso_ring(T, s0, ang, 0.9); o = np.array([on_surface(T, s0, a)[1] for a in ang]); o[:, 1] = 0; o = nzr(o); P = []
-        for v in np.linspace(0, 1, 7): P.append(top + V(0, -1, 0) * ln * v * (1 - 0.10 * np.abs(np.linspace(-1, 1, 9))[:, None] * v) + o * (fl * v ** 0.8 + 1.1 * np.sin(np.linspace(0, 5 * math.pi, 9))[:, None] * v))
-        sheet(M, bone, np.array(P), "cloth", np.linspace(0, 1, 9)[None], np.linspace(0, 1, 7)[:, None], thick=0.7)
-    ang = np.arange(0, 360, 18); R = [torso_ring(T, s0 + q, ang, e) for q, e in ((-2.4, 0.5), (-2.0, 1.7), (1.8, 1.7), (2.4, 0.5))]; P = np.array(R); M.grid("waist", P, "gold", np.abs((ang + 180) % 360 - 180)[None] / 180 * 0.7 + 0.1, np.array([[0.0], [0.25], [0.75], [1.0]]), closed=True)
-    p, n = on_surface(T, s0, 180, 1.4); dome(M, "waist", p, n, Y, 4.2, 3.6, 1.8, "gold", nr=2, nu=8)
+    """roupa do Carrion (anime): saia do casaco grafite com barra dourada, faixa roxa, cinto de corda dourada e a ombreira de 3 peças no ombro direito"""
+    k = T.k; hum = b < 0; M.patch("cloth", 72, 96, p_cloth(C("#2a2a30"), C("#46464f"), C("#eab04a"), C("#c98325"), tw=0.07)); s0 = k[1] + 5
+    if not hum: M.patch("gold", 40, 40, p_metal(C("#f6cf5c"), C("#b98526"), C("#5d3a10"))); M.patch("rope", 64, 16, p_rope(C("#ffeea6"), C("#c99a35"))); M.patch("sash", 40, 24, lambda c: mix(C("#3d2468"), C("#6a45a5"), 0.5 + 0.5 * np.sin(c.t * 15 + c.a * 9)))
+    ln = 1.18 if hum else 1.0
+    panels(M, T, s0, (("cloth_b", -62, 62, 42 * ln, 15), ("cloth_l", 60, 150, 36 * ln, 9), ("cloth_r", -150, -60, 36 * ln, 9)))
+    ang = np.arange(0, 360, 20); ring = lambda off, e, pt, tt: M.grid("waist", np.array([torso_ring(T, s0 + q, ang, x) for q, x in off]), pt, (ang / 360.0)[None], np.array(tt)[:, None], closed=True)
+    ring([(-1.0, 0.3), (0.5, 2.0), (3.6, 1.8), (5.2, 0.2)], 0, "sash", [0.0, 0.3, 0.7, 1.0])
+    for d_ in (-2.6, 0.4): ring([(d_ - 1.9, 0.8), (d_ - 0.9, 2.9), (d_ + 0.9, 2.9), (d_ + 1.9, 0.8)], 0, "rope", [0.0, 0.3, 0.7, 1.0])
+    if hum: return
+    A = SHO[-1]
     if b >= 1:
-        A = SHO[-1]
         for r_, a0, a1, cy in ((11.6 * m, -14, 34, 3.2), (11.0 * m, 24, 66, 1.6), (10.4 * m, 56, 96, 0.0)): plate(M, "rightArm", A + V(-1.6, cy, 0), V(-1, 0.05, 0), Y, r_, a0, a1, 1.1, "gold")
-        for s, l in ((1, "l"), (-1, "r")): e, w = M.piv[f"arm2_{l}"], M.piv[f"hand_{l}"]; tube(M, f"arm2_{l}", [e + (w - e) * q for q in (0.60, 0.68, 0.84, 0.92)], [5.7 * m, 6.3 * m, 5.7 * m, 5.0 * m], "gold", up=V(s, 0.1, 0.2), nu=10, nv=4, tip0=0.05, tip1=0.05)
+    for s, l in ((1, "l"), (-1, "r")):
+        e, w = M.piv[f"arm2_{l}"], M.piv[f"hand_{l}"]
+        for q in (0.72, 0.86) if b else (0.82,): rope(M, f"arm2_{l}", [e + (w - e) * (q - 0.07), e + (w - e) * (q + 0.07)], (5.6 if q < 0.8 else 4.7) * m, 1.7, V(s, 0.1, 0.2))
 
 def evo_parts(M, sp, H, tw, m): pass
 
@@ -179,53 +204,66 @@ def make(sp, form):
     M = quadruped(sp) if form == "real" and sp != "leao" else biped(sp, form); im = M.paint(); return M, M.to_json((5, 5, 1.5)), im
 
 def human_patches(M, sp, form, S_):
-    """Carrion em Royal Beast Form (modelo do mod + wiki): rosto humano, cabelo dourado longo, pelo branco, peito escuro, calça cinza, asas de águia"""
-    sk, sk2, hr = C("#e0a67a"), C("#b9774f"), C("#e2ae49"); W = dict(dors=C("#d9d4cb"), flank=C("#eeeae2"), belly=C("#ffffff"), mark=C("#8f8a83"))
+    """Carrion, Royal Beast Form (anime ep. 24 e mangá): peito e abdômen azul-noite recortados no pelo branco, calça cinza, saia do casaco grafite"""
+    sk, sk2, hr = C("#f0c39a"), C("#c98f68"), C("#f0d678"); W = dict(dors=C("#dcd9d6"), flank=C("#f1efec"), belly=C("#ffffff"), mark=C("#8f8a83")); fur = p_fur(W, 7.0, 4.6, 0.70, 0.10, rel=0.40)
     def chest(c):
-        f = fbm(c.w * 0.5, c.s * 0.16, 4, 2); col = mix(C("#1c2036"), C("#323a5c"), f); col = mix(col, C("#0f1120"), 0.8 * np.exp(-((c.a - 1.0) / 0.03) ** 2)); g = np.abs((c.s * 0.11 + 0.8 * np.abs(c.a - 1.0) * 3.0) % 1 - 0.5); col = mix(col, C("#474f78"), 0.6 * smooth(0.05, 0.02, g) * smooth(0.35, 0.6, c.a)); return col * (0.85 + 0.3 * (1 - np.abs(c.a - 0.8)))[..., None]
+        nav = mix(C("#2b2f4b"), C("#3f4568"), smooth(0.2, 0.9, fbm(c.w * 0.35, c.s * 0.22, 4, 2))); mu = np.exp(-((c.a - 1.0) / 0.022) ** 2) * smooth(0.18, 0.28, c.t); ab = np.zeros_like(c.a)
+        for t0 in (0.27, 0.345, 0.42, 0.495): ab = np.maximum(ab, np.exp(-((c.t - t0 - 0.05 * (1 - c.a)) / 0.0075) ** 2) * smooth(0.80, 0.86, c.a))
+        pec = np.exp(-((c.t - 0.575 - 0.22 * (1 - c.a)) / 0.012) ** 2) * smooth(0.60, 0.68, c.a); sid = np.exp(-((c.a - 0.835) / 0.016) ** 2) * smooth(0.22, 0.28, c.t) * smooth(0.56, 0.50, c.t); nav = mix(nav, C("#12142a"), np.clip(0.85 * mu + 0.8 * ab + 0.95 * pec + 0.6 * sid, 0, 1)); nav = nav + (0.10 * np.exp(-(((c.t - 0.68) / 0.055) ** 2 + ((c.a - 0.84) / 0.07) ** 2)))[..., None]
+        jag = 0.030 * np.abs(((c.t * 21 + 0.8 * np.sin(c.t * 9)) % 1) * 2 - 1) + 0.012 * np.sin(c.t * 90); lim = np.interp(c.t, [0.10, 0.22, 0.40, 0.52, 0.60, 0.72, 0.80, 0.86], [0.74, 0.735, 0.745, 0.68, 0.60, 0.60, 0.70, 0.90]) + jag; k = smooth(lim - 0.012, lim + 0.012, c.a); w = fur(c)[..., :3]; w = mix(w, w * 0.62, 0.7 * np.exp(-((c.a - lim + 0.018) / 0.02) ** 2)); col = mix(w, nav, k)
+        nk = smooth(0.0, 0.02, c.t - 0.80 - 0.35 * np.clip(0.97 - c.a, 0, 1)) * smooth(0.60, 0.68, c.a); return mix(col, mix(sk, sk2, 0.5 * smooth(0.95, 0.75, c.a)), nk)
     def pants(c):
-        f = 0.5 + 0.5 * np.sin(c.w * 0.55 + 2.4 * fbm(c.w * 0.10, c.s * 0.05, 3, 2) * 3); col = mix(C("#6b645d"), C("#968d82"), f * 0.75 + 0.25 * fbm(c.w, c.s * 0.4, 8, 2)); return col * (0.9 + 0.12 * fbm(c.w * 2, c.s * 2, 12, 1))[..., None]
-    def boots(c): col = mix(C("#15161c"), C("#33353f"), 0.5 + 0.5 * np.cos(c.a * 5 + c.t * 9)) * (0.9 + 0.2 * fbm(c.a * 20, c.t * 24, 4))[..., None]; return col
-    M.patch("torso", 104, 160, chest, ao=(26, 9)); M.patch("arm", 80, 160, p_fur(W, 6.0, 4.0, 0.80, 0.10, rel=0.6), ao=(22, 7)); M.patch("leg", 80, 160, pants, ao=(22, 7)); M.patch("tail", 48, 128, p_fur(GOLD, 6.0, 3.6, 0.9, 0.2, rel=0.5)); M.patch("face", 136, 168, p_face(sk, sk2, hr, C("#a8262b"), (C("#e79a1c"), C("#ffe07a"))), ao=(10, 5)); r, m, t = C("#96601c"), C("#e4b04a"), C("#fff0b4"); M.patch("scalp", 40, 48, lambda c: r[None, None] * (0.8 + 0.5 * fbm(c.a * 24, c.t * 5, 4))[..., None])
-    M.patch("lock", 40, 112, p_lock(r, m, t)); M.patch("lockd", 40, 112, p_lock(r * 0.8, (r + m * 2) / 3, m, 7)); M.patch("lockw", 32, 80, p_lock(C("#a9a39a"), C("#e6e1d8"), C("#ffffff"), 9)); M.patch("hand", 40, 48, lambda c: mix(sk, sk2, smooth(0.5, 0.95, c.a)) * (0.92 + 0.14 * fbm(c.a * 8, c.t * 12, 3))[..., None]); M.patch("toe", 24, 32, lambda c: mix(sk, sk2, smooth(0.5, 0.95, c.a)) * (0.94 + 0.12 * fbm(c.a * 6, c.t * 9, 3))[..., None]); M.patch("claw", 16, 40, p_cone(C("#a9721d"), C("#ffe9a2"), spec=0.5)); M.patch("gem", 24, 24, lambda c: np.dstack([mix(C("#ff5b4d"), C("#7a0712"), smooth(0.0, 0.5, np.hypot(c.a - 0.42, c.t - 0.40))), np.full(c.a.shape, 0.4)])); M.patch("boot", 48, 64, boots)
-    M.patch("wfur", 40, 96, p_fur(W, 5.0, 3.4, 0.85, 0.1, rel=0.5)); br = (C("#4a3218"), C("#7b5a2c"), C("#2a1a0c")); M.patch("prim", 32, 136, p_feather(C("#8a6a3a"), C("#5e4320"), C("#231509"), C("#c9b48a"), bars=C("#3a2612"))); M.patch("sec", 32, 104, p_feather(C("#a08152"), C("#745227"), C("#38240f"), C("#d8c59c"), bars=C("#4a3218"))); M.patch("cov", 28, 72, p_feather(C("#d9c9a4"), C("#96733d"), C("#5c401d"), C("#efe3c4"))); M.patch("covw", 28, 56, p_feather(C("#ffffff"), C("#f3efe6"), C("#cfc3ab"), C("#ffffff")))
+        f = 0.5 + 0.5 * np.sin(c.w * 0.42 + 6.0 * fbm(c.w * 0.07, c.s * 0.045, 3, 2)); return mix(C("#7d7870"), C("#b2aca2"), f * 0.75 + 0.25 * fbm(c.w * 0.6, c.s * 0.25, 8, 2))
+    def boots(c): return mix(C("#1e1f27"), C("#3b3d49"), 0.5 + 0.5 * np.cos(c.a * 5 + c.t * 9)) * (0.92 + 0.16 * fbm(c.a * 14, c.t * 18, 4))[..., None]
+    def sleeve(c): return mix(C("#262a45"), C("#454b70"), 0.5 + 0.5 * np.cos((c.a * 1.2 + 0.1) * 2 * math.pi)) * (0.9 + 0.2 * fbm(c.a * 12, c.t * 12, 4))[..., None]
+    skin = lambda c: mix(sk, sk2, smooth(0.45, 0.95, c.a)) * (0.95 + 0.10 * fbm(c.a * 6, c.t * 9, 3))[..., None]
+    M.patch("torso", 136, 216, chest, ao=(26, 9)); M.patch("arm", 80, 144, fur, ao=(22, 7)); M.patch("leg", 80, 144, pants, ao=(22, 7)); M.patch("tail", 40, 112, p_fur(GOLD, 6.0, 3.6, 0.9, 0.2, rel=0.5)); M.patch("face", 136, 168, p_face(sk, sk2, hr, C("#2a2730"), (C("#7f8fc9"), C("#dfe6ff"))), ao=(10, 5)); r, m, t = C("#a97f2e"), C("#f0d06a"), C("#fffbd6"); M.patch("scalp", 40, 48, lambda c: r[None, None] * (0.8 + 0.5 * fbm(c.a * 24, c.t * 5, 4))[..., None])
+    M.patch("lock", 40, 112, p_lock(r, m, t, n=3)); M.patch("lockd", 40, 112, p_lock(r * 0.85, (r + m * 3) / 4, mix(m, t, 0.4), 7, n=3)); M.patch("lockw", 32, 72, p_lock(C("#bdb8b2"), C("#efece8"), C("#ffffff"), 9, n=3)); M.patch("hand", 40, 48, skin); M.patch("toe", 24, 32, skin); M.patch("claw", 16, 24, p_cone(C("#101015"), C("#34343e"), spec=0.5)); M.patch("sleeve", 48, 56, sleeve)
+    M.patch("gem", 24, 24, lambda c: np.dstack([mix(C("#ffb04d"), C("#b5480c"), smooth(0.0, 0.5, np.hypot(c.a - 0.42, c.t - 0.40))), np.full(c.a.shape, 0.4)])); M.patch("boot", 48, 64, boots); M.patch("sash", 40, 24, lambda c: mix(C("#3d2468"), C("#6a45a5"), 0.5 + 0.5 * np.sin(c.t * 15 + c.a * 9)))
+    M.patch("wfur", 40, 88, fur); M.patch("prim", 32, 136, p_feather(C("#3a2a18"), C("#4c3820"), C("#93743c"), C("#b99a5e"))); M.patch("sec", 32, 104, p_feather(C("#33241a"), C("#493520"), C("#7d6032"), C("#a98a52"))); M.patch("cov", 28, 72, p_feather(C("#ffffff"), C("#e9e3d8"), C("#4c3820"), C("#d9cdb4"))); M.patch("covw", 28, 48, p_feather(C("#ffffff"), C("#fbfaf7"), C("#e4dfd6"), C("#ffffff")))
+
+def rope(M, bone, pts, r, th, up, nu=14):
+    """argola de corda dourada em volta de um membro"""
+    a, b = np.asarray(pts[0], float), np.asarray(pts[1], float); tube(M, bone, [a, (a + b) / 2, b], [r, r + th, r], "rope", up=up, nu=nu, nv=4, tip0=0.05, tip1=0.05)
 
 def boot(M, l, s, K, O, N, r):
-    """bota preta com biqueira e barra douradas e garras de ouro"""
-    q = K + (O - K) * 0.42; tube(M, f"leg2_{l}", [q, K + (O - K) * 0.7, O + V(0, 1, 0)], [(7.6 * r, 7.4 * r, 7.6 * r), (6.4 * r, 6.2 * r, 6.4 * r), (5.4 * r, 5.4 * r, 5.4 * r)], "boot", up=V(s, 0, -0.4), nu=12, nv=5, tip0=0.12, tip1=0.3); tube(M, f"leg2_{l}", [q + V(0, 1.0, 0), q + V(0, -0.6, 0), q + V(0, -2.2, 0)], [7.3 * r, 8.3 * r, 7.9 * r], "gold", up=V(s, 0, -0.4), nu=12, nv=3, tip0=0.05, tip1=0.05)
-    tube(M, f"leg3_{l}", [O + V(0, 2, 0), O + V(0, -4, -0.5), N + V(0, 0, 0)], [5.3 * r, 5.4 * r, 5.8 * r], "boot", up=V(s, 0, 0), nu=12, nv=3, tip1=0.3); F = N + V(0, -2.2, 0); tube(M, f"foot_{l}", [F + V(0, 0, 6.5), F + V(0, 0.6, -1), F + V(s * 0.6, -0.2, -10), F + V(s * 0.8, -1.0, -15.5)], [(4.6, 4.2, 4.2), (5.8, 5.4, 4.3), (6.4, 3.9, 4.0), (5.2, 2.6, 3.2)], "boot", up=Y, nu=12, nv=7, tip0=0.6, tip1=0.35)
-    tube(M, f"foot_{l}", [F + V(s * 0.6, -0.2, -9.5), F + V(s * 0.7, -0.5, -13), F + V(s * 0.8, -1.0, -16.2)], [(6.9, 4.4, 4.2), (6.5, 3.8, 3.7), (5.4, 2.9, 3.3)], "gold", up=Y, nu=12, nv=3, tip0=0.05, tip1=0.35)
-    for j in (-1, 0, 1): b = F + V(s * 0.8 + j * 3.2, -1.2, -16.6 + abs(j) * 1.0); claw(M, f"toes_{l}", b, V(j * 0.15, 0.05, -1), Y, 6.0, 1.6)
+    """bota escura com barra dourada e biqueira cinza (Carrion)"""
+    q = K + (O - K) * 0.46; tube(M, f"leg2_{l}", [q, K + (O - K) * 0.7, O + V(0, 1, 0)], [(8.2 * r, 8.0 * r, 8.2 * r), (6.6 * r, 6.4 * r, 6.6 * r), (5.6 * r, 5.6 * r, 5.6 * r)], "boot", up=V(s, 0, -0.4), nu=12, nv=4, tip0=0.12, tip1=0.3); tube(M, f"leg2_{l}", [q + V(0, 0.8, 0), q + V(0, -0.8, 0), q + V(0, -2.4, 0)], [7.9 * r, 8.8 * r, 8.2 * r], "gold", up=V(s, 0, -0.4), nu=12, nv=2, tip0=0.05, tip1=0.05)
+    tube(M, f"leg3_{l}", [O + V(0, 2, 0), O + V(0, -4, -0.5), N + V(0, 0, 0)], [5.5 * r, 5.6 * r, 6.0 * r], "boot", up=V(s, 0, 0), nu=12, nv=3, tip1=0.3); F = N + V(0, -2.2, 0); tube(M, f"foot_{l}", [F + V(0, 0, 6.5), F + V(0, 0.6, -1), F + V(s * 0.6, -0.2, -10), F + V(s * 0.8, -1.0, -17)], [(4.6, 4.2, 4.2), (5.8, 5.4, 4.3), (6.4, 3.9, 4.0), (4.9, 2.4, 3.2)], "boot", up=Y, nu=12, nv=7, tip0=0.6, tip1=0.7)
 
 def carrion(M, H, T, SHO, ELB, WRI, WJ, neck, m):
-    M.patch("gold", 40, 40, p_metal(C("#f0c04a"), C("#a8741f"), C("#5d3a10"))); HL = human_head(M, H, neck, None); hp, hk, k = H.p, H.k, T.k; rn = np.random.default_rng(4); fwd = H.f
-    tube(M, "body", [neck + V(0, -7, 1.5), neck + V(0, -1, 0), hp(0, -7, -1)], [(7.4, 7.4, 6.8), (5.9, 6.0, 5.8), (5.6, 5.4, 5.6)], "hand", up=fwd, nu=12, nv=4)
-    # orelhas de leão no cabelo não existem no modelo do mod: rosto e orelhas humanos cobertos pelo cabelo
+    M.patch("gold", 32, 32, p_metal(C("#f6cf5c"), C("#b98526"), C("#5d3a10"))); M.patch("rope", 64, 16, p_rope(C("#ffeea6"), C("#c99a35"))); HL = human_head(M, H, neck, None); hp, hk, k = H.p, H.k, T.k; rn = np.random.default_rng(4); fwd = H.f
+    tube(M, "body", [neck + V(0, -7, 1.5), neck + V(0, -1, 0), hp(0, -7, -1)], [(8.2, 8.0, 7.4), (6.4, 6.4, 6.2), (5.9, 5.6, 5.8)], "hand", up=fwd, nu=12, nv=4)
     def hs(y, a, push=0.0): return on_surface(HL, HL.sz(y), a, push * hk)
-    for j, (a, y, L_, w, u_, f_) in enumerate([(-50, 6.6, 12, 5.2, 0.2, 0.55), (-32, 7.6, 13, 5.4, 0.9, 0.5), (-14, 8.2, 14, 5.6, 1.1, 0.45), (6, 8.4, 15, 5.8, 1.2, 0.4), (24, 7.9, 13.5, 5.4, 1.0, 0.45), (42, 7.0, 12.5, 5.2, 0.5, 0.5)]):   # topete espetado para cima e para trás
-        p, n = hs(y, a, -0.6); tuft(M, "fur_h", p, nz(n * f_ + H.y * u_ - fwd * 0.35), nz(n + fwd * 0.4), L_ * hk, w * hk, "lock", curl=0.65, nv=5, side=0.10 * (1 if a > 0 else -1))
-    for a, y, L_, w in ((-30, 7.0, 8.5, 3.6), (-10, 7.6, 7.0, 3.0), (18, 7.4, 8.0, 3.4), (36, 6.8, 9.0, 3.6)): p, n = hs(y, a, 0.0); tuft(M, "fur_h", p, nz(n * 0.55 - H.y * 0.85 + X * (0.35 if a > 0 else -0.35)), n, L_ * hk, w * hk, "lock", curl=0.35, nv=4)      # franja
+    C0 = hp(0, 3.5, -2.5)                                      # centro de onde a juba irradia
+    def ray(y, a, L_, w, lift, back, pt="lock", curl=0.15, nv=4, h=0.42, bone="fur_h"):
+        p, n = hs(y, a, -0.9); o = nz(p - C0); d = nz(o * 1.0 + H.y * lift - fwd * back); tuft(M, bone, p, d, nz(np.cross(np.cross(d, o + H.y * 0.3 + V(0, 0, 0.01)), d)), L_ * hk * rn.uniform(0.9, 1.12), w * hk, pt, h=h, curl=curl, nv=nv, side=rn.uniform(-0.06, 0.06))
+    # juba espetada: linha da testa para cima, coroa, lados e nuca (como no anime: aponta para todos os lados)
+    for a, L_ in ((-54, 14), (-36, 17), (-18, 20), (0, 22), (18, 20), (36, 17), (54, 14)): ray(8.6, a, L_, 6.6, 1.15, 0.05)
+    for a, L_ in ((-60, 19), (-40, 23), (-20, 27), (0, 29), (20, 27), (40, 23), (60, 19)): ray(10.4, a, L_, 7.8, 0.95, 0.35, "lockd")
     for s in (1, -1):
-        for j, (a, y, L_, w) in enumerate(((66, 6.0, 20, 5.0), (80, 4.5, 25, 6.0), (96, 5.5, 30, 6.8))): p, n = hs(y, a * s, -0.3); q = p + n * 2.6 * hk; lock(M, "fur_h", [p - n * hk + H.y * 1.5, q - H.y * L_ * 0.35 * hk, q + n * (1.2 + 1.2 * j) - H.y * L_ * 0.72 * hk - fwd * j, q + n * (3.5 + 2 * j) - H.y * L_ * hk - fwd * 1.5 * j], w * hk, w * 0.5 * hk, "lock" if j < 2 else "lockd", up=n, nu=6, nv=6)
-    for r_, (y, n0, L_, w, bk) in enumerate(((9.6, 9, 17, 6.4, 0.9), (7.0, 9, 22, 7.0, 1.0), (4.0, 9, 27, 7.6, 1.0))):            # volume de trás (3 camadas)
-        for j in range(n0): a = 180 + (j - (n0 - 1) / 2) * (200 / n0) * (1 - 0.08 * r_); p, n = hs(y, a, -0.8); tuft(M, "fur_h", p, nz(n * bk + H.y * (0.45 - 0.42 * r_)), n, L_ * hk * rn.uniform(0.9, 1.12), w * hk, "lock" if (j + r_) % 3 else "lockd", curl=0.75, nv=5, side=rn.uniform(-0.1, 0.1))
-    for r_, (y, n0, ln, w, z) in enumerate(((2.0, 7, 66, 9.0, 11.5), (-2.0, 6, 56, 9.0, 8.0))):                                  # cabelo longo até a cintura
+        for y, a, L_, w, li, bk in ((7.4, 70, 18, 7.0, 0.75, 0.25), (5.2, 78, 19, 7.2, 0.28, 0.25), (2.8, 84, 18, 6.8, -0.12, 0.25), (0.4, 90, 16, 6.2, -0.50, 0.25), (-2.2, 96, 15, 5.6, -0.95, 0.20), (7.8, 98, 25, 8.4, 0.70, 0.55), (5.0, 106, 27, 8.8, 0.22, 0.60), (2.0, 112, 27, 8.6, -0.22, 0.60), (-1.2, 116, 25, 8.0, -0.65, 0.55)): ray(y, a * s, L_, w, li, bk, "lock" if a < 95 else "lockd")
+    for y, n0, L_, w, li in ((9.4, 5, 30, 9.0, 0.85), (6.4, 6, 33, 9.6, 0.42), (3.0, 6, 34, 9.8, -0.02)):
+        for j in range(n0): ray(y, 180 + (j - (n0 - 1) / 2) * 24, L_, w, li, 0.55, "lock" if j % 2 else "lockd", curl=0.22)
+    for r_, (y, n0, ln, w, z) in enumerate(((0.5, 5, 64, 10.5, 15), (-3.0, 5, 52, 10.0, 10))):                                  # cabelo longo nas costas, em mechas pontudas
         for j in range(n0):
-            q = (j - (n0 - 1) / 2) / ((n0 - 1) / 2); p = hp(q * 6.2, y, -7.5 + abs(q) * 2.5); e = ln * (1 - 0.20 * q * q) * rn.uniform(0.92, 1.06); lock(M, "hair1", [p, p + V(q * 4.0, -e * 0.12, z), p + V(q * 8.5, -e * 0.45, z + 4.5 - 2 * abs(q)), p + V(q * 10.5 + rn.uniform(-1, 1), -e * 0.78, z + 5.0), p + V(q * 9.5, -e, z + 9.5)], w * hk, w * 0.55 * hk, "lock" if (j + r_) % 2 else "lockd", up=V(q * 0.3, 0.2, 1), nu=7, nv=9)
-    # gema e tiara
-    ang = np.linspace(-84, 84, 15); a0 = np.array([[hs(y, a, e)[0] for a in ang] for y, e in ((4.7, 0.0), (4.8, 0.45), (6.0, 0.45), (6.1, 0.0))]); M.grid("head", a0, "gold", np.abs(ang)[None] / 90 * 0.7 + 0.1, np.array([[0.0], [0.25], [0.75], [1.0]])); p, n = hs(5.4, 0, 0.3); dome(M, "head", p, n, Y, 1.7 * hk, 2.1 * hk, 1.3 * hk, "gem", nr=3, nu=10)
-    # manto de pelo branco: gola, ombros e braços até o cotovelo; braçadeiras
-    for r_, (s0, n0, L_, w) in enumerate(((k[6] - 2.0, 13, 14, 8.6), (k[5] + 1.5, 13, 16, 9.4))):
-        for j in range(n0): a = 360 * (j + 0.5 * (r_ % 2)) / n0; p, n = on_surface(T, s0, a, -1.2); tuft(M, "mane", p, nz(n * 0.95 + V(0, -0.65, 0)), n, L_ * rn.uniform(0.9, 1.12), w, "lockw", curl=0.35, nv=4)
+            q = (j - (n0 - 1) / 2) / ((n0 - 1) / 2); p = hp(q * 5.6, y, -7.0 + abs(q) * 2.5); e = ln * (1 - 0.22 * q * q) * rn.uniform(0.92, 1.08); lock(M, "hair1", [p, p + V(q * 5, -e * 0.06, z * 0.9), p + V(q * 11, -e * 0.40, z + 7 - 2 * abs(q)), p + V(q * 14 + rn.uniform(-1, 1), -e * 0.76, z + 8), p + V(q * 17, -e, z + 14)], w * hk, w * 0.5 * hk, "lock" if (j + r_) % 2 else "lockd", up=V(q * 0.3, 0.2, 1), nu=6, nv=8, prof=lambda u: (0.55 + 0.65 * math.sin(math.pi * min(1, u * 1.1 + 0.08))) * (1 - u ** 2.6))
+    # tiara fina com pedra laranja
+    ang = np.linspace(-84, 84, 13); a0 = np.array([[hs(y, a, e)[0] for a in ang] for y, e in ((5.3, 0.0), (5.4, 0.40), (6.2, 0.40), (6.3, 0.0))]); M.grid("head", a0, "gold", np.abs(ang)[None] / 90 * 0.7 + 0.1, np.array([[0.0], [0.25], [0.75], [1.0]])); p, n = hs(5.8, 0, 0.3)
+    q = np.array([V(0, 2.6, 0), V(1.7, 0, 0), V(0, -2.6, 0), V(-1.7, 0, 0)]) * hk
+    for sc, dz, pt in ((1.35, 0.35, "gold"), (0.95, 0.85, "gem")):
+        tip = p + n * (dz + 0.9) * hk; P4 = p + q * sc + n * dz * hk
+        for i in range(4): A_, B_ = P4[i], P4[(i + 1) % 4]; f = nz(np.cross(B_ - A_, tip - A_)); f = f * (1 if f @ n > 0 else -1); G = np.array([[A_, B_], [tip, tip]]); M.grid("head", G, pt, np.array([[0.2, 0.8]]), np.array([[0.9], [0.3 if i % 2 else 0.5]]), N=np.repeat(f[None], 4, 0).reshape(2, 2, 3), out=np.repeat(f[None], 4, 0).reshape(2, 2, 3))
+    # pelo branco: gola atrás e nos lados, ombros e pontas soltas; braço liso até o punho azul
+    for r_, (s0, n0, L_, w) in enumerate(((k[6] - 2.5, 9, 13, 9.0), (k[5] + 1.0, 11, 14, 10.0))):
+        for j in range(n0): a = -122 + 244 * (j + 0.25 * (r_ % 2)) / (n0 - 1); p, n = on_surface(T, s0, a, -1.4); tuft(M, "mane", p, nz(n * 0.8 + V(0, -0.65, 0)), n, L_ * rn.uniform(0.9, 1.12), w, "lockw", h=0.35, curl=0.25, nv=3)
     for s, L, l in ((1, "left", "l"), (-1, "right", "r")):
         A, E, W = SHO[s], ELB[s], WRI[s]; d = nz(E - A)
-        for r_, (u, rad, L_) in enumerate(((0.02, 7.4, 13), (0.36, 7.4, 12), (0.68, 6.6, 11))):
-            for j in range(8):
-                q = 2 * math.pi * (j + 0.5 * (r_ % 2)) / 8; o = nz(X * math.cos(q) * s + Z * math.sin(q)); o = nz(o - d * (o @ d)); 
-                if r_ == 0 and o[0] * s < -0.3: continue
-                tuft(M, f"{L}Arm", A + (E - A) * u + o * rad * 0.78 * m, nz(o * 0.62 + d), o, L_, 7.4, "lockw", curl=0.2, nv=4)
-        tube(M, f"arm2_{l}", [E + (W - E) * q for q in (0.36, 0.52, 0.78, 0.94)], [6.6 * m, 6.6 * m, 5.6 * m, 4.8 * m], "boot", up=V(s, 0.1, 0.2), nu=12, nv=5, tip0=0.05, tip1=0.05)
-        for q, r in ((0.38, 7.1), (0.90, 5.5)): tube(M, f"arm2_{l}", [E + (W - E) * (q + e) for e in (-0.05, 0.0, 0.05)], [r * 0.96 * m, r * 1.05 * m, r * 0.96 * m], "gold", up=V(s, 0.1, 0.2), nu=12, nv=2, tip0=0.05, tip1=0.05)
+        for u, rad, L_, n0 in ((0.0, 7.6, 13, 6), (0.62, 6.6, 10, 5)):
+            for j in range(n0): q = math.radians(-95 + 190 * j / (n0 - 1)); o = nz(X * math.cos(q) * s + Z * math.sin(q)); o = nz(o - d * (o @ d)); tuft(M, f"{L}Arm", A + (E - A) * u + o * rad * 0.82 * m + V(0, 2 if u == 0 else 0, 0), nz(o * 0.45 + d), o, L_, 8.4, "lockw", h=0.32, curl=0.1, nv=3)
+        for j in range(5): q = math.radians(-100 + 200 * j / 4); o = nz(X * math.cos(q) * s + Z * math.sin(q)); w_ = nz(W - E); o = nz(o - w_ * (o @ w_)); tuft(M, f"arm2_{l}", E + (W - E) * 0.10 + o * 5.8 * m, nz(o * 0.4 + w_), o, 9, 7.0, "lockw", h=0.32, curl=0.05, nv=3)
+        tube(M, f"arm2_{l}", [E + (W - E) * q for q in (0.38, 0.52, 0.78, 0.94)], [7.0 * m, 6.7 * m, 5.6 * m, 4.9 * m], "sleeve", up=V(s, 0.1, 0.2), nu=12, nv=4, tip0=0.05, tip1=0.05)
+        for q, r in ((0.40, 6.9), (0.92, 4.9)): rope(M, f"arm2_{l}", [E + (W - E) * (q - 0.075), E + (W - E) * (q + 0.075)], r * m, 1.7, V(s, 0.1, 0.2))
         bird_wing(M, s, l, WJ[s], fwd)
 
 def quadruped(sp):
@@ -238,7 +276,7 @@ def quadruped(sp):
     B = [("root", None, V(0, 0, 0)), ("q_hips", "root", V(0, 66, 30)), ("q_spine", "q_hips", V(0, 68, 6)), ("q_chest", "q_spine", V(0, 66, -18)), ("fur", "q_chest", V(0, 78, -20)), ("spines", "q_chest", V(0, 80, -10)), ("evo", "fur", V(0, 80, -22)), ("mane", "q_chest", neck), ("q_neck", "q_chest", neck), ("head", "q_neck", H.p(0, -3, -7)), ("snout", "head", H.p(0, -2, zz["stop"])), ("jaw", "snout", jv),
          ("ear_l", "head", ev[1]), ("ear_r", "head", ev[-1]), ("fur_h", "head", H.p(0, 0, -2)), ("horns", "head", H.p(0, 8, 0)), ("evo_h", "fur_h", H.p(0, 8, 2))]
     for s, l in ((1, "l"), (-1, "r")): B += [(f"qf_{l}", "q_chest", A[s]), (f"qf2_{l}", f"qf_{l}", E[s]), (f"qf3_{l}", f"qf2_{l}", Wr[s]), (f"qf4_{l}", f"qf3_{l}", F[s]), (f"claws_{l}", f"qf4_{l}", F[s] + V(0, -4, -10)), (f"qh_{l}", "q_hips", J[s]), (f"qh2_{l}", f"qh_{l}", K[s]), (f"qh3_{l}", f"qh2_{l}", O[s]), (f"qh4_{l}", f"qh3_{l}", N[s]), (f"toes_{l}", f"qh4_{l}", N[s] + V(0, -4, -10))]
-    B += [(f"tail{i}", "q_hips" if i == 0 else f"tail{i - 1}", tp[i]) for i in range(6)] + [("leftItem", "q_chest", A[1]), ("rightItem", "q_chest", A[-1])]; M = Mesh(f"geometry.etheria_mesh_beast_{sp}_real", B, 512); M.k = (20.5 if W_ else 22.5) / 80.0; std_patches(M, sp, "real", S_)
+    B += [("q_tail", "q_hips", tp[0])] + [(f"tail{i}", "q_tail" if i == 0 else f"tail{i - 1}", tp[i]) for i in range(6)] + [("leftItem", "q_chest", A[1]), ("rightItem", "q_chest", A[-1])]; M = Mesh(f"geometry.etheria_mesh_beast_{sp}_real", B, 512); M.k = (20.5 if W_ else 22.5) / 80.0; std_patches(M, sp, "real", S_)
     # tronco: garupa -> lombo -> costelas -> peito -> pescoço -> nuca
     P = Path([V(0, 66, 50), V(0, 68, 42), V(0, 67, 26), V(0, 66, 6), V(0, 66, -14), V(0, 69, -29), V(0, 80, -43), H.p(0, -2, -5)], up=Y, upfn=lambda u, p, d: V(0, 1, 0.35) if u > 0.6 else Y); k = P.kn; g = 0.92 if W_ else 1.06
     tb = list(zip(*[(0, 5, 5, 5), (k[1], 12.0 * g, 9.5, 10), (k[2], 15.0 * g, 12, 13), (k[3], 14.6 * g, 12, 17), (k[4], 17.0 * g, 14, 23), (k[5], 16.0 * g, 14, 21), (k[6], 12.5 * g, 11.5, 13.5), (P.L, 10.5 * g, 10, 9.5)])); f = lambda i: (lambda s: pchip(s, tb[0], tb[i]))

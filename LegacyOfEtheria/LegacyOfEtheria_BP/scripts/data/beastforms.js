@@ -31,12 +31,12 @@ export const BEAST_FORM_IDS = Object.keys(BEAST_FORMS);
 export const BEAST_SPECIES = {
   leao: { n: 0, name: "Leão (Carrion, o Rei Besta)", short: "Leão", col: ["gold", "ember"], rgb: [[1, 0.78, 0.3], [1, 0.42, 0.12]], roar: "mob.ravager.roar", growl: "mob.ravager.stun", pitch: 1,
     forms: { beast_form: "Homem-leão de juba curta e traje preto e dourado", beast_king: "Rei leão: juba cheia, ombreira de três peças no ombro direito e braçadeiras",
-      royal_beast: "Forma Besta Real de Carrion: cabelo dourado até a cintura, manto de pelo branco e asas de águia" } },
+      royal_beast: "Forma Besta Real de Carrion: cabelo dourado espetado e longo, tiara, marcas no rosto, pelo branco nos braços e asas brancas e marrons" } },
   lobo: { n: 1, name: "Lobo (linhagem de Grucius)", short: "Lobo", col: ["white", "mana"], rgb: [[0.72, 0.78, 0.88], [0.9, 0.95, 1]], roar: "mob.wolf.growl", growl: "mob.wolf.growl", pitch: 0.7,
-    forms: { beast_form: "Lobisomem de pelo cinza no corpo todo e cabeça de lobo", beast_king: "Lobisomem alfa: maior, gola espessa, garras longas",
+    forms: { beast_form: "Lobisomem de pelo cinza, cabeça de lobo e calça preta rasgada", beast_king: "Lobisomem alfa: maior, gola espessa, garras longas",
       royal_beast: "Lobo cinza gigante, de quatro patas" } },
   tigre: { n: 2, name: "Tigre branco (linhagem de Suphia)", short: "Tigre", col: ["white", "mana"], rgb: [[0.92, 0.96, 1], [0.4, 0.7, 1]], roar: "mob.polarbear.warning", growl: "mob.cat.hiss", pitch: 0.8,
-    forms: { beast_form: "Tigre branco em pé: listras pretas, olhos azuis e cauda longa", beast_king: "Tigre branco de guerra: maior e mais musculoso",
+    forms: { beast_form: "Tigre branco em pé: listras pretas, olhos azuis, saia preta e cauda longa", beast_king: "Tigre branco de guerra: maior e mais musculoso",
       royal_beast: "Tigre branco gigante, de quatro patas" } },
 };
 export const SPECIES_IDS = Object.keys(BEAST_SPECIES);

@@ -75,3 +75,20 @@ if __name__ == "__main__":
             else:
                 S = {"walk": 0.86, "gallop": 1.0, "run": 1.0, "sneak": 0.26}.get(mode, 0); D = i / n * 9.4315; t = {"attack": 0.4 * i / n, "air": 1.2 * i / n}.get(mode, i * 0.4); P = frame_loco(A, name, t, S, mode, D, yaw); ims.append(shot(rig, sp, f, P, yaw, off=D * (2.36 if S < 0.9 else 2.65) / 9.4315 if S else 0, label=f"{mode} {i}"))
         c = (n + 1) // 2; o = Image.new("RGB", (420 * c, 840)); [o.paste(x, (420 * (i % c), 420 * (i // c))) for i, x in enumerate(ims)]; o.save(out)
+    if cmd == "filme":
+        sp = sys.argv[3]; FPS = 24; SZ = (1280, 720); NM = {"leao": ("Forma Fera", "Rei Besta", "Besta Real (Carrion)"), "lobo": ("Forma Fera", "Rei Besta", "Besta Real (lobo)"), "tigre": ("Forma Fera", "Rei Besta", "Besta Real (tigre branco)")}[sp]; rigs = {f: load(f"{sp}_{f}") for f in BA.FM}
+        ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1280x720", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+        fo = ImageFont.truetype(FONT, 26); f2 = ImageFont.truetype(FONT, 15); T0 = 0.0
+        def put(f, P, yaw, ppb, off, lab):
+            im = shot(rigs[f], sp, f, P, yaw, 5, SZ, ppb, 0.90, off); d = ImageDraw.Draw(im); d.text((28, 22), lab, font=fo, fill=(240, 240, 245)); d.text((28, 58), "prévia do modelo e das animações (simulador, não é gravação do jogo)", font=f2, fill=(170, 175, 185)); ff.stdin.write(im.tobytes())
+        for f, tr, lab in zip(BA.FM, ("grow", "up", "wake"), NM):                                  # as três transformações, em 3/4
+            L = [x[1] for x in BA.TR.values() if x[0] == tr][0]; g = "r" if f == "real" else "b"
+            for i in range(int((L + 0.9) * FPS)): t = i / FPS; act = [(f"life_{sp}_{g}", T0 + t, 1)] + ([(f"tr_{tr}", t, 1)] if t < L else []); put(f, arms(pose(A, act, ctx()), 0, 0), 52 - 7 * t, {"fera": 230, "rei": 208, "real": 152 if sp == "leao" else 172}[f], 0, "Transformação: " + lab)
+            T0 += L + 0.9
+        for f, modes in (("rei", (("walk", 1.6, "andando"), ("attack", 1.2, "atacando"))), ("real", (("walk", 1.9, "andando"), ("run", 1.9, "correndo"), ("attack", 1.2, "atacando"), ("air", 2.4 if sp == "leao" else 1.0, "voando" if sp == "leao" else "no salto")))):
+            D = 0.0; off = 0.0
+            for mode, L, lab in modes:
+                S = {"walk": 0.86, "run": 1.0}.get(mode, 0); v = {"walk": 4.317, "run": 5.612}.get(mode, 0); per = 2.36 if mode == "walk" else 2.65
+                for i in range(int(L * FPS)): t = i / FPS; D += v / FPS / per * 9.4315; off += v / FPS; put(f, frame_loco(A, f"{sp}_{f}", T0 + t if mode != "attack" else t, S, {"run": "gallop"}.get(mode, mode), D, 90), 34 + 6 * t if mode == "air" and sp == "leao" else 90, (152 if sp == "leao" else 172) if f == "real" else 205, off, f"{NM[BA.FM.index(f)]}: {lab}")
+                T0 += L
+        ff.stdin.close(); sys.exit(ff.wait())
