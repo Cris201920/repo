@@ -137,7 +137,8 @@ check("rompimento: vínculo acaba dos dois lados, nome fica", !bonded(A.id, B.id
 check("rompimento: volta a ser alvo (PvP)", isValidTarget(B, A));
 
 // 7) RITUAL
-const give = (p, id, n) => p._inv.push({ typeId: id, amount: n });
+const freeSlot = (inv) => { let i = 0; while (inv[i] && inv[i].typeId) i++; return i; };   // primeira casa livre: com push o item podia cair na posição 36, fora do inventário de 36 casas
+const give = (p, id, n) => { p._inv[freeSlot(p._inv)] = { typeId: id, amount: n }; };
 const R0 = Math.random;
 dA.persist = []; clearBuffs(A.id); dA.attributes.intelligence = 150; dA.mana = 2000; dA.coins = 5000; dA.level = 60; tick(1); dA.mana = getStats(A).maxMana;
 give(A, "etheria:demonite_shard", 40); give(A, "minecraft:bone", 20); give(A, "minecraft:emerald", 4); give(A, "minecraft:diamond", 10); give(A, "minecraft:blaze_rod", 8); give(A, "minecraft:nether_star", 1);
