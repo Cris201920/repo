@@ -61,7 +61,7 @@ def foot(M, bone, toes, ankle, fwd, up, w, h, length, patch, tpatch, cpatch, toe
         c0 = q2 - d * toe_r * 0.3 + u * toe_r * 0.25; cone(M, b, [c0, c0 + d * claw * 0.55 + u * claw * 0.06, c0 + d * claw * 0.98 - u * claw * 0.42 * claw_bend], toe_r * 0.78, 0.12, cpatch, up=u, nu=5, nv=3)
 
 def wing(M, sd, S, E, W, tips, X, B, ra, patch_arm, patch_f, patch_m, patch_c, claw, sag=0.16, bow=0.05, billow=0.10, thumb=None, arm_k=1.0, spikes=None, root=8.0, up=V(0, 1, 0), nr=5, nb=5, tile=None, lead=0.05):
-    b = lambda q: f"rb_w{sd}_{q}"; m = lambda q: f"mem_w{sd}_{q}"; pn = nz(np.cross(E - S, X - S)); pn = pn if pn @ up > 0 else -pn; back = nz(X - E); back = nz(back - pn * (back @ pn))
+    b = lambda q: f"rb_w{sd}_{q}"; m = lambda q: next((x for x in ((f"mem_w{sd}_m{q}", f"mem_w{sd}_{q}") if q != "h" else (f"mem_w{sd}_h",)) if x in M.piv), b("hand")); pn = nz(np.cross(E - S, X - S)); pn = pn if pn @ up > 0 else -pn; back = nz(X - E); back = nz(back - pn * (back @ pn))
     # braço: úmero musculoso -> cotovelo -> antebraço -> punho
     d0 = nz(E - S)
     p = Path([S - d0 * root, S, E, W, W + nz(W - E) * 3.5], up=pn); ks = p.kn; sx = lambda q: float(np.interp(q, range(5), ks)); r = ra

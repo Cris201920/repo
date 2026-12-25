@@ -18,6 +18,20 @@
     "Texture.drg_veldora"
    ]
   },
+  "controller.render.etheria_player_dragon_veldora_mesh": {
+   "geometry": "Geometry.drg_veldora_m",
+   "materials": [
+    {
+     "*": "Material.default"
+    },
+    {
+     "rb_eye*": "Material.ref_eye"
+    }
+   ],
+   "textures": [
+    "Texture.drg_veldora_m"
+   ]
+  },
   "controller.render.etheria_player_dragon_velzard": {
    "geometry": "Geometry.drg_velzard",
    "materials": [
@@ -33,6 +47,20 @@
    ],
    "textures": [
     "Texture.drg_velzard"
+   ]
+  },
+  "controller.render.etheria_player_dragon_velzard_mesh": {
+   "geometry": "Geometry.drg_velzard_m",
+   "materials": [
+    {
+     "*": "Material.default"
+    },
+    {
+     "rb_eye*": "Material.ref_eye"
+    }
+   ],
+   "textures": [
+    "Texture.drg_velzard_m"
    ]
   },
   "controller.render.etheria_player_dragon_velgrynd": {
@@ -52,6 +80,20 @@
     "Texture.drg_velgrynd"
    ]
   },
+  "controller.render.etheria_player_dragon_velgrynd_mesh": {
+   "geometry": "Geometry.drg_velgrynd_m",
+   "materials": [
+    {
+     "*": "Material.default"
+    },
+    {
+     "rb_eye*": "Material.ref_eye"
+    }
+   ],
+   "textures": [
+    "Texture.drg_velgrynd_m"
+   ]
+  },
   "controller.render.etheria_player_dragon_veldanava": {
    "geometry": "Geometry.drg_veldanava",
    "materials": [
@@ -67,6 +109,20 @@
    ],
    "textures": [
     "Texture.drg_veldanava"
+   ]
+  },
+  "controller.render.etheria_player_dragon_veldanava_mesh": {
+   "geometry": "Geometry.drg_veldanava_m",
+   "materials": [
+    {
+     "*": "Material.default"
+    },
+    {
+     "rb_eye*": "Material.ref_eye"
+    }
+   ],
+   "textures": [
+    "Texture.drg_veldanava_m"
    ]
   }
  }

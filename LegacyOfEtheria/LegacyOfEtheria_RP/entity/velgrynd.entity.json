@@ -10,11 +10,13 @@
    },
    "textures": {
     "dragon": "textures/entity/etheria_ref_velgrynd",
-    "human": "textures/entity/etheria_velgrynd_human"
+    "human": "textures/entity/etheria_velgrynd_human",
+    "dragon_mesh": "textures/entity/etheria_mesh_velgrynd"
    },
    "geometry": {
     "dragon": "geometry.etheria_ref_velgrynd",
-    "human": "geometry.etheria_velgrynd_human"
+    "human": "geometry.etheria_velgrynd_human",
+    "dragon_mesh": "geometry.etheria_mesh_velgrynd"
    },
    "spawn_egg": {
     "base_color": "#8a0f12",
@@ -90,7 +92,12 @@
     "c_act": "controller.animation.etheria_ref.act"
    },
    "render_controllers": [
-    "controller.render.etheria_ref_dragon"
+    {
+     "controller.render.etheria_ref_dragon": "!(query.property('etheria:form') == 'dragon') || query.property('etheria:dcube')"
+    },
+    {
+     "controller.render.etheria_mesh_dragon": "query.property('etheria:form') == 'dragon' && !query.property('etheria:dcube')"
+    }
    ],
    "particle_effects": {
     "shock": "etheria:fx_is_shockwave",

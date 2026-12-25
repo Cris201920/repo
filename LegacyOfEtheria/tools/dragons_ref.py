@@ -701,6 +701,20 @@ def wing_tucked(w):
 def add_wing(ab, w, eul, k=1.0):
     for b, e in zip((w["hum"], w["fore"], w["hand"]), eul): ab.add(b, rot=tuple(x * k if not isinstance(x, str) else x for x in e))
 
+CAPE = ("idle", "run", "defend")
+def cape_bones(g):
+    """8.29: ossos dos painéis da asa que só existem na malha (tools/dmesh): voo (_h, _ma, _mb) e cortina contínua da pose em pé (_c)"""
+    for sd in "lr":
+        for q, par in (("h", "hand"), ("ma", "fore"), ("mb", "hum"), ("c", "fore")): g.bone(f"mem_w{sd}_{q}", f"rb_w{sd}_{par}", g.bones[f"rb_w{sd}_{par}"]["pivot"])
+
+def cape_scales(A):
+    """em pé: só a cortina; nas outras poses de corpo inteiro: só os painéis de voo (por escala 0; não mexe nos cubos)"""
+    for k, a in A.items():
+        if not (k in CAPE or k.startswith("fly") or k in ("rest", "death")): continue
+        for sd in "lr":
+            for q in ("h", "ma", "mb", "c"):
+                if (k in CAPE) != (q == "c"): a["bones"].setdefault(f"mem_w{sd}_{q}", {})["scale"] = [0, 0, 0]
+
 def flap(ab, w, freq, amp, sweep=0.0, ph=0.0, t=T):
     """batida articulada: úmero conduz, antebraço e mão atrasam (onda), dedos abrem no golpe para baixo"""
     sg = w["sg"]
@@ -931,6 +945,7 @@ def build_veldora():
     for sd in ("l", "r"):
         sx = 1 if sd == "l" else -1
         wings[sd] = wing(g, sd, "rb_chest", V(sx * 11, 98, 0), 16, W2, 5.4, 13)
+    cape_bones(g)
     info.update(neck=nk, neck_pts=npts[::2], head_fwd=fwd, head_up=nups[-1], tail=tk, tail_pts=tpts[::2], wings=wings, tail_end=tpts[-1], W2=W2, dih=16)
     return g, info
 
@@ -1109,7 +1124,7 @@ def anims_serpent(name, info):
     def head_life(ab, k=1.0):
         for j, b in enumerate(nk): ab.add(b, rot=(S_(70, 30 + j * 25, 1.5 * k), S_(29, j * 30, 3 * k), 0))
         ab.add("rb_head", rot=(S_(37, 80, 4 * k), S_(19, 0, 12 * k) + " + " + S_(47, 40, 3 * k), S_(31, 0, 3 * k)))
-        ab.add("rb_jaw", rot=(f"6 + math.pow(math.max(0, math.sin({T} * 41)), 5) * 18", 0, 0))
+        ab.add("rb_jaw", rot=(f"6 + math.pow(math.max(0, math.sin({T} * 41)), 5) * 18" if name != "velzard" else f"math.pow(math.max(0, math.sin({T} * 23)), 24) * 16", 0, 0))      # 8.29: Velzard mantém o sorriso fechado
     def limbs_paddle(ab, f, k=1.0, tuck=0.0):
         for (b, sg), ph in zip(arms + legs, (0, 180, 90, 270)):
             ab.add(b + "0", rot=(f"{round(50 * tuck, 1)} + " + S_(f, ph, 16 * k), 0, S_(f, ph + 60, -sg * 6 * k)))
@@ -1232,7 +1247,10 @@ RENDER = {"format_version": "1.8.0", "render_controllers": {"controller.render.e
     "arrays": {"geometries": {"Array.geo": ["Geometry.human", "Geometry.dragon"]}, "textures": {"Array.tex": ["Texture.human", "Texture.dragon"]}},
     "geometry": "Array.geo[query.property('etheria:form') == 'dragon' ? 1 : 0]",
     "materials": [{"*": "Material.default"}, {"mem_*": "Material.mem"}, {"rb_eye*": "Material.eye"}],
-    "textures": ["Array.tex[query.property('etheria:form') == 'dragon' ? 1 : 0]"]}}}
+    "textures": ["Array.tex[query.property('etheria:form') == 'dragon' ? 1 : 0]"]},
+    # 8.29: malha 3D (poly_mesh). Tudo opaco (membranas de duas folhas), só os olhos emissivos
+    "controller.render.etheria_mesh_dragon": {"geometry": "Geometry.dragon_mesh", "materials": [{"*": "Material.default"}, {"rb_eye*": "Material.eye"}], "textures": ["Texture.dragon_mesh"]}}}
+P_CUBE = "query.property('etheria:dcube')"          # 8.29: false = malha 3D (padrão), true = modelo de cubos (reserva; systems/dragonmodel.js)
 
 OLD_DRAGON_ANIMS = {"idle", "walk", "run", "fly", "attack", "bite", "claw", "tail", "roar", "ability", "takeoff", "landing", "hurt", "death",
                     "ctl_dragon", "serpent", "sf_rise", "sf_dive", "ambient", "rf_hover", "rf_rise", "rf_glide", "rf_dive", "gait"}
@@ -1243,6 +1261,7 @@ def wire_rp(name, kind, base=None):
     D["materials"] = {"default": "entity_alphatest", "mem": "entity_alphablend", "eye": "entity_emissive_alpha"}   # 8.26: olhos brilham
     D["textures"]["dragon"] = f"textures/entity/etheria_ref_{name}"
     D["geometry"]["dragon"] = f"geometry.etheria_ref_{base}"
+    D["textures"]["dragon_mesh"] = f"textures/entity/etheria_mesh_{name}"; D["geometry"]["dragon_mesh"] = f"geometry.etheria_mesh_{base}"
     an = {k: v for k, v in D["animations"].items() if k not in OLD_DRAGON_ANIMS and not k.startswith("r_") and not k.startswith("c_")}
     for k in ANIM_KEYS + NEW_KEYS: an[f"r_{k}"] = f"animation.etheria_ref_{base}.{k}"
     an["c_loco"] = f"controller.animation.etheria_ref.loco_{'s' if kind == 'serpent' else 'w'}"
@@ -1251,7 +1270,7 @@ def wire_rp(name, kind, base=None):
     DR = "query.property('etheria:form') == 'dragon'"
     keep = [x for x in D["scripts"]["animate"] if isinstance(x, dict) and list(x)[0] in an and not list(x)[0].startswith(("r_", "c_"))]
     D["scripts"]["animate"] = [{"c_loco": DR}, {"c_lift": DR}, {"c_act": DR}] + keep
-    D["render_controllers"] = ["controller.render.etheria_ref_dragon"]
+    D["render_controllers"] = [{"controller.render.etheria_ref_dragon": f"!({DR}) || {P_CUBE}"}, {"controller.render.etheria_mesh_dragon": f"{DR} && !{P_CUBE}"}]
     open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
 
 def wire_bp(name):
@@ -1260,6 +1279,7 @@ def wire_bp(name):
     pr.setdefault("etheria:fly", {"type": "int", "range": [0, 4], "default": 0, "client_sync": True})
     pr["etheria:dact"] = {"type": "int", "range": [0, 15], "default": 0, "client_sync": True}
     pr["etheria:bank"] = {"type": "int", "range": [-2, 2], "default": 0, "client_sync": True}
+    pr["etheria:dcube"] = {"type": "bool", "default": False, "client_sync": True}
     pr["etheria:dpose"] = {"type": "int", "range": [0, 3], "default": 0, "client_sync": True}
     fams = [e["components"].get("minecraft:type_family")] + [g.get("minecraft:type_family") for g in e.get("component_groups", {}).values()]
     for f in fams:
@@ -1312,6 +1332,8 @@ def wire_variant(vid):
     P = _palettes()
     src = os.path.join(RP, "textures", "entity", f"etheria_ref_{base}.png")
     recolor_palette(src, P[pal], P[gold], gamma).save(os.path.join(RP, "textures", "entity", f"etheria_ref_{vid}.png"), optimize=True)
+    msh = os.path.join(RP, "textures", "entity", f"etheria_mesh_{base}.png")
+    if os.path.exists(msh): recolor_palette(msh, P[pal], P[gold], gamma).save(os.path.join(RP, "textures", "entity", f"etheria_mesh_{vid}.png"), optimize=True)
     p = os.path.join(RP, "entity", f"{vid}.entity.json"); E = json.load(open(p)); D = E["minecraft:client_entity"]["description"]
     wire_rp(vid, KIND[base], base=base)
     E = json.load(open(p)); D = E["minecraft:client_entity"]["description"]
@@ -1382,6 +1404,7 @@ def wire_player():
     for k in [k for k in D["textures"] if k.startswith("drg_")]: del D["textures"][k]
     for lin in LINS:
         D["geometry"][f"drg_{lin}"] = f"geometry.etheria_ref_{lin}"; D["textures"][f"drg_{lin}"] = f"textures/entity/etheria_ref_{lin}"
+        D["geometry"][f"drg_{lin}_m"] = f"geometry.etheria_mesh_{lin}"; D["textures"][f"drg_{lin}_m"] = f"textures/entity/etheria_mesh_{lin}"
     D["materials"]["ref_mem"] = "entity_alphablend"; D["materials"]["ref_eye"] = "entity_emissive_alpha"
     keep_drg = {"drg_hide_humanoid"}
     an = {k: v for k, v in D["animations"].items() if not (k.startswith("drg_") and k not in keep_drg) and not k.startswith(("pd_", "pdc_"))}
@@ -1390,6 +1413,13 @@ def wire_player():
         for short, full, cond in player_entries(lin):
             an[short] = full; anim.append({short: cond})
     D["animations"] = an; D["scripts"]["animate"] = anim
+    # 8.29: malha 3D ou cubos (etheria:dcube), cada um no seu controlador (se um falhar, o outro continua de pé)
+    rcs = [x for x in D["render_controllers"] if not (isinstance(x, dict) and list(x)[0].startswith("controller.render.etheria_player_dragon_"))]
+    ix = next((i for i, x in enumerate(D["render_controllers"]) if isinstance(x, dict) and list(x)[0].startswith("controller.render.etheria_player_dragon_")), len(rcs)); new_rc = []
+    for lin in LINS:
+        cond = f"query.property('etheria:lin') == '{lin}' && {LF} && !variable.is_first_person && !variable.map_face_icon && !query.is_spectator"
+        new_rc += [{f"controller.render.etheria_player_dragon_{lin}": f"{cond} && {P_CUBE}"}, {f"controller.render.etheria_player_dragon_{lin}_mesh": f"{cond} && !{P_CUBE}"}]
+    D["render_controllers"] = rcs[:ix] + new_rc + rcs[ix:]
     K = " : ".join(f"(query.property('etheria:lin') == '{l}' ? {P_K[l]}" for l in LINS) + " : 1" + ")" * len(LINS)
     new = f"({LF} ? (query.property('etheria:lform') == 'true' ? 0.85 : 0.55) * {K} : 0.9375)"
     D["scripts"]["scale"] = D["scripts"]["scale"].replace(OLD_PLAYER_SCALE, new)
@@ -1398,12 +1428,14 @@ def wire_player():
     for lin in LINS:
         rc[f"controller.render.etheria_player_dragon_{lin}"] = {"geometry": f"Geometry.drg_{lin}", "materials": [{"*": "Material.default"}, {"mem_*": "Material.ref_mem"}, {"rb_eye*": "Material.ref_eye"}],
                                                                "textures": [f"Texture.drg_{lin}"]}
+        rc[f"controller.render.etheria_player_dragon_{lin}_mesh"] = {"geometry": f"Geometry.drg_{lin}_m", "materials": [{"*": "Material.default"}, {"rb_eye*": "Material.ref_eye"}], "textures": [f"Texture.drg_{lin}_m"]}
     open(os.path.join(RP, "render_controllers", "etheria_player_dragon.render_controllers.json"), "w").write(json.dumps({"format_version": "1.8.0", "render_controllers": rc}, indent=1) + "\n")
     # BP: ação/inclinação/forma numéricas no jogador
     p = os.path.join(BP, "entities", "player.json"); E = json.load(open(p)); pr = E["minecraft:entity"]["description"].setdefault("properties", {})
     want = {"etheria:dact": {"type": "int", "range": [0, 15], "default": 0, "client_sync": True},
             "etheria:bank": {"type": "int", "range": [-2, 2], "default": 0, "client_sync": True},
             "etheria:dpose": {"type": "int", "range": [0, 3], "default": 0, "client_sync": True},
+            "etheria:dcube": {"type": "bool", "default": False, "client_sync": True},
             PDRG: {"type": "int", "range": [0, len(LINS)], "default": 0, "client_sync": True}}
     if any(pr.get(k) != v for k, v in want.items()):
         pr.update(want); open(p, "w").write(json.dumps(E, indent=1, ensure_ascii=False) + "\n")
@@ -1416,6 +1448,7 @@ def build(name, tex=True):
         import dragon_serpents as DS; DS.anims_extra(A, info)
     import dragon_states as DSt
     NEWA = DSt.build_states(name, info, A)          # 8.26: estados que faltavam + expressão/dedos/velocidade nas existentes
+    if info.get("biped"): cape_scales(A); cape_scales(NEWA)
     pngp = os.path.join(RP, "textures", "entity", f"etheria_ref_{name}.png")
     DSK.orient(g, info["kind"]); DSK.cull_hidden(g); DSK.share_plates(g)      # 8.28: escamas orientadas, faces escondidas fora, placas com 1 retângulo
     pack(g, TEX, TEX, 2.0)
@@ -1433,6 +1466,12 @@ def build(name, tex=True):
     A.update(NEWA); info["_geo"] = g
     return g, info, geo, A
 
+def write_mesh(n):
+    """8.29: modelo principal em malha 3D (tools/dmesh). Precisa de gcc (oclusão/render); sem ele ficam os arquivos já gerados do repositório"""
+    import shutil, subprocess
+    if not shutil.which("gcc"): print(f"{n}: sem gcc - malha mantida como está"); return
+    r_ = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "dmesh", "build.py"), n], capture_output=True, text=True); print((r_.stdout or "").strip() or (r_.stderr or "")[-600:])
+
 def main():
     args = sys.argv[1:]
     only = args[args.index("--only") + 1] if "--only" in args else None
@@ -1443,6 +1482,7 @@ def main():
         g, info, geo, A = build(n, tex)
         wire_rp(n, info["kind"]); wire_bp(n); fxres[n] = (info, A, geo)
         print(f"{n}: {len(g.cubes)} cubos, {len(g.order)} ossos")
+        if tex: write_mesh(n)
     if len(fxres) == len(DRAGONS):          # 8.26: efeitos ancorados às animações (partícula + âncoras/escala/duração para os scripts)
         import dragon_fx; dragon_fx.write(fxres)
     # 8.25.3: variantes (chefe do Vazio + domáveis) e a forma de dragão do jogador usam os modelos novos

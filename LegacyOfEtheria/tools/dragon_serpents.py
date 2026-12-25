@@ -268,7 +268,7 @@ def build_velgrynd():
     set_density(g)
     info["chain_fn"] = framed_targets(spts[::SUB], sups[::SUB])
     info.update(body=sk, body_pts=spts[::SUB], neck=nk, neck_pts=npts[::SUB], head_fwd=fwd, tail=sk[-12:], NB=NB,
-                extra_bones=dict(mane=["rb_mane_l", "rb_mane_r"], whisk=[("rb_whl0", "rb_whl1", 1), ("rb_whr0", "rb_whr1", -1)], fin="rb_tailfin"))
+                mesh=dict(spts=spts, sups=sups, npts=npts, nups=nups, srw=srw), extra_bones=dict(mane=["rb_mane_l", "rb_mane_r"], whisk=[("rb_whl0", "rb_whl1", 1), ("rb_whr0", "rb_whr1", -1)], fin="rb_tailfin"))
     return g, info
 
 def tail_fins(g, sk, spts, sups, srw, big=False):
@@ -388,7 +388,7 @@ def build_velzard():
     nrw = prof(u, [(0, 9.0), (0.25, 9.6), (0.5, 12.6), (0.65, 13.4), (0.78, 9.0), (0.88, 5.6), (1, 5.2)])
     nrh = prof(u, [(0, 9.0), (0.25, 8.0), (0.5, 9.0), (0.65, 9.2), (0.78, 7.0), (0.88, 5.4), (1, 5.0)])
     nk, nups, _ = body_chain(g, "rb_neck", "rb_chest", npts, nrw, nrh, "neck", V(0, 0.02, 1), caps=(False, False), extra={"torso": 1})
-    hd = npts[-1]; fwd = nz(V(0, -0.18, -1))
+    hd = npts[-1]; fwd = nz(V(0, -0.62, -1))      # 8.29: rosto inclinado para baixo (como a arte)
     g.bone("rb_head", nk[-1], hd)
     hf = HFz(hd + fwd * 1.0, fwd, V(0, 1, 0))
     g.bone("rb_jaw", "rb_head", hf.p(0, -2.5, 3))
@@ -426,7 +426,7 @@ def build_velzard():
     set_density(g)
     info["chain_fn"] = framed_targets(spts[::SUB], sups[::SUB])
     info.update(body=sk, body_pts=spts[::SUB], neck=nk, neck_pts=npts[::SUB], head_fwd=fwd, tail=sk[-12:], NB=NB,
-                extra_bones=dict(hair=HAIR_BONES, fan=FAN_BONES, fin="rb_tailfin"))
+                mesh=dict(spts=spts, sups=sups, npts=npts, nups=nups, srw=srw, fan=dict(FAN_DIRS)), extra_bones=dict(hair=HAIR_BONES, fan=FAN_BONES, fin="rb_tailfin"))
     return g, info
 
 HAIR_BONES = []

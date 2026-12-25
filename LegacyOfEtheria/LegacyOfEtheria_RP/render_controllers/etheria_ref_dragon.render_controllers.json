@@ -31,6 +31,20 @@
    "textures": [
     "Array.tex[query.property('etheria:form') == 'dragon' ? 1 : 0]"
    ]
+  },
+  "controller.render.etheria_mesh_dragon": {
+   "geometry": "Geometry.dragon_mesh",
+   "materials": [
+    {
+     "*": "Material.default"
+    },
+    {
+     "rb_eye*": "Material.eye"
+    }
+   ],
+   "textures": [
+    "Texture.dragon_mesh"
+   ]
   }
  }
 }
