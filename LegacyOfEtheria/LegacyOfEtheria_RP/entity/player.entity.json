@@ -132,7 +132,16 @@
     "drg_velgrynd": "textures/entity/etheria_ref_velgrynd",
     "drg_velgrynd_m": "textures/entity/etheria_mesh_velgrynd",
     "drg_veldanava": "textures/entity/etheria_ref_veldanava",
-    "drg_veldanava_m": "textures/entity/etheria_mesh_veldanava"
+    "drg_veldanava_m": "textures/entity/etheria_mesh_veldanava",
+    "bmesh_leao_fera": "textures/entity/etheria_mesh_beast_leao_fera",
+    "bmesh_leao_rei": "textures/entity/etheria_mesh_beast_leao_rei",
+    "bmesh_leao_real": "textures/entity/etheria_mesh_beast_leao_real",
+    "bmesh_lobo_fera": "textures/entity/etheria_mesh_beast_lobo_fera",
+    "bmesh_lobo_rei": "textures/entity/etheria_mesh_beast_lobo_rei",
+    "bmesh_lobo_real": "textures/entity/etheria_mesh_beast_lobo_real",
+    "bmesh_tigre_fera": "textures/entity/etheria_mesh_beast_tigre_fera",
+    "bmesh_tigre_rei": "textures/entity/etheria_mesh_beast_tigre_rei",
+    "bmesh_tigre_real": "textures/entity/etheria_mesh_beast_tigre_real"
    },
    "geometry": {
     "default": "geometry.humanoid.custom",
@@ -238,7 +247,16 @@
     "drg_velgrynd": "geometry.etheria_ref_velgrynd",
     "drg_velgrynd_m": "geometry.etheria_mesh_velgrynd",
     "drg_veldanava": "geometry.etheria_ref_veldanava",
-    "drg_veldanava_m": "geometry.etheria_mesh_veldanava"
+    "drg_veldanava_m": "geometry.etheria_mesh_veldanava",
+    "bmesh_leao_fera": "geometry.etheria_mesh_beast_leao_fera",
+    "bmesh_leao_rei": "geometry.etheria_mesh_beast_leao_rei",
+    "bmesh_leao_real": "geometry.etheria_mesh_beast_leao_real",
+    "bmesh_lobo_fera": "geometry.etheria_mesh_beast_lobo_fera",
+    "bmesh_lobo_rei": "geometry.etheria_mesh_beast_lobo_rei",
+    "bmesh_lobo_real": "geometry.etheria_mesh_beast_lobo_real",
+    "bmesh_tigre_fera": "geometry.etheria_mesh_beast_tigre_fera",
+    "bmesh_tigre_rei": "geometry.etheria_mesh_beast_tigre_rei",
+    "bmesh_tigre_real": "geometry.etheria_mesh_beast_tigre_real"
    },
    "scripts": {
     "scale": "query.property('etheria:bform') > 0 ? (query.property('etheria:bsp') == 1 ? (query.property('etheria:bform') == 1 ? 1.184 : (query.property('etheria:bform') == 2 ? 1.332 : 1.445)) : (query.property('etheria:bsp') == 2 ? (query.property('etheria:bform') == 1 ? 1.109 : (query.property('etheria:bform') == 2 ? 1.19 : 1.318)) : (query.property('etheria:bform') == 1 ? 1.129 : (query.property('etheria:bform') == 2 ? 1.197 : 1.344)))) : ((query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic') ? (query.property('etheria:lform') == 'true' ? 0.85 : 0.55) * (query.property('etheria:lin') == 'veldora' ? 0.873 : (query.property('etheria:lin') == 'velzard' ? 1.18 : (query.property('etheria:lin') == 'velgrynd' ? 1.236 : (query.property('etheria:lin') == 'veldanava' ? 1.217 : 1)))) : 0.9375)",
@@ -246,12 +264,18 @@
      "variable.is_holding_right = 0.0;",
      "variable.is_blinking = 0.0;",
      "variable.last_blink_time = 0.0;",
-     "variable.hand_bob = 0.0;"
+     "variable.hand_bob = 0.0;",
+     "variable.etheria_bm = 0.0;",
+     "variable.etheria_airw = 0.0;",
+     "variable.etheria_snk = 0.0;"
     ],
     "pre_animation": [
      "variable.etheria_dragon = (query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic' || (query.property('etheria:slime') || query.property('etheria:mimic') > 0) || query.property('etheria:bform') > 0) ? 1.0 : 0.0;",
      "variable.etheria_land = (variable.etheria_air > 0.3 && query.is_on_ground) ? query.life_time : variable.etheria_land;",
      "variable.etheria_air = query.is_on_ground ? 0.0 : variable.etheria_air + query.delta_time;",
+     "variable.etheria_bm = (query.property('etheria:bform') > 0 && !query.property('etheria:dcube') && !variable.is_first_person) ? query.property('etheria:bsp') * 3 + query.property('etheria:bform') : 0;",
+     "variable.etheria_airw = variable.etheria_airw + ((query.is_on_ground ? 0.0 : 1.0) - variable.etheria_airw) * math.min(1.0, query.delta_time * 9.0);",
+     "variable.etheria_snk = variable.etheria_snk + ((query.is_sneaking ? 1.0 : 0.0) - variable.etheria_snk) * math.min(1.0, query.delta_time * 10.0);",
      "variable.helmet_layer_visible = !query.has_head_gear;",
      "variable.leg_layer_visible = 1.0;",
      "variable.boot_layer_visible = 1.0;",
@@ -749,7 +773,7 @@
       "tfxb_true": "query.property('etheria:tfx') == 'true'"
      },
      {
-      "drg_hide_humanoid": "variable.etheria_dragon && !variable.is_first_person"
+      "drg_hide_humanoid": "(query.property('etheria:lform') == 'true' || query.property('etheria:lform') == 'draconic' || (query.property('etheria:slime') && query.property('etheria:mimic') == 0)) && query.property('etheria:bform') == 0 && !variable.is_first_person"
      },
      {
       "etheria_rstyle_heavy": "query.property('etheria:rstyle') == 'heavy' && !variable.is_first_person && variable.etheria_dragon == 0.0 && !query.is_riding"
@@ -887,43 +911,169 @@
       "eth_flean": "query.property('etheria:flean') != 27 && !variable.is_first_person"
      },
      {
-      "bform_life": "query.property('etheria:bform') > 0"
+      "bform_life": "query.property('etheria:dcube') && query.property('etheria:bform') > 0"
      },
      {
-      "bform_gait_leao": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 0"
+      "bform_gait_leao": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 0"
      },
      {
-      "bform_attack": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 0 && variable.attack_time > 0"
+      "bform_attack": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 0 && variable.attack_time > 0"
      },
      {
-      "bform_gait_lobo": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 1"
+      "bform_gait_lobo": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 1"
      },
      {
-      "bform_attack_lobo": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 1 && variable.attack_time > 0"
+      "bform_attack_lobo": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 1 && variable.attack_time > 0"
      },
      {
-      "bform_gait_tigre": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 2"
+      "bform_gait_tigre": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 2"
      },
      {
-      "bform_attack_tigre": "query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 2 && variable.attack_time > 0"
+      "bform_attack_tigre": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:bsp') == 2 && variable.attack_time > 0"
      },
      {
-      "bform_tr_grow": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 1"
+      "bform_tr_grow": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:btr') == 1"
      },
      {
-      "bform_tr_up": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 2"
+      "bform_tr_up": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:btr') == 2"
      },
      {
-      "bform_tr_back": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 3"
+      "bform_tr_back": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:btr') == 3"
      },
      {
-      "bform_tr_evo": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 4"
+      "bform_tr_evo": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:btr') == 4"
      },
      {
-      "bform_tr_wake": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 5"
+      "bform_tr_wake": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:btr') == 5"
      },
      {
-      "bform_tr_tired": "query.property('etheria:bform') > 0 && query.property('etheria:btr') == 6"
+      "bform_tr_tired": "query.property('etheria:dcube') && query.property('etheria:bform') > 0 && query.property('etheria:btr') == 6"
+     },
+     {
+      "bm_walk_leao_fera": "variable.etheria_bm == 1 ? (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_walk_leao_rei": "variable.etheria_bm == 2 ? (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_walk_leao_real": "variable.etheria_bm == 3 ? (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_walk_lobo_fera": "variable.etheria_bm == 4 ? (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_walk_lobo_rei": "variable.etheria_bm == 5 ? (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_walk_lobo_real": "variable.etheria_bm == 6 ? (1.0 - variable.etheria_airw) * (1.0 - math.clamp((query.modified_move_speed - 0.9) * 12, 0, 1)) : 0.0"
+     },
+     {
+      "bm_gallop_lobo_real": "variable.etheria_bm == 6 ? (1.0 - variable.etheria_airw) * math.clamp((query.modified_move_speed - 0.9) * 12, 0, 1) : 0.0"
+     },
+     {
+      "bm_walk_tigre_fera": "variable.etheria_bm == 7 ? (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_walk_tigre_rei": "variable.etheria_bm == 8 ? (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_walk_tigre_real": "variable.etheria_bm == 9 ? (1.0 - variable.etheria_airw) * (1.0 - math.clamp((query.modified_move_speed - 0.9) * 12, 0, 1)) : 0.0"
+     },
+     {
+      "bm_gallop_tigre_real": "variable.etheria_bm == 9 ? (1.0 - variable.etheria_airw) * math.clamp((query.modified_move_speed - 0.9) * 12, 0, 1) : 0.0"
+     },
+     {
+      "bm_life_leao_b": "(variable.etheria_bm == 1 || variable.etheria_bm == 2)"
+     },
+     {
+      "bm_air_leao_b": "(variable.etheria_bm == 1 || variable.etheria_bm == 2) ? variable.etheria_airw : 0.0"
+     },
+     {
+      "bm_sneak_leao_b": "(variable.etheria_bm == 1 || variable.etheria_bm == 2) ? variable.etheria_snk * (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_attack_leao_b": "(variable.etheria_bm == 1 || variable.etheria_bm == 2) && variable.attack_time > 0"
+     },
+     {
+      "bm_life_leao_r": "variable.etheria_bm == 3"
+     },
+     {
+      "bm_air_leao_r": "variable.etheria_bm == 3 ? variable.etheria_airw : 0.0"
+     },
+     {
+      "bm_sneak_leao_r": "variable.etheria_bm == 3 ? variable.etheria_snk * (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_attack_leao_r": "variable.etheria_bm == 3 && variable.attack_time > 0"
+     },
+     {
+      "bm_life_lobo_b": "(variable.etheria_bm == 4 || variable.etheria_bm == 5)"
+     },
+     {
+      "bm_air_lobo_b": "(variable.etheria_bm == 4 || variable.etheria_bm == 5) ? variable.etheria_airw : 0.0"
+     },
+     {
+      "bm_sneak_lobo_b": "(variable.etheria_bm == 4 || variable.etheria_bm == 5) ? variable.etheria_snk * (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_attack_lobo_b": "(variable.etheria_bm == 4 || variable.etheria_bm == 5) && variable.attack_time > 0"
+     },
+     {
+      "bm_life_lobo_r": "variable.etheria_bm == 6"
+     },
+     {
+      "bm_air_lobo_r": "variable.etheria_bm == 6 ? variable.etheria_airw : 0.0"
+     },
+     {
+      "bm_sneak_lobo_r": "variable.etheria_bm == 6 ? variable.etheria_snk * (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_attack_lobo_r": "variable.etheria_bm == 6 && variable.attack_time > 0"
+     },
+     {
+      "bm_life_tigre_b": "(variable.etheria_bm == 7 || variable.etheria_bm == 8)"
+     },
+     {
+      "bm_air_tigre_b": "(variable.etheria_bm == 7 || variable.etheria_bm == 8) ? variable.etheria_airw : 0.0"
+     },
+     {
+      "bm_sneak_tigre_b": "(variable.etheria_bm == 7 || variable.etheria_bm == 8) ? variable.etheria_snk * (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_attack_tigre_b": "(variable.etheria_bm == 7 || variable.etheria_bm == 8) && variable.attack_time > 0"
+     },
+     {
+      "bm_life_tigre_r": "variable.etheria_bm == 9"
+     },
+     {
+      "bm_air_tigre_r": "variable.etheria_bm == 9 ? variable.etheria_airw : 0.0"
+     },
+     {
+      "bm_sneak_tigre_r": "variable.etheria_bm == 9 ? variable.etheria_snk * (1.0 - variable.etheria_airw) : 0.0"
+     },
+     {
+      "bm_attack_tigre_r": "variable.etheria_bm == 9 && variable.attack_time > 0"
+     },
+     {
+      "bm_tr_grow": "variable.etheria_bm > 0 && query.property('etheria:btr') == 1"
+     },
+     {
+      "bm_tr_up": "variable.etheria_bm > 0 && query.property('etheria:btr') == 2"
+     },
+     {
+      "bm_tr_back": "variable.etheria_bm > 0 && query.property('etheria:btr') == 3"
+     },
+     {
+      "bm_tr_evo": "variable.etheria_bm > 0 && query.property('etheria:btr') == 4"
+     },
+     {
+      "bm_tr_wake": "variable.etheria_bm > 0 && query.property('etheria:btr') == 5"
+     },
+     {
+      "bm_tr_tired": "variable.etheria_bm > 0 && query.property('etheria:btr') == 6"
+     },
+     {
+      "etheria_hide_items": "query.property('etheria:mimic') > 0 && !variable.is_first_person"
      },
      {
       "pd_veldora_idle": "(query.property('etheria:pdrg') == 1 && query.is_alive && !(!query.is_on_ground && query.property('etheria:fly') > 0) && query.property('etheria:dpose') != 2 && !(query.property('etheria:dpose') == 1 && query.modified_move_speed < 0.04)) * (1 - math.clamp((query.modified_move_speed - 0.24) / 0.1, 0, 1))"
@@ -1656,7 +1806,49 @@
     "pd_veldanava_stomp": "animation.etheria_ref_veldanava.stomp",
     "pd_veldanava_act_lift": "animation.etheria_ref_veldanava.lift",
     "pd_veldanava_act_land": "animation.etheria_ref_veldanava.land",
-    "pd_veldanava_death": "animation.etheria_ref_veldanava.death"
+    "pd_veldanava_death": "animation.etheria_ref_veldanava.death",
+    "etheria_hide_items": "animation.etheria.bmesh.hide_items",
+    "bm_walk_leao_fera": "animation.etheria.bmesh.walk_leao_fera",
+    "bm_walk_leao_rei": "animation.etheria.bmesh.walk_leao_rei",
+    "bm_walk_leao_real": "animation.etheria.bmesh.walk_leao_real",
+    "bm_walk_lobo_fera": "animation.etheria.bmesh.walk_lobo_fera",
+    "bm_walk_lobo_rei": "animation.etheria.bmesh.walk_lobo_rei",
+    "bm_walk_lobo_real": "animation.etheria.bmesh.walk_lobo_real",
+    "bm_gallop_lobo_real": "animation.etheria.bmesh.gallop_lobo_real",
+    "bm_walk_tigre_fera": "animation.etheria.bmesh.walk_tigre_fera",
+    "bm_walk_tigre_rei": "animation.etheria.bmesh.walk_tigre_rei",
+    "bm_walk_tigre_real": "animation.etheria.bmesh.walk_tigre_real",
+    "bm_gallop_tigre_real": "animation.etheria.bmesh.gallop_tigre_real",
+    "bm_life_leao_b": "animation.etheria.bmesh.life_leao_b",
+    "bm_air_leao_b": "animation.etheria.bmesh.air_leao_b",
+    "bm_sneak_leao_b": "animation.etheria.bmesh.sneak_leao_b",
+    "bm_attack_leao_b": "animation.etheria.bmesh.attack_leao_b",
+    "bm_life_leao_r": "animation.etheria.bmesh.life_leao_r",
+    "bm_air_leao_r": "animation.etheria.bmesh.air_leao_r",
+    "bm_sneak_leao_r": "animation.etheria.bmesh.sneak_leao_r",
+    "bm_attack_leao_r": "animation.etheria.bmesh.attack_leao_r",
+    "bm_life_lobo_b": "animation.etheria.bmesh.life_lobo_b",
+    "bm_air_lobo_b": "animation.etheria.bmesh.air_lobo_b",
+    "bm_sneak_lobo_b": "animation.etheria.bmesh.sneak_lobo_b",
+    "bm_attack_lobo_b": "animation.etheria.bmesh.attack_lobo_b",
+    "bm_life_lobo_r": "animation.etheria.bmesh.life_lobo_r",
+    "bm_air_lobo_r": "animation.etheria.bmesh.air_lobo_r",
+    "bm_sneak_lobo_r": "animation.etheria.bmesh.sneak_lobo_r",
+    "bm_attack_lobo_r": "animation.etheria.bmesh.attack_lobo_r",
+    "bm_life_tigre_b": "animation.etheria.bmesh.life_tigre_b",
+    "bm_air_tigre_b": "animation.etheria.bmesh.air_tigre_b",
+    "bm_sneak_tigre_b": "animation.etheria.bmesh.sneak_tigre_b",
+    "bm_attack_tigre_b": "animation.etheria.bmesh.attack_tigre_b",
+    "bm_life_tigre_r": "animation.etheria.bmesh.life_tigre_r",
+    "bm_air_tigre_r": "animation.etheria.bmesh.air_tigre_r",
+    "bm_sneak_tigre_r": "animation.etheria.bmesh.sneak_tigre_r",
+    "bm_attack_tigre_r": "animation.etheria.bmesh.attack_tigre_r",
+    "bm_tr_grow": "animation.etheria.bmesh.tr_grow",
+    "bm_tr_up": "animation.etheria.bmesh.tr_up",
+    "bm_tr_back": "animation.etheria.bmesh.tr_back",
+    "bm_tr_evo": "animation.etheria.bmesh.tr_evo",
+    "bm_tr_wake": "animation.etheria.bmesh.tr_wake",
+    "bm_tr_tired": "animation.etheria.bmesh.tr_tired"
    },
    "render_controllers": [
     {
@@ -1813,7 +2005,10 @@
      "controller.render.etheria_player_mimic": "!variable.is_first_person && !variable.map_face_icon && !query.is_spectator && query.property('etheria:mimic') > 0"
     },
     {
-     "controller.render.etheria_player_beastform": "!variable.is_first_person && !variable.map_face_icon && !query.is_spectator && query.property('etheria:bform') > 0 && query.property('etheria:mimic') == 0 && !query.property('etheria:slime')"
+     "controller.render.etheria_player_beastform": "!variable.is_first_person && !variable.map_face_icon && !query.is_spectator && query.property('etheria:bform') > 0 && query.property('etheria:mimic') == 0 && !query.property('etheria:slime') && query.property('etheria:dcube')"
+    },
+    {
+     "controller.render.etheria_player_beastform_mesh": "!variable.is_first_person && !variable.map_face_icon && !query.is_spectator && query.property('etheria:bform') > 0 && query.property('etheria:mimic') == 0 && !query.property('etheria:slime') && !query.property('etheria:dcube')"
     }
    ],
    "enable_attachables": true,

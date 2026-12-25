@@ -10,13 +10,13 @@ from beast import *
 RP = os.path.join(os.path.dirname(os.path.dirname(HERE)), "LegacyOfEtheria_RP")
 
 # ------------------------------------------------------------------ paletas (referência: wiki/modelo do mod)
-GOLD = dict(dors=C("#c98a2c"), flank=C("#dda548"), belly=C("#f3dfb4"), mark=C("#8a5418"))
+GOLD = dict(dors=C("#bf8c3e"), flank=C("#d6ab5c"), belly=C("#f1e2bd"), mark=C("#6f4a1c"))
 WTIG = dict(dors=C("#dfe3ea"), flank=C("#eef0f4"), belly=C("#ffffff"), mark=C("#20222b"))
 GREY = dict(dors=C("#5b606b"), flank=C("#868c97"), belly=C("#c9ccd1"), mark=C("#3a3e48"))
 SP = {
  "tigre": dict(pal=WTIG, head=CAT, eye=(C("#59b7ff"), C("#dff4ff")), nose=C("#d98a93"), claw=(C("#6b6f78"), C("#1d1f26")), ear=dict(z=-0.6, an=46, d=(0.80, 1.0, -0.08), w=4.4, h=5.4, round=True), lock=(C("#aeb4c0"), C("#eef1f6"), C("#ffffff"))),
  "lobo": dict(pal=GREY, head=DOG, eye=(C("#c9d3dc"), C("#ffffff")), nose=C("#1b1c22"), claw=(C("#4b4d55"), C("#15161b")), ear=dict(z=-1.8, an=38, d=(0.46, 1.0, -0.14), w=4.7, h=11.0, round=False), lock=(C("#41454f"), C("#7d838f"), C("#c4c9d1"))),
- "leao": dict(pal=GOLD, head=CAT, eye=(C("#f2a51f"), C("#fff0b0")), nose=C("#6d3b34"), claw=(C("#5e5140"), C("#1d1915")), ear=dict(z=-1.0, an=44, d=(0.80, 1.0, -0.12), w=4.6, h=6.0, round=True), lock=(C("#8a4d12"), C("#d8942a"), C("#ffdc84"))),
+ "leao": dict(pal=GOLD, head=CAT, eye=(C("#f2a51f"), C("#fff0b0")), nose=C("#6d3b34"), claw=(C("#5e5140"), C("#1d1915")), ear=dict(z=-1.0, an=44, d=(0.80, 1.0, -0.12), w=4.6, h=6.0, round=True), lock=(C("#8f5a1c"), C("#dca23c"), C("#ffe49a"))),
 }
 FANG = {"cat": dict(up=[(15.2, 5.0, 1.25), (13.0, 1.5, 0.65), (11.2, 1.8, 0.75)], lo=[(14.4, 3.2, 0.95), (12.2, 1.3, 0.55), (9.8, 1.4, 0.6)], **{"in": 0.74}),
         "dog": dict(up=[(19.2, 4.2, 1.1), (16.6, 1.5, 0.55), (14.2, 1.7, 0.65), (11.8, 1.8, 0.7)], lo=[(18.3, 3.0, 0.85), (15.6, 1.2, 0.5), (13.0, 1.3, 0.55)], **{"in": 0.78})}
@@ -34,10 +34,11 @@ def face_tiger(c, f1, f2):
     for t0, w, a0, a1 in ((0.30, 0.017, 0.46, 0.80), (0.385, 0.016, 0.49, 0.80), (0.465, 0.014, 0.53, 0.76)): m = np.maximum(m, r(t - t0 - 0.10 * (a - 0.6) + 0.01 * np.sin(a * 26), w) * smooth(a0, a0 + 0.06, a) * smooth(a1, a1 - 0.10, a))
     m = np.maximum(m, r(a, 0.018) * smooth(0.52, 0.47, t) * smooth(0.22, 0.28, t)); return smooth(0.30, 0.62, m + 0.18 * (f2 - 0.5))
 
-def face_extra(pal, stop, eye_t, eye_a, nose, dark=0.7, muz=None, bridge=None):
+def face_extra(M, pal, stop, eye_a, nose, dark=0.7, muz=None, bridge=None):
     """rosto do animal: contorno dos olhos, focinho claro, linha da boca e interior da boca"""
     def fx(c, col, h):
-        a, t = c.a, c.t; ex, et = (a - eye_a) / 0.075, (t - eye_t) / 0.055; e = np.exp(-(ex ** 2 + et ** 2) ** 1.2); col = mix(col, pal["mark"] * 0.55, dark * e); col = mix(col, pal["mark"] * 0.5, 0.8 * dark * np.exp(-((a - eye_a + 0.05 + (t - eye_t) * 1.3) / 0.02) ** 2) * smooth(eye_t, eye_t + 0.03, t) * smooth(eye_t + 0.16, eye_t + 0.08, t))
+        a, t, eye_t = c.a, c.t, M.eye_t; ex, et = (a - eye_a) / 0.066, (t - eye_t) / 0.062; e = np.exp(-(ex ** 2 + et ** 2) ** 2.0); col = mix(col, pal["mark"] * 0.42, dark * e)
+        col = mix(col, pal["mark"] * 0.42, 0.75 * dark * np.exp(-((a - eye_a - 0.03 - (t - eye_t) * 0.55) / 0.016) ** 2) * smooth(eye_t, eye_t + 0.04, t) * smooth(eye_t + 0.15, eye_t + 0.09, t))
         if bridge is not None: col = mix(col, bridge, 0.75 * smooth(0.17, 0.08, a) * smooth(eye_t - 0.06, eye_t + 0.10, t))
         mz = smooth(stop, stop + 0.10, t) * smooth(0.22, 0.34, a); col = mix(col, muz if muz is not None else pal["belly"], 0.85 * mz)
         dots = smooth(0.35, 0.2, np.hypot((t * 46) % 1 - 0.5, (a * 26) % 1 - 0.5)) * smooth(0.80, 0.86, t) * smooth(0.96, 0.92, t) * smooth(0.36, 0.42, a) * smooth(0.60, 0.54, a); col = mix(col, pal["mark"] * 0.6, 0.6 * dots)
@@ -54,7 +55,7 @@ def std_patches(M, sp, form, S_, limb_s=1.0):
     pal, cat = S_["pal"], S_["head"] is CAT; T = sp == "tigre"; mk = lambda f, **k: tiger(f, **k) if T else None; rough = 0.75 if sp == "lobo" else 0.45
     M.patch("torso", 128, 208, p_fur(pal, 7.0, 4.6, 0.70, 0.07, mk(0.115), rel=rough), ao=(26, 9)); M.patch("arm", 80, 176, p_fur(pal, 6.0, 4.0, 0.80, 0.10, mk(0.13, lim=1.05), rel=rough), ao=(22, 7)); M.patch("leg", 96, 176, p_fur(pal, 6.0, 4.2, 0.82, 0.10, mk(0.125, lim=1.05), rel=rough), ao=(22, 7))
     M.patch("tail", 56, 160, p_fur(pal, 6.0, 3.6, 0.9, 0.2, mk(0.11, w0=0.52, lim=2.0), rel=rough)); zz = S_["head"]["z"]; L = zz[-1] - zz[0]; tz = lambda z: (z - zz[0]) / L
-    M.patch("head", 160, 176, p_fur(pal, 3.4, 2.4, 0.60 if cat else 0.52, 0.08, face_tiger if T else None, rel=0.40, extra=face_extra(pal, tz(S_["head"]["stop"]), tz(S_["head"]["eye"][0]), S_["head"]["eye"][1] / 180, S_["nose"], muz=C("#ffffff") if T else C("#f6e6c4") if sp == "leao" else C("#aeb3bb"), bridge=C("#4c515c") if sp == "lobo" else None), dirn=-1.0), ao=(19, 10))
+    M.patch("head", 160, 176, p_fur(pal, 3.4, 2.4, 0.60 if cat else 0.52, 0.08, face_tiger if T else None, rel=0.40, extra=face_extra(M, pal, tz(S_["head"]["stop"]), S_["head"]["eye"][1] / 180, S_["nose"], muz=C("#ffffff") if T else C("#f6e6c4") if sp == "leao" else C("#aeb3bb"), bridge=C("#4c515c") if sp == "lobo" else None), dirn=-1.0), ao=(19, 10))
     M.patch("jaw", 72, 80, p_fur(pal, 3.0, 2.2, 0.5, 0.1, rel=0.3, dirn=-1.0, extra=jaw_extra(pal, pal["belly"]))); M.patch("hand", 48, 56, p_fur(dict(pal, dors=pal["flank"], belly=pal["mark"] * 0.9 if not T else C("#c98a93")), 3.6, 2.6, 0.80, 0.06, rel=0.35)); M.patch("toe", 32, 40, p_fur(dict(pal, dors=pal["flank"], belly=pal["mark"] * 0.9 if not T else C("#c98a93")), 3.2, 2.2, 0.80, 0.06, rel=0.3))
     M.patch("claw", 16, 40, p_cone(*S_["claw"], spec=0.35)); M.patch("tooth", 10, 24, p_cone(C("#e6d9bb"), C("#fffdf2"))); M.patch("eye", 40, 40, p_eye(S_["eye"][0], S_["eye"][1], C("#20242c") if sp != "leao" else C("#3a2410"), slit=0.15 if cat else 0.26, glow=0.25)); M.patch("nose", 24, 24, p_flat(S_["nose"], 0.18))
     r, m, t = S_["lock"]; M.patch("lock", 40, 96, p_lock(r, m, t)); M.patch("lockd", 32, 80, p_lock(r * 0.75, (r + m) / 2, m, 7)); M.patch("lockw", 32, 80, p_lock(pal["belly"] * 0.72, pal["belly"] * 0.92, np.clip(pal["belly"] * 1.05, 0, 1), 9)); M.patch("brow", 24, 40, p_lock(pal["mark"] if T else r, pal["flank"], pal["belly"], 4))
@@ -62,20 +63,26 @@ def std_patches(M, sp, form, S_, limb_s=1.0):
 
 # ------------------------------------------------------------------ esqueleto e corpo humanoide de fera (digitígrado)
 def biped(sp, form):
-    S_ = SP[sp]; cat = S_["head"] is CAT; b = {"fera": 0, "rei": 1, "real": 2}[form]; mus = (1.0, 1.16, 1.25)[b]; lean = {"lobo": (15, 17, 0), "tigre": (12, 13, 0), "leao": (10, 8, 0)}[sp][b]
+    S_ = SP[sp]; cat = S_["head"] is CAT; b = {"fera": 0, "rei": 1, "real": 2}[form]; hum = sp == "leao" and form == "real"; mus = (1.08, 1.28, 1.12)[b]; lean = {"lobo": (15, 17, 0), "tigre": (12, 13, 0), "leao": (10, 8, 0)}[sp][b]
     o = V(0, 62, 2); tw = lambda p, k=1.0: rx(p, o, lean * k)                                        # tronco inclinado para a frente
     sh = 15.5 * mus; shy = 100; SHO = {s: tw(V(s * sh, shy, 2)) for s in (1, -1)}; ELB = {s: SHO[s] + V(s * 7.5, -22, 7) for s in (1, -1)}; WRI = {s: ELB[s] + V(s * 0.5, -20, -13) for s in (1, -1)}
     HIP = {s: V(s * 8.0 * (0.9 + 0.1 * mus), 59, 1) for s in (1, -1)}; KNE = {s: V(s * 11.5, 39, -9) for s in (1, -1)}; HOC = {s: V(s * 11.0, 17.5, 9) for s in (1, -1)}; ANK = {s: V(s * 11.5, 6.0, -0.5) for s in (1, -1)}
-    neck = tw(V(0, 108, -1)); hc = neck + V(0, 9.5, -9.5 if cat else -10.5); hk = (1.0, 1.04, 1.06)[b] * (1.06 if sp == "leao" else 1.0); H = HF(hc, 4, hk)
+    if hum: KNE = {s: V(s * 9.6, 34, -2.5) for s in (1, -1)}; HOC = {s: V(s * 10.4, 13, 2.5) for s in (1, -1)}; ANK = {s: V(s * 10.6, 6.5, 0.5) for s in (1, -1)}; ELB = {s: SHO[s] + V(s * 6.0, -21, 4) for s in (1, -1)}; WRI = {s: ELB[s] + V(s * 1.0, -20, -9) for s in (1, -1)}
+    neck = tw(V(0, 108, -1)); hc = neck + V(0, 9.5, -9.5 if cat else -10.5); hk = (1.0, 1.04, 1.06)[b] * (1.06 if sp == "leao" else 1.0); H = HF(neck + V(0, 11.5, -2.0), 0, 1.12) if hum else HF(hc, 4, hk)
+    if hum: hc = neck + V(0, 6, -1)
     tp = S_.get("tail_pts") or {"lobo": [V(0, 60, 9), V(0, 53, 17), V(0, 43, 22), V(0, 33, 25), V(0, 24, 29), V(0, 17, 35), V(0, 13, 42)], "tigre": [V(0, 60, 9), V(0, 53, 19), V(0, 43, 27), V(0, 33, 36), V(0, 27, 47), V(0, 28, 58), V(0, 36, 65)], "leao": [V(0, 60, 9), V(0, 52, 18), V(0, 41, 25), V(0, 30, 33), V(0, 23, 43), V(0, 23, 54), V(0, 30, 61)]}[sp]
     zz = S_["head"]; jv = H.p(0, zz["jaw"][0][1] + 0.6, zz["jaw"][0][0] + 1.0); ev = {s: H.p(s * 6.5, 7, zz["eye"][0] - 9) for s in (1, -1)}
     B = [("root", None, V(0, 0, 0)), ("waist", "root", V(0, 58, 2)), ("body", "waist", o), ("fur", "body", tw(V(0, 92, 2))), ("evo", "fur", tw(V(0, 96, 2))), ("spines", "body", tw(V(0, 95, 6))), ("mane", "body", neck), ("head", "body", neck), ("snout", "head", H.p(0, -2, zz["stop"])), ("jaw", "snout", jv),
          ("ear_l", "head", ev[1]), ("ear_r", "head", ev[-1]), ("fur_h", "head", H.p(0, 0, -2)), ("horns", "head", H.p(0, 8, 0)), ("evo_h", "fur_h", H.p(0, 8, 2))]
     for s, L, l in ((1, "left", "l"), (-1, "right", "r")):
-        B += [(f"{L}Arm", "body", SHO[s]), (f"arm2_{l}", f"{L}Arm", ELB[s]), (f"hand_{l}", f"arm2_{l}", WRI[s]), (f"claws_{l}", f"hand_{l}", WRI[s] + V(0, -14, -3)), (f"{L}Item", f"hand_{l}", WRI[s] + V(0, -10, -3)), (f"{L}Leg", "root", HIP[s]), (f"leg2_{l}", f"{L}Leg", KNE[s]), (f"leg3_{l}", f"leg2_{l}", HOC[s]), (f"foot_{l}", f"leg3_{l}", ANK[s]), (f"toes_{l}", f"foot_{l}", V(s * 11.5, 2, -14))]
+        B += [(f"{L}Arm", "body", SHO[s]), (f"arm2_{l}", f"{L}Arm", ELB[s]), (f"hand_{l}", f"arm2_{l}", WRI[s]), (f"claws_{l}", f"hand_{l}", WRI[s] + V(0, -14, -3)), (f"{L}Item", f"hand_{l}", WRI[s] + V(0, -10, -3)), (f"lg_{l}", "root", HIP[s]), (f"leg2_{l}", f"lg_{l}", KNE[s]), (f"leg3_{l}", f"leg2_{l}", HOC[s]), (f"foot_{l}", f"leg3_{l}", ANK[s]), (f"toes_{l}", f"foot_{l}", V(s * 11.5, 2, -14))]
     B += [(f"tail{i}", "waist" if i == 0 else f"tail{i - 1}", tp[i]) for i in range(6)]
+    B += [("leftLeg", "root", HIP[1]), ("rightLeg", "root", HIP[-1])]
+    if hum:
+        WJ = {s: [V(s * 5.5, 98, 9.5), V(s * 21, 121, 17), V(s * 47, 131, 14), V(s * 66, 134, 10)] for s in (1, -1)}; B += [("hair1", "fur_h", H.p(0, 2, -8))]
+        for s, l in ((1, "l"), (-1, "r")): B += [(f"wing_{l}0", "body", WJ[s][0]), (f"wing_{l}1", f"wing_{l}0", WJ[s][1]), (f"wing_{l}2", f"wing_{l}1", WJ[s][2])]
     if sp == "leao": B += [("cloth_b", "waist", V(0, 60, 8)), ("cloth_l", "waist", V(8, 60, -4)), ("cloth_r", "waist", V(-8, 60, -4))]
-    M = Mesh(f"geometry.etheria_mesh_beast_{sp}_{form}", B, 512); M.k = {"fera": 30.6, "rei": 33.8, "real": 36.8}[form] / float(H.p(0, 9.4, 0)[1]); std_patches(M, sp, form, S_)
+    M = Mesh(f"geometry.etheria_mesh_beast_{sp}_{form}", B, 512); M.k = {"fera": 30.6, "rei": 33.8, "real": 36.8}[form] / float(H.p(0, 9.4, 0)[1]); (human_patches if hum else std_patches)(M, sp, form, S_)
     # ---- tronco
     P = Path([V(0, 47, 1.5), V(0, 56, 2.5), V(0, 66, 2), tw(V(0, 78, 0.5), 0.8), tw(V(0, 91, 1.5)), tw(V(0, 101, 3)), neck + V(0, 1, 0.5), hc + V(0, -1, 3)], up=Z); k = P.kn; m = mus
     tb = list(zip(*[(0, 7, 6, 6), (k[1], 14.6 * (0.8 + 0.2 * m), 9.6, 8.6), (k[2], 13.0 * (0.75 + 0.25 * m), 8.2, 8.2), (k[3], 12.2 * (0.6 + 0.4 * m), 8.0, 8.0), (k[4], 17.0 * m, 10.0 * m, 10.5 * m), (k[5], 15.5 * m, 9.5 * m, 9.0 * m), (k[6], 9.6 * (0.7 + 0.3 * m), 9.4, 7.8), (P.L, 7.5, 7.5, 6.5)])); f = lambda i: (lambda s: pchip(s, tb[0], tb[i]))
@@ -86,18 +93,20 @@ def biped(sp, form):
         A, E, W = SHO[s], ELB[s], WRI[s]; out = V(s, 0.15, 0.25); r = m
         limb3(M, [A + V(-s * 9, 3, 0), A, E, W, W + nz(W - E) * 4], [f"{L}Arm", f"arm2_{l}"], [(0, 5, 5, 5), (0.55, 7.6 * r, 6.6 * r, 6.4 * r), (1, 8.2 * r, 7.4 * r, 7.0 * r), (1.45, 7.0 * r, 5.8 * r, 5.6 * r), (1.85, 5.2 * r, 4.7 * r, 4.7 * r), (2.0, 5.2 * r, 4.8 * r, 4.7 * r), (2.35, 6.3 * r, 5.2 * r, 5.0 * r), (2.8, 4.4, 3.9, 3.8), (3, 4.3, 3.7, 3.6), (4, 4.6, 3.8, 3.6)], "arm", out,
               [(-60 * s, 1.5, 34, 6, 1.5 * r, 1), (110 * s, 1.45, 32, 6, 1.7 * r, 1), (0, 1.05, 40, 6, 1.0 * r)])
-        d = nz(nz(W - E) * 0.55 + V(s * 0.05, -0.8, -0.1)); up = V(s * 0.75, 0.0, -0.66); q = 1 + 0.12 * b; paw(M, f"hand_{l}", f"claws_{l}", W, d, up, 6.4 * q, 3.3 * q, 8.6 * q, 8.8 * q, 1.95 * q, (5.2, 6.4, 7.0)[b], 1.35 * q, "hand", "toe", curl=0.30, spread=0.34, thumb=-s if False else (1 if np.cross(up, d) @ V(0, 0, -1) > 0 else -1))
+        d = nz(nz(W - E) * 0.55 + V(s * 0.05, -0.8, -0.1)); up = V(s * 0.75, 0.0, -0.66); q = 0.80 if hum else 1 + 0.12 * b; paw(M, f"hand_{l}", f"claws_{l}", W, d, up, 6.4 * q, 3.3 * q, 8.6 * q, 8.8 * q, 1.95 * q, (5.2, 6.4, 7.0)[b], 1.35 * q, "hand", "toe", curl=0.30, spread=0.34, thumb=-s if False else (1 if np.cross(up, d) @ V(0, 0, -1) > 0 else -1))
         J, K, O, N = HIP[s], KNE[s], HOC[s], ANK[s]; out = V(s * 0.75, 0.1, -0.66)
-        limb3(M, [J + V(-s * 5, 6, 1), J, K, O, N, N + V(0, -3, -2)], [f"{L}Leg", f"leg2_{l}", f"leg3_{l}"], [(0, 5, 5, 5), (0.6, 7.6 * r, 7.0 * r, 7.6 * r), (1, 8.9 * r, 8.2 * r, 8.8 * r), (1.35, 8.9 * r, 7.9 * r, 8.3 * r), (1.9, 6.6 * r, 6.4 * r, 5.8 * r), (2.0, 6.4 * r, 6.4 * r, 5.8 * r), (2.35, 6.3 * r, 5.4 * r, 6.2 * r), (2.8, 3.9, 3.8, 4.4), (3, 3.8, 3.7, 4.6), (3.4, 3.5, 3.4, 3.7), (4, 4.6, 4.0, 4.0), (5, 5.0, 4.0, 3.6)], "leg", out,
+        limb3(M, [J + V(-s * 5, 6, 1), J, K, O, N, N + V(0, -3, -2)], [f"lg_{l}", f"leg2_{l}", f"leg3_{l}"], [(0, 5, 5, 5), (0.6, 7.6 * r, 7.0 * r, 7.6 * r), (1, 8.9 * r, 8.2 * r, 8.8 * r), (1.35, 8.9 * r, 7.9 * r, 8.3 * r), (1.9, 6.6 * r, 6.4 * r, 5.8 * r), (2.0, 6.4 * r, 6.4 * r, 5.8 * r), (2.35, 6.3 * r, 5.4 * r, 6.2 * r), (2.8, 3.9, 3.8, 4.4), (3, 3.8, 3.7, 4.6), (3.4, 3.5, 3.4, 3.7), (4, 4.6, 4.0, 4.0), (5, 5.0, 4.0, 3.6)], "leg", out,
               [(-20 * s, 1.35, 40, 8, 1.6 * r, 1), (170 * s, 1.4, 36, 8, 1.4 * r, 1), (170 * s, 2.3, 34, 6, 1.5 * r, 1)])
+        if hum: boot(M, l, s, K, O, N, r); continue
         paw(M, f"foot_{l}", f"toes_{l}", N + V(0, -1.4, -1.0), V(s * 0.10, -0.10, -1), Y, 6.6 * q, 4.0 * q, 8.6 * q, 6.6 * q, 2.35 * q, 4.4 + 0.8 * b, 1.35 * q, "hand", "toe", curl=0.16, spread=0.24, hump=0.6)
         # pelo nos ombros, cotovelos e jarretes
-        if sp != "leao" or form != "real":
+        if not hum:
             n_ = {"lobo": 6, "tigre": 0, "leao": 4}[sp]
             for j in range(n_): a_ = -50 + 100 * j / max(1, n_ - 1); dr = nz(V(s * 0.9, 0.25, 0) + V(0, 0, 1) * math.sin(math.radians(a_)) * 0.9); tuft(M, f"{L}Arm", A + dr * 6.8 * r + V(0, 1.5, 0), nz(dr * 0.5 + V(0, -1, 0.25)), dr, 11 * r, 6.0 * r, "lock" if sp != "tigre" else "lockw", curl=0.15, nv=3)
             for j in range({"lobo": 5, "tigre": 0, "leao": 3}[sp]): c_ = E + (W - E) * (0.04 + 0.15 * j); dr = nz(V(s * 0.25, 0.1, 1)); tuft(M, f"arm2_{l}", c_ + dr * 3.6 * r, nz(V(s * 0.15, -0.55, 0.9)), dr, (9.5 - 0.9 * j) * (1.15 if sp == "lobo" else 0.8) * r, 4.6, "lockd" if sp == "lobo" else "lock", curl=0.1, nv=3)
             for j in range({"lobo": 4, "tigre": 0, "leao": 3}[sp]): c_ = O + (K - O) * (0.02 + 0.13 * j); dr = nz(V(s * 0.1, 0, 1)); tuft(M, f"leg2_{l}", c_ + dr * 3.0, nz(V(s * 0.1, -0.35, 1)), dr, (8.0 - 0.8 * j) * (1.2 if sp == "lobo" else 0.8), 4.2, "lockd" if sp == "lobo" else "lock", curl=0.1, nv=3)
     # ---- cabeça
+    if hum: carrion(M, H, T, SHO, ELB, WRI, WJ, neck, m); regalia(M, T, SHO, tw, m, -1); M.bake_ao(0.75, 14); return M
     fg = {q: ([(z, h * (1 + 0.18 * b) if i == 0 else h, r) for i, (z, h, r) in enumerate(v)] if q != "in" else v) for q, v in FANG["cat" if cat else "dog"].items()}; HL = animal_head(M, H, S_["head"], (2.7, 1.85) if cat else (2.2, 1.45), S_["ear"], fg, whisk=cat)
     tail_mesh(M, sp, tp, S_, 1.0 + 0.1 * b); fur_coat(M, sp, form, S_, T, H, HL, neck, tw, m, b)
     if sp == "leao": regalia(M, T, SHO, tw, m, b)
@@ -133,11 +142,12 @@ def fur_coat(M, sp, form, S_, T, H, HL, neck, tw, m, b):
 def lion_mane(M, form, T, H, HL, m, b, rn):
     hk = H.k; hp = H.p; k = T.k; full = (0.78, 1.0, 1.0)[b]
     # coroa em volta do rosto: 3 fileiras no osso fur_h (cabeça) + 3 no pescoço/ombros (osso mane)
-    for r_, (z, rad, n0, L_, w_, back) in enumerate(((1.0, 0.95, 16, 11, 6.2, 0.55), (-2.8, 1.0, 16, 16, 7.4, 0.85), (-6.5, 0.92, 14, 20, 8.4, 1.15))):
+    for r_, (z, n0, L_, w_, back) in enumerate(((1.2, 15, 11, 6.8, 0.50), (-2.6, 14, 15, 8.2, 0.85), (-6.0, 12, 19, 9.4, 1.2), (-9.0, 8, 20, 10.5, 1.7))):
         for j in range(n0):
-            a = 360 * (j + 0.5 * (r_ % 2)) / n0; q = abs((a + 180) % 360 - 180); p, n = on_surface(HL, HL.sz(z), a, -1.6 * hk); top = max(0.0, math.cos(math.radians(a))); ln = L_ * full * hk * rn.uniform(0.88, 1.15) * (1 + 0.25 * top); d = nz(n * (1.0 - 0.15 * r_) - H.f * back + V(0, 0.35 * top - 0.45 * (1 - top), 0)); tuft(M, "fur_h", p, d, n, ln, w_ * hk, "lock" if r_ < 2 else "lockd", curl=0.45, nv=5, side=0.12 * math.sin(math.radians(a)))
-    for r_, (s0, n0, L_, w_) in enumerate(((k[6] + 1, 13, 20, 9.0), (k[6] - 5, 14, 22, 9.6), (k[5], 13, 20, 10.0))[: 2 + (b > 0)]):
-        for j in range(n0): a = 360 * (j + 0.5 * (r_ % 2)) / n0; p, n = on_surface(T, s0, a, -1.4); tuft(M, "mane", p, nz(n * 0.85 + V(0, -0.85, 0.1)), n, L_ * full * rn.uniform(0.9, 1.12), w_, "lockd" if r_ else "lock", curl=0.3, nv=5)
+            a = 360 * (j + 0.5 * (r_ % 2)) / n0; p, n = on_surface(HL, HL.sz(z), a, -1.6 * hk); top = max(0.0, math.cos(math.radians(a))); ln = L_ * full * hk * rn.uniform(0.88, 1.15) * (1 + 0.20 * top); d = nz(n * (1.0 - 0.15 * r_) - H.f * back + V(0, 0.30 * top - 0.50 * (1 - top) - 0.10 * r_, 0)); tuft(M, "fur_h", p, d, n, ln, w_ * hk, "lock" if r_ < 2 else "lockd", curl=0.45, nv=4, side=0.12 * math.sin(math.radians(a)))
+    tuft(M, "fur_h", hp(0, 3, -9), nz(-H.f + V(0, -0.5, 0)), Y, 20 * hk * full, 12 * hk, "lockd", curl=0.4, nv=4)
+    for r_, (s0, n0, L_, w_) in enumerate(((k[6] + 1, 12, 20, 9.8), (k[6] - 5, 12, 22, 11.0), (k[5], 11, 20, 11.6))[: 2 + (b > 0)]):
+        for j in range(n0): a = 360 * (j + 0.5 * (r_ % 2)) / n0; p, n = on_surface(T, s0, a, -1.4); tuft(M, "mane", p, nz(n * 0.85 + V(0, -0.85, 0.1)), n, L_ * full * rn.uniform(0.9, 1.12), w_, "lockd" if r_ else "lock", curl=0.3, nv=4)
     for j in range(3): tuft(M, "jaw", hp((j - 1) * 2.6, -9.2, 12.5 - abs(j - 1) * 1.5), nz(-H.y + H.f * 0.1 + X * (j - 1) * 0.2), H.f, 7.5 * hk, 3.8, "lock", curl=0.3)
 
 def torso_ring(T, s0, ang, push): return np.array([on_surface(T, s0, a, push)[0] for a in ang])
@@ -168,6 +178,56 @@ def evo_parts(M, sp, H, tw, m): pass
 def make(sp, form):
     M = quadruped(sp) if form == "real" and sp != "leao" else biped(sp, form); im = M.paint(); return M, M.to_json((5, 5, 1.5)), im
 
+def human_patches(M, sp, form, S_):
+    """Carrion em Royal Beast Form (modelo do mod + wiki): rosto humano, cabelo dourado longo, pelo branco, peito escuro, calça cinza, asas de águia"""
+    sk, sk2, hr = C("#e0a67a"), C("#b9774f"), C("#e2ae49"); W = dict(dors=C("#d9d4cb"), flank=C("#eeeae2"), belly=C("#ffffff"), mark=C("#8f8a83"))
+    def chest(c):
+        f = fbm(c.w * 0.5, c.s * 0.16, 4, 2); col = mix(C("#1c2036"), C("#323a5c"), f); col = mix(col, C("#0f1120"), 0.8 * np.exp(-((c.a - 1.0) / 0.03) ** 2)); g = np.abs((c.s * 0.11 + 0.8 * np.abs(c.a - 1.0) * 3.0) % 1 - 0.5); col = mix(col, C("#474f78"), 0.6 * smooth(0.05, 0.02, g) * smooth(0.35, 0.6, c.a)); return col * (0.85 + 0.3 * (1 - np.abs(c.a - 0.8)))[..., None]
+    def pants(c):
+        f = 0.5 + 0.5 * np.sin(c.w * 0.55 + 2.4 * fbm(c.w * 0.10, c.s * 0.05, 3, 2) * 3); col = mix(C("#6b645d"), C("#968d82"), f * 0.75 + 0.25 * fbm(c.w, c.s * 0.4, 8, 2)); return col * (0.9 + 0.12 * fbm(c.w * 2, c.s * 2, 12, 1))[..., None]
+    def boots(c): col = mix(C("#15161c"), C("#33353f"), 0.5 + 0.5 * np.cos(c.a * 5 + c.t * 9)) * (0.9 + 0.2 * fbm(c.a * 20, c.t * 24, 4))[..., None]; return col
+    M.patch("torso", 104, 160, chest, ao=(26, 9)); M.patch("arm", 80, 160, p_fur(W, 6.0, 4.0, 0.80, 0.10, rel=0.6), ao=(22, 7)); M.patch("leg", 80, 160, pants, ao=(22, 7)); M.patch("tail", 48, 128, p_fur(GOLD, 6.0, 3.6, 0.9, 0.2, rel=0.5)); M.patch("face", 136, 168, p_face(sk, sk2, hr, C("#a8262b"), (C("#e79a1c"), C("#ffe07a"))), ao=(10, 5)); r, m, t = C("#96601c"), C("#e4b04a"), C("#fff0b4"); M.patch("scalp", 40, 48, lambda c: r[None, None] * (0.8 + 0.5 * fbm(c.a * 24, c.t * 5, 4))[..., None])
+    M.patch("lock", 40, 112, p_lock(r, m, t)); M.patch("lockd", 40, 112, p_lock(r * 0.8, (r + m * 2) / 3, m, 7)); M.patch("lockw", 32, 80, p_lock(C("#a9a39a"), C("#e6e1d8"), C("#ffffff"), 9)); M.patch("hand", 40, 48, lambda c: mix(sk, sk2, smooth(0.5, 0.95, c.a)) * (0.92 + 0.14 * fbm(c.a * 8, c.t * 12, 3))[..., None]); M.patch("toe", 24, 32, lambda c: mix(sk, sk2, smooth(0.5, 0.95, c.a)) * (0.94 + 0.12 * fbm(c.a * 6, c.t * 9, 3))[..., None]); M.patch("claw", 16, 40, p_cone(C("#a9721d"), C("#ffe9a2"), spec=0.5)); M.patch("gem", 24, 24, lambda c: np.dstack([mix(C("#ff5b4d"), C("#7a0712"), smooth(0.0, 0.5, np.hypot(c.a - 0.42, c.t - 0.40))), np.full(c.a.shape, 0.4)])); M.patch("boot", 48, 64, boots)
+    M.patch("wfur", 40, 96, p_fur(W, 5.0, 3.4, 0.85, 0.1, rel=0.5)); br = (C("#4a3218"), C("#7b5a2c"), C("#2a1a0c")); M.patch("prim", 32, 136, p_feather(C("#8a6a3a"), C("#5e4320"), C("#231509"), C("#c9b48a"), bars=C("#3a2612"))); M.patch("sec", 32, 104, p_feather(C("#a08152"), C("#745227"), C("#38240f"), C("#d8c59c"), bars=C("#4a3218"))); M.patch("cov", 28, 72, p_feather(C("#d9c9a4"), C("#96733d"), C("#5c401d"), C("#efe3c4"))); M.patch("covw", 28, 56, p_feather(C("#ffffff"), C("#f3efe6"), C("#cfc3ab"), C("#ffffff")))
+
+def boot(M, l, s, K, O, N, r):
+    """bota preta com biqueira e barra douradas e garras de ouro"""
+    q = K + (O - K) * 0.42; tube(M, f"leg2_{l}", [q, K + (O - K) * 0.7, O + V(0, 1, 0)], [(7.6 * r, 7.4 * r, 7.6 * r), (6.4 * r, 6.2 * r, 6.4 * r), (5.4 * r, 5.4 * r, 5.4 * r)], "boot", up=V(s, 0, -0.4), nu=12, nv=5, tip0=0.12, tip1=0.3); tube(M, f"leg2_{l}", [q + V(0, 1.0, 0), q + V(0, -0.6, 0), q + V(0, -2.2, 0)], [7.3 * r, 8.3 * r, 7.9 * r], "gold", up=V(s, 0, -0.4), nu=12, nv=3, tip0=0.05, tip1=0.05)
+    tube(M, f"leg3_{l}", [O + V(0, 2, 0), O + V(0, -4, -0.5), N + V(0, 0, 0)], [5.3 * r, 5.4 * r, 5.8 * r], "boot", up=V(s, 0, 0), nu=12, nv=3, tip1=0.3); F = N + V(0, -2.2, 0); tube(M, f"foot_{l}", [F + V(0, 0, 6.5), F + V(0, 0.6, -1), F + V(s * 0.6, -0.2, -10), F + V(s * 0.8, -1.0, -15.5)], [(4.6, 4.2, 4.2), (5.8, 5.4, 4.3), (6.4, 3.9, 4.0), (5.2, 2.6, 3.2)], "boot", up=Y, nu=12, nv=7, tip0=0.6, tip1=0.35)
+    tube(M, f"foot_{l}", [F + V(s * 0.6, -0.2, -9.5), F + V(s * 0.7, -0.5, -13), F + V(s * 0.8, -1.0, -16.2)], [(6.9, 4.4, 4.2), (6.5, 3.8, 3.7), (5.4, 2.9, 3.3)], "gold", up=Y, nu=12, nv=3, tip0=0.05, tip1=0.35)
+    for j in (-1, 0, 1): b = F + V(s * 0.8 + j * 3.2, -1.2, -16.6 + abs(j) * 1.0); claw(M, f"toes_{l}", b, V(j * 0.15, 0.05, -1), Y, 6.0, 1.6)
+
+def carrion(M, H, T, SHO, ELB, WRI, WJ, neck, m):
+    M.patch("gold", 40, 40, p_metal(C("#f0c04a"), C("#a8741f"), C("#5d3a10"))); HL = human_head(M, H, neck, None); hp, hk, k = H.p, H.k, T.k; rn = np.random.default_rng(4); fwd = H.f
+    tube(M, "body", [neck + V(0, -7, 1.5), neck + V(0, -1, 0), hp(0, -7, -1)], [(7.4, 7.4, 6.8), (5.9, 6.0, 5.8), (5.6, 5.4, 5.6)], "hand", up=fwd, nu=12, nv=4)
+    # orelhas de leão no cabelo não existem no modelo do mod: rosto e orelhas humanos cobertos pelo cabelo
+    def hs(y, a, push=0.0): return on_surface(HL, HL.sz(y), a, push * hk)
+    for j, (a, y, L_, w, u_, f_) in enumerate([(-50, 6.6, 12, 5.2, 0.2, 0.55), (-32, 7.6, 13, 5.4, 0.9, 0.5), (-14, 8.2, 14, 5.6, 1.1, 0.45), (6, 8.4, 15, 5.8, 1.2, 0.4), (24, 7.9, 13.5, 5.4, 1.0, 0.45), (42, 7.0, 12.5, 5.2, 0.5, 0.5)]):   # topete espetado para cima e para trás
+        p, n = hs(y, a, -0.6); tuft(M, "fur_h", p, nz(n * f_ + H.y * u_ - fwd * 0.35), nz(n + fwd * 0.4), L_ * hk, w * hk, "lock", curl=0.65, nv=5, side=0.10 * (1 if a > 0 else -1))
+    for a, y, L_, w in ((-30, 7.0, 8.5, 3.6), (-10, 7.6, 7.0, 3.0), (18, 7.4, 8.0, 3.4), (36, 6.8, 9.0, 3.6)): p, n = hs(y, a, 0.0); tuft(M, "fur_h", p, nz(n * 0.55 - H.y * 0.85 + X * (0.35 if a > 0 else -0.35)), n, L_ * hk, w * hk, "lock", curl=0.35, nv=4)      # franja
+    for s in (1, -1):
+        for j, (a, y, L_, w) in enumerate(((66, 6.0, 20, 5.0), (80, 4.5, 25, 6.0), (96, 5.5, 30, 6.8))): p, n = hs(y, a * s, -0.3); q = p + n * 2.6 * hk; lock(M, "fur_h", [p - n * hk + H.y * 1.5, q - H.y * L_ * 0.35 * hk, q + n * (1.2 + 1.2 * j) - H.y * L_ * 0.72 * hk - fwd * j, q + n * (3.5 + 2 * j) - H.y * L_ * hk - fwd * 1.5 * j], w * hk, w * 0.5 * hk, "lock" if j < 2 else "lockd", up=n, nu=6, nv=6)
+    for r_, (y, n0, L_, w, bk) in enumerate(((9.6, 9, 17, 6.4, 0.9), (7.0, 9, 22, 7.0, 1.0), (4.0, 9, 27, 7.6, 1.0))):            # volume de trás (3 camadas)
+        for j in range(n0): a = 180 + (j - (n0 - 1) / 2) * (200 / n0) * (1 - 0.08 * r_); p, n = hs(y, a, -0.8); tuft(M, "fur_h", p, nz(n * bk + H.y * (0.45 - 0.42 * r_)), n, L_ * hk * rn.uniform(0.9, 1.12), w * hk, "lock" if (j + r_) % 3 else "lockd", curl=0.75, nv=5, side=rn.uniform(-0.1, 0.1))
+    for r_, (y, n0, ln, w, z) in enumerate(((2.0, 7, 66, 9.0, 11.5), (-2.0, 6, 56, 9.0, 8.0))):                                  # cabelo longo até a cintura
+        for j in range(n0):
+            q = (j - (n0 - 1) / 2) / ((n0 - 1) / 2); p = hp(q * 6.2, y, -7.5 + abs(q) * 2.5); e = ln * (1 - 0.20 * q * q) * rn.uniform(0.92, 1.06); lock(M, "hair1", [p, p + V(q * 4.0, -e * 0.12, z), p + V(q * 8.5, -e * 0.45, z + 4.5 - 2 * abs(q)), p + V(q * 10.5 + rn.uniform(-1, 1), -e * 0.78, z + 5.0), p + V(q * 9.5, -e, z + 9.5)], w * hk, w * 0.55 * hk, "lock" if (j + r_) % 2 else "lockd", up=V(q * 0.3, 0.2, 1), nu=7, nv=9)
+    # gema e tiara
+    ang = np.linspace(-84, 84, 15); a0 = np.array([[hs(y, a, e)[0] for a in ang] for y, e in ((4.7, 0.0), (4.8, 0.45), (6.0, 0.45), (6.1, 0.0))]); M.grid("head", a0, "gold", np.abs(ang)[None] / 90 * 0.7 + 0.1, np.array([[0.0], [0.25], [0.75], [1.0]])); p, n = hs(5.4, 0, 0.3); dome(M, "head", p, n, Y, 1.7 * hk, 2.1 * hk, 1.3 * hk, "gem", nr=3, nu=10)
+    # manto de pelo branco: gola, ombros e braços até o cotovelo; braçadeiras
+    for r_, (s0, n0, L_, w) in enumerate(((k[6] - 2.0, 13, 14, 8.6), (k[5] + 1.5, 13, 16, 9.4))):
+        for j in range(n0): a = 360 * (j + 0.5 * (r_ % 2)) / n0; p, n = on_surface(T, s0, a, -1.2); tuft(M, "mane", p, nz(n * 0.95 + V(0, -0.65, 0)), n, L_ * rn.uniform(0.9, 1.12), w, "lockw", curl=0.35, nv=4)
+    for s, L, l in ((1, "left", "l"), (-1, "right", "r")):
+        A, E, W = SHO[s], ELB[s], WRI[s]; d = nz(E - A)
+        for r_, (u, rad, L_) in enumerate(((0.02, 7.4, 13), (0.36, 7.4, 12), (0.68, 6.6, 11))):
+            for j in range(8):
+                q = 2 * math.pi * (j + 0.5 * (r_ % 2)) / 8; o = nz(X * math.cos(q) * s + Z * math.sin(q)); o = nz(o - d * (o @ d)); 
+                if r_ == 0 and o[0] * s < -0.3: continue
+                tuft(M, f"{L}Arm", A + (E - A) * u + o * rad * 0.78 * m, nz(o * 0.62 + d), o, L_, 7.4, "lockw", curl=0.2, nv=4)
+        tube(M, f"arm2_{l}", [E + (W - E) * q for q in (0.36, 0.52, 0.78, 0.94)], [6.6 * m, 6.6 * m, 5.6 * m, 4.8 * m], "boot", up=V(s, 0.1, 0.2), nu=12, nv=5, tip0=0.05, tip1=0.05)
+        for q, r in ((0.38, 7.1), (0.90, 5.5)): tube(M, f"arm2_{l}", [E + (W - E) * (q + e) for e in (-0.05, 0.0, 0.05)], [r * 0.96 * m, r * 1.05 * m, r * 0.96 * m], "gold", up=V(s, 0.1, 0.2), nu=12, nv=2, tip0=0.05, tip1=0.05)
+        bird_wing(M, s, l, WJ[s], fwd)
+
 def quadruped(sp):
     """transformação COMPLETA em fera (lobo/tigre gigante de quatro patas): ossos próprios q*, animados pela distância andada"""
     S_ = SP[sp]; W_ = sp == "lobo"; hk = 1.42 if W_ else 1.55; H = HF(V(0, 98 if W_ else 92, -61), 10 if W_ else 7, hk); zz = S_["head"]; neck = V(0, 80, -40)
@@ -178,17 +238,17 @@ def quadruped(sp):
     B = [("root", None, V(0, 0, 0)), ("q_hips", "root", V(0, 66, 30)), ("q_spine", "q_hips", V(0, 68, 6)), ("q_chest", "q_spine", V(0, 66, -18)), ("fur", "q_chest", V(0, 78, -20)), ("spines", "q_chest", V(0, 80, -10)), ("evo", "fur", V(0, 80, -22)), ("mane", "q_chest", neck), ("q_neck", "q_chest", neck), ("head", "q_neck", H.p(0, -3, -7)), ("snout", "head", H.p(0, -2, zz["stop"])), ("jaw", "snout", jv),
          ("ear_l", "head", ev[1]), ("ear_r", "head", ev[-1]), ("fur_h", "head", H.p(0, 0, -2)), ("horns", "head", H.p(0, 8, 0)), ("evo_h", "fur_h", H.p(0, 8, 2))]
     for s, l in ((1, "l"), (-1, "r")): B += [(f"qf_{l}", "q_chest", A[s]), (f"qf2_{l}", f"qf_{l}", E[s]), (f"qf3_{l}", f"qf2_{l}", Wr[s]), (f"qf4_{l}", f"qf3_{l}", F[s]), (f"claws_{l}", f"qf4_{l}", F[s] + V(0, -4, -10)), (f"qh_{l}", "q_hips", J[s]), (f"qh2_{l}", f"qh_{l}", K[s]), (f"qh3_{l}", f"qh2_{l}", O[s]), (f"qh4_{l}", f"qh3_{l}", N[s]), (f"toes_{l}", f"qh4_{l}", N[s] + V(0, -4, -10))]
-    B += [(f"tail{i}", "q_hips" if i == 0 else f"tail{i - 1}", tp[i]) for i in range(6)]; M = Mesh(f"geometry.etheria_mesh_beast_{sp}_real", B, 512); M.k = (20.5 if W_ else 22.5) / 80.0; std_patches(M, sp, "real", S_)
+    B += [(f"tail{i}", "q_hips" if i == 0 else f"tail{i - 1}", tp[i]) for i in range(6)] + [("leftItem", "q_chest", A[1]), ("rightItem", "q_chest", A[-1])]; M = Mesh(f"geometry.etheria_mesh_beast_{sp}_real", B, 512); M.k = (20.5 if W_ else 22.5) / 80.0; std_patches(M, sp, "real", S_)
     # tronco: garupa -> lombo -> costelas -> peito -> pescoço -> nuca
     P = Path([V(0, 66, 50), V(0, 68, 42), V(0, 67, 26), V(0, 66, 6), V(0, 66, -14), V(0, 69, -29), V(0, 80, -43), H.p(0, -2, -5)], up=Y, upfn=lambda u, p, d: V(0, 1, 0.35) if u > 0.6 else Y); k = P.kn; g = 0.92 if W_ else 1.06
     tb = list(zip(*[(0, 5, 5, 5), (k[1], 12.0 * g, 9.5, 10), (k[2], 15.0 * g, 12, 13), (k[3], 14.6 * g, 12, 17), (k[4], 17.0 * g, 14, 23), (k[5], 16.0 * g, 14, 21), (k[6], 12.5 * g, 11.5, 13.5), (P.L, 10.5 * g, 10, 9.5)])); f = lambda i: (lambda s: pchip(s, tb[0], tb[i]))
     S = rings(P.L, 5.2, [(k[2] + k[3]) / 2, (k[3] + k[4]) / 2, k[6] - 6]); T = Loft(P, S, f(1), f(2), f(3), 2.2, 20, [(38, k[5] - 4, 20, 9, 3.0), (62, k[2], 26, 10, 2.6), (92, k[4], 26, 12, 1.5), (0, k[3], 10, 26, -0.8, 1)]); ix = lambda s: int(np.argmin(np.abs(S - s))); a, b_, c_ = ix((k[2] + k[3]) / 2), ix((k[3] + k[4]) / 2), ix(k[6] - 6)
     emit_loft(M, T, [("q_hips", 0, a, "+"), ("q_spine", a, b_, "+"), ("q_chest", b_, c_, "+"), ("q_neck", c_, len(S) - 1, "")], "torso", tip0=0.7, tip1=0.5); T.k = k
-    st = 0.88 if W_ else 1.12
+    st, tk = (0.94, 1.12) if W_ else (1.12, 1.0)
     for s, l in ((1, "l"), (-1, "r")):
         out = V(s, 0.12, 0)
         limb3(M, [A[s] + V(-s * 6, 15, 7), A[s], E[s], Wr[s], F[s], F[s] + V(0, -2, -3)], [f"qf_{l}", f"qf2_{l}", f"qf3_{l}"], [(0, 4, 8, 8), (0.6, 6.4 * st, 10.5 * st, 10.5 * st), (1, 7.6 * st, 10.5 * st, 11 * st), (1.6, 7.4 * st, 8.4 * st, 9.0 * st), (2, 6.8 * st, 7.4 * st, 7.2 * st), (2.4, 6.6 * st, 6.8 * st, 6.4 * st), (2.85, 5.2 * st, 5.4 * st, 5.0 * st), (3, 5.3 * st, 5.4 * st, 5.0 * st), (4, 5.4 * st, 5.4 * st, 5.0 * st), (5, 6, 5.6, 5)], "arm", V(s, 0.1, 0.0), [(90 * s, 1.3, 40, 7, 1.4, 1), (-90 * s, 1.7, 34, 6, 1.6, 1)])
-        limb3(M, [J[s] + V(-s * 5, 10, 3), J[s], K[s], O[s], N[s], N[s] + V(0, -2, -3)], [f"qh_{l}", f"qh2_{l}", f"qh3_{l}"], [(0, 5, 8, 8), (0.6, 8.4 * st, 12.5 * st, 12.5 * st), (1, 9.4 * st, 13 * st, 13 * st), (1.5, 8.6 * st, 11 * st, 10.5 * st), (2, 6.8 * st, 8.6 * st, 7.8 * st), (2.4, 5.8 * st, 6.6 * st, 6.6 * st), (2.85, 4.2 * st, 4.8 * st, 5.0 * st), (3, 4.2 * st, 4.8 * st, 5.2 * st), (3.5, 4.4 * st, 4.6 * st, 4.6 * st), (4, 5.0 * st, 5.0 * st, 4.6 * st), (5, 6, 5.4, 5)], "leg", V(s, 0.1, 0.0), [(100 * s, 1.35, 40, 8, 1.4, 1)])
+        limb3(M, [J[s] + V(-s * 5, 10, 3), J[s], K[s], O[s], N[s], N[s] + V(0, -2, -3)], [f"qh_{l}", f"qh2_{l}", f"qh3_{l}"], [(0, 5, 10, 10), (0.6, 8.6 * st, 14.5 * st * tk, 14.5 * st * tk), (1, 9.8 * st, 15 * st * tk, 14 * st * tk), (1.5, 9.0 * st, 12.4 * st * tk, 11.4 * st * tk), (2, 6.8 * st, 8.6 * st, 7.8 * st), (2.4, 5.8 * st, 6.6 * st, 6.6 * st), (2.85, 4.2 * st, 4.8 * st, 5.0 * st), (3, 4.2 * st, 4.8 * st, 5.2 * st), (3.5, 4.4 * st, 4.6 * st, 4.6 * st), (4, 5.0 * st, 5.0 * st, 4.6 * st), (5, 6, 5.4, 5)], "leg", V(s, 0.1, 0.0), [(100 * s, 1.35, 40, 8, 1.4, 1)])
         for b0, cb, q, w in ((f"qf4_{l}", f"claws_{l}", F[s], 8.0 * st), (f"qh4_{l}", f"toes_{l}", N[s], 7.4 * st)): paw(M, b0, cb, q + V(0, -2.0, -1), V(s * 0.05, -0.08, -1), Y, w, 4.8 * st, 8.8 * st, 7.0 * st, 2.75 * st, 5.6, 1.5, "hand", "toe", curl=0.16, spread=0.20, hump=1.0)
         if W_:
             for j in range(6): q = J[s] + (K[s] - J[s]) * (0.15 + 0.13 * j) + V(s * 2, 0, 10 - 0.4 * j); tuft(M, f"qh_{l}", q, nz(V(s * 0.25, -0.9, 0.55)), V(s * 0.4, 0, 1), 14 - j, 7, "lockd" if j % 2 else "lock", curl=0.1, nv=3)
@@ -197,16 +257,30 @@ def quadruped(sp):
     fg = {q: ([(z, h * (1.3 if i == 0 else 1), r) for i, (z, h, r) in enumerate(v)] if q != "in" else v) for q, v in FANG["dog" if W_ else "cat"].items()}; HL = animal_head(M, H, S_["head"], (2.2, 1.45) if W_ else (2.6, 1.75), S_["ear"], fg, whisk=not W_); tail_mesh(M, sp, tp, S_, 1.25)
     rn = np.random.default_rng(5)
     for s in (1, -1):
-        for j in range(4): p, n = on_surface(HL, HL.sz(2.0 - 1.5 * j), (100 + 10 * j) * s, -0.8 * hk); tuft(M, "fur_h", p, nz(n * 0.55 - H.f * 0.75 - H.y * (0.55 + 0.12 * j)), n, (11 if W_ else 9) * hk, 6.0 * hk, "lock" if W_ and j < 2 else "lockw", curl=0.1)
+        for j in range(4): p, n = on_surface(HL, HL.sz(2.0 - 1.5 * j), (100 + 10 * j) * s, -0.8 * hk); tuft(M, "fur_h", p, nz(n * 0.55 - H.f * 0.75 - H.y * (0.55 + 0.12 * j)), n, (11 if W_ else 9.5) * hk, (6.0 if W_ else 5.0) * hk, "lock" if W_ and j < 2 else "lockw", h=0.45 if W_ else 0.28, curl=0.1)
     if W_:
         for r_, (s0, n0, L_, w_) in enumerate(((P.L - 3, 11, 20, 9.5), (k[6] + 3, 12, 23, 11), (k[6] - 6, 13, 25, 12), (k[5] + 2, 12, 24, 12))):
             for j in range(n0): a_ = 360 * (j + 0.5 * (r_ % 2)) / n0; lo = abs((a_ + 180) % 360 - 180) > 112; p, n = on_surface(T, s0, a_, -1.5); d = T.path.at(s0)[1][0]; tuft(M, "mane", p, nz(n * 0.50 - d * 1.0 + (V(0, -0.5, 0) if lo else V(0, -0.1, 0))), n, L_ * rn.uniform(0.9, 1.12), w_, "lockw" if lo else "lock", curl=0.12)
         for j in range(12): s0 = k[5] - 6 - j * 5.6; p, n = on_surface(T, s0, rn.uniform(-10, 10), -1.2); tuft(M, "fur" if j < 5 else "q_spine" if j < 9 else "q_hips", p, nz(n * 0.55 + V(0, 0, 1)), n, 13 - 0.4 * j, 7.5, "lockd", curl=0.15, nv=3)
         for j in range(7): s0 = k[5] - 2 - j * 8; p, n = on_surface(T, s0, 180 + rn.uniform(-14, 14), -1.2); tuft(M, "q_chest" if j < 3 else "q_spine", p, nz(n * 0.8 + V(0, 0, 0.9)), n, 11, 7.5, "lockw" if j < 3 else "lock", curl=0.1, nv=3)
     else:
-        for r_, (s0, n0) in enumerate(((P.L - 2, 12), (k[6] + 4, 12))):
-            for j in range(n0): a_ = 360 * (j + 0.5 * (r_ % 2)) / n0; p, n = on_surface(T, s0, a_, -1.4); d = T.path.at(s0)[1][0]; tuft(M, "mane", p, nz(n * 0.42 - d * 1.0 + V(0, -0.2, 0)), n, 14, 11, "lockw", curl=0.1)
+        for r_, (s0, n0) in enumerate(((P.L - 1.5, 16), (k[6] + 5, 17), (k[6] - 3, 18))):
+            for j in range(n0): a_ = 360 * (j + 0.5 * (r_ % 2)) / n0; p, n = on_surface(T, s0, a_, -1.4); d = T.path.at(s0)[1][0]; tuft(M, "mane", p, nz(n * 0.24 - d * 1.0 + V(0, -0.25, 0)), n, 15 * rn.uniform(0.85, 1.15), 8.2, "lockw", h=0.26, curl=0.05, nv=3)
     evo_parts(M, sp, H, None, 1.0); M.bake_ao(0.75, 16); return M
 
+NAMES = [f"{sp}_{f}" for sp in ("leao", "lobo", "tigre") for f in ("fera", "rei", "real")]
+def write_beast(name, geo, im):
+    """grava geometria (JSON compacto) e textura indexada; alfa 80 = olhos/gemas que brilham (material entity_emissive_alpha)"""
+    import json; from PIL import Image
+    A = np.asarray(im.convert("RGBA")).copy(); eye = (A[..., 3] > 8) & (A[..., 3] < 250); rgb = A[..., :3]; out = np.zeros(A.shape[:2], np.uint8); pal, al = [], []
+    for m, n, a in ((~eye, 232, 255), (eye, 24, 80)):
+        if not m.any(): continue
+        k = Image.fromarray(rgb[m].reshape(1, -1, 3), "RGB").quantize(n, method=Image.MEDIANCUT, kmeans=2, dither=Image.Dither.NONE); p = k.getpalette()[:n * 3]; p += [0] * (n * 3 - len(p)); out[m] = np.asarray(k).reshape(-1) + len(al); pal += p; al += [a] * n
+    P = Image.fromarray(out, "P"); P.putpalette(pal); g = os.path.join(RP, "models/entity", f"etheria_mesh_beast_{name}.geo.json"); t = os.path.join(RP, "textures/entity", f"etheria_mesh_beast_{name}.png")
+    open(g, "w").write(json.dumps(geo, separators=(",", ":")) + "\n"); P.save(t, optimize=True, transparency=bytes(al)); return f"geo {os.path.getsize(g) // 1024} KB, textura {os.path.getsize(t) // 1024} KB"
+def save(name):
+    M, geo, im = make(*name.split("_")); return name, M.nquads(), "quads", write_beast(name, geo, im)
 if __name__ == "__main__":
-    pass
+    from multiprocessing import Pool
+    with Pool(4) as P:
+        for r in P.imap(save, sys.argv[1:] or NAMES): print(*r)

@@ -1,6 +1,6 @@
 // systems/dragonmodel.js - 8.29: modelo dos dragões: MALHA 3D (padrão) ou CUBOS (reserva)
 // Os dois modelos têm os mesmos ossos e usam as mesmas animações; o que muda é só o controlador de render escolhido pela propriedade
-// etheria:dcube (false = malha, true = cubos) nos dragões e no jogador transformado. A escolha vale para o mundo inteiro (propriedade
+// etheria:dcube (false = malha, true = cubos) nos dragões e no jogador transformado (dragão ou fera). A escolha vale para o mundo inteiro (propriedade
 // dinâmica do mundo) porque a aparência do dragão é uma só para todos que o veem.
 // Por que existe a reserva: a malha usa "poly_mesh", recurso do Bedrock marcado como obsoleto; se o dragão ficar invisível ou estranho em
 // algum aparelho, basta trocar: Relógio -> Configurações -> "Modelo dos dragões", !dragao cubos, ou /scriptevent etheria:cmd dragao cubos
@@ -23,10 +23,10 @@ function syncAll() {
 }
 /** troca o modelo do mundo inteiro; devolve o texto para o jogador */
 export function setDragonModel(p, toCubes) {
-  if (!canBuild(p)) return "§cSó o dono do mundo (ou um administrador) troca o modelo dos dragões.";
+  if (!canBuild(p)) return "§cSó o dono do mundo (ou um administrador) troca o modelo dos dragões e das feras.";
   cubes = !!toCubes; try { world.setDynamicProperty(WORLD_KEY, cubes); } catch { /* ignore */ }
   syncAll();
-  return `§6[Etheria] §7Modelo dos dragões: §f${modelName()}§7. ${cubes ? "Para voltar à malha: §f!dragao malha" : "Se algum dragão ficar invisível: §f!dragao cubos"}`;
+  return `§6[Etheria] §7Modelo dos dragões e das feras: §f${modelName()}§7. ${cubes ? "Para voltar à malha: §f!dragao malha" : "Se algum ficar invisível: §f!dragao cubos"}`;
 }
 export function startDragonModel() {
   system.run(() => { try { cubes = world.getDynamicProperty(WORLD_KEY) === true; } catch { cubes = false; } syncAll(); });

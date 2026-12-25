@@ -1,0 +1,44 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.etheria_player_beastform_mesh": {
+   "arrays": {
+    "geometries": {
+     "Array.bg": [
+      "Geometry.bmesh_leao_fera",
+      "Geometry.bmesh_leao_rei",
+      "Geometry.bmesh_leao_real",
+      "Geometry.bmesh_lobo_fera",
+      "Geometry.bmesh_lobo_rei",
+      "Geometry.bmesh_lobo_real",
+      "Geometry.bmesh_tigre_fera",
+      "Geometry.bmesh_tigre_rei",
+      "Geometry.bmesh_tigre_real"
+     ]
+    },
+    "textures": {
+     "Array.bt": [
+      "Texture.bmesh_leao_fera",
+      "Texture.bmesh_leao_rei",
+      "Texture.bmesh_leao_real",
+      "Texture.bmesh_lobo_fera",
+      "Texture.bmesh_lobo_rei",
+      "Texture.bmesh_lobo_real",
+      "Texture.bmesh_tigre_fera",
+      "Texture.bmesh_tigre_rei",
+      "Texture.bmesh_tigre_real"
+     ]
+    }
+   },
+   "geometry": "Array.bg[math.clamp(query.property('etheria:bsp') * 3 + query.property('etheria:bform') - 1, 0, 8)]",
+   "materials": [
+    {
+     "*": "Material.tr_glow"
+    }
+   ],
+   "textures": [
+    "Array.bt[math.clamp(query.property('etheria:bsp') * 3 + query.property('etheria:bform') - 1, 0, 8)]"
+   ]
+  }
+ }
+}

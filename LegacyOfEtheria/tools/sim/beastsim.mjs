@@ -142,6 +142,11 @@ const countFor = (lv) => { getData(Lc).settings.fx = lv; clearBuffs(Lc.id); BF.c
 const hi = countFor("high"); const lo = countFor("low");
 check("efeitos 'low' emitem bem menos que 'high' (100/55/25%)", lo.many < hi.many * 0.5 && lo.spawns < hi.spawns, `emitMany ${hi.many} -> ${lo.many}; spawns ${hi.spawns} -> ${lo.spawns}`);
 check("leão: bsp = 0", prop(Lc, "etheria:bsp") === 0);
+{ // 8.30: escolha da fera no menu e voo da Besta Real do leão
+  const FL = await import("./scripts/systems/flight.js"); clearBuffs(W.id); tick(12); getData(W).raceStage = "beastkin_3a"; const nm = BF.chooseBeastSpecies(W, "leao"); const r = cast(W, "royal_beast");
+  check("escolher a fera: Licantropo que escolhe o leão vira o Carrion (bsp 0, bform 3)", !!nm && r === true && prop(W, "etheria:bsp") === 0 && prop(W, "etheria:bform") === 3, `${nm} ${r}`);
+  check("Besta Real do leão tem asas (pode voar); lobo não", FL.royalWings(W) === true && (W.setProperty("etheria:bsp", 1), FL.royalWings(W) === false)); W.setProperty("etheria:bsp", 0);
+  tick(sec(BEAST_TR.wake.dur) + 2); BF.chooseBeastSpecies(W, "tigre"); check("trocar de fera em plena forma: anima a troca (btr 4) e vira tigre", prop(W, "etheria:bsp") === 2 && prop(W, "etheria:btr") === 4); check("fera inválida é recusada", BF.chooseBeastSpecies(W, "gato") === null); clearBuffs(W.id); tick(12); }
 check("nenhum erro de script", SIM.LOG.length === 0, SIM.LOG.slice(0, 3).join(" | "));
 
 // ------------------------------------------------------------ recursos do cliente
@@ -153,6 +158,37 @@ check("texturas das formas existem", RC.arrays.textures["Array.bt"].every((t) =>
 check("material tr_glow (olhos/marcas brilhantes) declarado", RC.materials[0]["*"] === "Material.tr_glow" && PE.materials.tr_glow === "entity_emissive_alpha");
 const cubes = Object.fromEntries(Object.entries(GEO).map(([k, g]) => [k, g.bones.reduce((n, b) => n + (b.cubes?.length ?? 0), 0)]));
 check("até 400 cubos por forma", Object.values(cubes).every((n) => n <= 400), JSON.stringify(cubes));
+// ------------------------------------------------------------ 8.30: feras em MALHA (padrão) — tools/dmesh/beasts.py, beast_anim.py, beast_wire.py
+const RCM = J(join(RP, "render_controllers/etheria_player_beastform_mesh.render_controllers.json")).render_controllers["controller.render.etheria_player_beastform_mesh"];
+const MG = {}; for (const k of RCM.arrays.geometries["Array.bg"]) { const id = PE.geometry[k.replace("Geometry.", "")], f = join(RP, "models/entity", id.replace("geometry.", "") + ".geo.json"); const g = existsSync(f) ? J(f)["minecraft:geometry"][0] : null; MG[id.replace("geometry.etheria_mesh_beast_", "")] = g && g.description.identifier === id ? g : null; }
+check("malha: 9 geometrias e texturas existem e o identificador confere", Object.keys(MG).length === 9 && Object.values(MG).every(Boolean) && RCM.arrays.textures["Array.bt"].every((t) => existsSync(join(RP, PE.textures[t.replace("Texture.", "")] + ".png"))));
+const polys = Object.fromEntries(Object.entries(MG).map(([k, g]) => [k, g.bones.reduce((n, b) => n + (b.poly_mesh?.polys.length ?? 0), 0)]));
+check("malha: até 9000 faces por forma", Object.values(polys).every((n) => n > 2000 && n <= 9000), JSON.stringify(polys));
+check("malha: faces com 4 vértices e índices válidos", Object.values(MG).every((g) => g.bones.every((b) => !b.poly_mesh || b.poly_mesh.polys.every((q) => q.length === 4 && q.every(([a, n, u]) => a < b.poly_mesh.positions.length && n < b.poly_mesh.normals.length && u < b.poly_mesh.uvs.length)))));
+check("malha: pai declarado antes em todos os ossos", Object.values(MG).every((g) => { const s = new Set(); return g.bones.every((b) => { const ok = !b.parent || s.has(b.parent); s.add(b.name); return ok; }); }));
+const MA = {}; for (const f of ["etheria_beastmesh", "etheria_beastmesh_gait", "etheria_beastmesh_tr"]) Object.assign(MA, J(join(RP, "animations", f + ".animation.json")).animations);
+const bm = Object.entries(PE.animations).filter(([k]) => k.startsWith("bm_")), allMB = new Set(Object.values(MG).flatMap((g) => g.bones.map((b) => b.name)));
+check("malha: toda animação bm_* existe e está em scripts.animate", bm.length === 41 && bm.every(([k, v]) => MA[v] && PE.scripts.animate.some((x) => typeof x === "object" && k in x)), `${bm.length}`);
+check("malha: todo osso animado existe em algum dos 9 modelos", Object.values(MA).every((a) => Object.keys(a.bones).every((b) => allMB.has(b))), [...new Set(Object.values(MA).flatMap((a) => Object.keys(a.bones).filter((b) => !allMB.has(b))))].join(","));
+{ const bad = []; for (const [k, v] of bm) { const m = k.match(/^bm_(walk|gallop)_(\w+)_(\w+)$/); if (!m) continue; const s = new Set(MG[`${m[2]}_${m[3]}`].bones.map((b) => b.name)); for (const b of Object.keys(MA[v].bones)) if (!s.has(b)) bad.push(k + ":" + b); } check("malha: a marcha usa só ossos do próprio modelo", bad.length === 0, bad.slice(0, 6).join(",")); }
+{ const t = JSON.stringify(MA), q = [...new Set(t.match(/query\.[a-z_]+/g))]; check("malha: só consultas permitidas", q.every((x) => ["query.anim_time", "query.is_on_ground", "query.is_sneaking", "query.modified_move_speed", "query.modified_distance_moved", "query.property"].includes(x)) && !/variable\./.test(t), q.join(",")); }
+// quem está ligado para cada (fera, forma, transição, malha/cubos)? Avalia as condições do player.entity e exige: nunca escala 0 no corpo da fera
+const cond = (c, P, v = {}) => { const js = c.replace(/query\.property\('([^']+)'\)/g, (_, k) => `P[${JSON.stringify(k)}]`).replace(/query\.([a-z_]+)(\(\))?/g, (_, k) => `(Q.${k} ?? 0)`).replace(/variable\.([a-z_0-9]+)/g, (_, k) => `(v.${k} ?? 0)`).replace(/math\.clamp/gi, "clamp").replace(/math\.(\w+)/gi, (_, f) => `Math.${f.toLowerCase()}`);
+  return Number(new Function("P", "Q", "v", "clamp", `return (${js});`)(P, { is_on_ground: 1, modified_move_speed: 0.86 }, v, (x, a, b) => Math.min(b, Math.max(a, x)))); };
+const ALLA = {}; { const { readdirSync } = await import("node:fs"); for (const f of readdirSync(join(RP, "animations"))) if (f.endsWith(".json")) { try { Object.assign(ALLA, J(join(RP, "animations", f)).animations); } catch { /* ignore */ } } }
+const BASEP = Object.fromEntries(Object.entries(PROPDEF).map(([k, d]) => [k, d.default ?? (d.type === "enum" ? d.values[0] : 0)]));
+const zeroed = [], none = [], both = [];
+for (const dc of [false, true]) for (let sp = 0; sp < 3; sp++) for (let bf = 1; bf <= 3; bf++) {
+  const P = { ...BASEP, "etheria:bsp": sp, "etheria:bform": bf, "etheria:dcube": dc, "etheria:race": "beastkin" }, v = { etheria_dragon: 1, etheria_bm: dc ? 0 : sp * 3 + bf };
+  const on = PE.scripts.animate.filter((x) => typeof x === "object").filter((x) => { const [k, c] = Object.entries(x)[0]; try { return cond(c, P, v) > 0; } catch { return false; } }).map((x) => Object.keys(x)[0]);
+  for (const k of on) for (const [b, ch] of Object.entries(ALLA[PE.animations[k]]?.bones ?? {})) if (ch.scale === 0 && !/Item$/.test(b)) zeroed.push(`${k}:${b}`);
+  const nm = on.filter((k) => k.startsWith("bm_")).length, nc = on.filter((k) => k.startsWith("bform_")).length; if (dc ? nm || !nc : nc || nm < 2) none.push(`${sp}/${bf}/${dc}: ${on.filter((k) => /^b(m|form)_/.test(k))}`);
+  const rc = PE.render_controllers.filter((x) => typeof x === "object" && /player_beastform|player_dragon|third_person|player_slime|player_mimic/.test(Object.keys(x)[0]) && !/spectator/.test(Object.keys(x)[0]) && cond(Object.values(x)[0], P, v) > 0).map((x) => Object.keys(x)[0].split(".").pop()); if (rc.length !== 1 || rc[0].endsWith("_mesh") === dc) both.push(rc.join("+"));
+}
+check("nenhuma animação ligada zera o corpo da fera (o corpo humano escondido não apaga a fera)", zeroed.length === 0, [...new Set(zeroed)].slice(0, 6).join(","));
+check("malha e cubos usam só as próprias animações", none.length === 0, none.slice(0, 2).join(" | "));
+check("exatamente um corpo desenhado por vez (malha OU cubos, sem humano/dragão junto)", both.length === 0, both.slice(0, 3).join(" | "));
+check("armaduras humanas somem na forma de fera", (await import("node:fs")).readdirSync(join(RP, "attachables")).filter((f) => { const t = readFileSync(join(RP, "attachables", f), "utf8"); return t.includes("etheria:mimic") && !t.includes("etheria:bform"); }).length === 0);
 const ANIMS = {}; for (const f of ["etheria_beastform", "etheria_beastform_gait", "etheria_beastform_tr"]) Object.assign(ANIMS, J(join(RP, "animations", f + ".animation.json")).animations);
 const used = Object.entries(PE.animations).filter(([k]) => k.startsWith("bform_"));
 check("animações bform_* do player.entity existem", used.every(([, v]) => ANIMS[v]), used.filter(([, v]) => !ANIMS[v]).map(([k]) => k).join(","));
@@ -166,6 +202,8 @@ const txt = JSON.stringify(ANIMS); const qs = [...new Set(txt.match(/query\.[a-z
 check("só consultas permitidas nas animações", qs.every((q) => ["query.anim_time", "query.is_on_ground", "query.is_sneaking", "query.modified_move_speed", "query.property"].includes(q)) && !/variable\./.test(txt), qs.join(","));
 check("loops com animation_length 3600; transições seguram o último quadro", Object.values(ANIMS).every((a) => a.loop !== true || a.animation_length === 3600) && Object.entries(ANIMS).filter(([n]) => n.includes(".tr_")).every(([, a]) => a.loop === "hold_on_last_frame"));
 const trLen = Object.fromEntries(Object.values(BEAST_TR).map((t) => [t.n, t.dur]));
+const trM = Object.fromEntries(Object.values(BEAST_TR).map((t) => [t.n, MA[PE.animations[`bm_tr_${Object.keys(BEAST_TR).find((k) => BEAST_TR[k] === t)}`]]?.animation_length]));
+check("malha: duração das transições: script == animação", Object.entries(trLen).every(([n, d]) => trM[n] === d), JSON.stringify(trM));
 const animTr = Object.fromEntries(PE.scripts.animate.filter((x) => typeof x === "object" && Object.keys(x)[0]?.startsWith("bform_tr_")).map((x) => { const k = Object.keys(x)[0]; return [Number(x[k].split("== ").pop()), ANIMS[PE.animations[k]].animation_length]; }));
 check("duração das transições: script == animação", Object.entries(trLen).every(([n, d]) => Math.abs(animTr[n] - d) < 1e-6), JSON.stringify(animTr));
 const props = PE.scripts.animate.map((x) => JSON.stringify(x)).join(" ");

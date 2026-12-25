@@ -20,7 +20,7 @@ import { tierOf } from "./raceparts.js";
 import { sageText } from "./voice.js";
 import { addHudLine } from "./hudhooks.js";
 import { toast, isValid } from "../core/utils.js";
-import { BEAST_FORMS, BEAST_FORM_IDS, BEAST_SPECIES, BEAST_TR, speciesOfStage } from "../data/beastforms.js";
+import { BEAST_FORMS, BEAST_FORM_IDS, BEAST_SPECIES, BEAST_TR, speciesOf } from "../data/beastforms.js";
 import { RACES } from "../data/races.js";
 
 const BUFF = "beastform";
@@ -50,7 +50,7 @@ const depthOf = (d) => { const R = RACES[d.race]; let n = 0; for (let c = R?.sta
 export const beastFormOf = (p) => { const x = live.get(p?.id); return x && x.end > system.currentTick ? x.id : null; };
 /** estado para testes/menus: { id, sp, ret } ou null */
 export const beastStateOf = (p) => { const x = live.get(p?.id); return x ? { id: x.id, sp: x.sp, ret: !!x.ret } : null; };
-export const speciesOf = (d) => speciesOfStage(d?.raceStage);
+export { speciesOf };
 
 /** concede as formas que o nível/estágio já liberam (só Beastkin). Devolve as novas. */
 export function syncBeastForms(player, quiet = false) {
@@ -141,7 +141,7 @@ function activate(player, sk, s, d, tools) {
   const why = formLockReason(d, id); if (why) return why;
   if ((sk.stamina ?? 0) > 0 && d.stamina < sk.stamina) return "Stamina insuficiente.";
   const now = system.currentTick, prev = live.get(player.id), active = prev && prev.end > now && !prev.ret ? prev : null;
-  const sp = speciesOfStage(d.raceStage), S = BEAST_SPECIES[sp];
+  const sp = speciesOf(d), S = BEAST_SPECIES[sp];
   d.stamina = Math.max(0, d.stamina - (sk.stamina ?? 0));
   addBuff(player, BUFF, f.sec, { name: f.short, stats: f.stats, vanilla: f.vanilla });
   live.set(player.id, { id, end: now + f.sec * 20, sp, ret: false, air: 0 });
@@ -158,6 +158,7 @@ function activate(player, sk, s, d, tools) {
   } });
   setBeastBody(player, f.body ?? 0);   // mesmo tick da transição: o corpo novo já nasce com os traços recolhidos
   if (f.depth >= 1) shake(player, 0.15 + f.depth * 0.08, 0.4);
+  if (sp === "leao" && f.body === 3) { try { player.sendMessage("§6[Besta Real] §7Suas asas voam: toque §fpular§7 duas vezes no ar para decolar, §fagachar§7 para descer."); } catch { /* ignore */ } }
   try { toast(player, `§6§l${f.name.toUpperCase()}`, `§7${S.short} · ${f.sec}s · recarga ${f.cd}s`); } catch { /* ignore */ }
   try { sageText(player, f.msg, { pri: 4, key: `beast.${id}`, cd: 200 }); } catch { /* ignore */ }
   return true;
@@ -188,12 +189,20 @@ export function cancelBeastForm(player) {
   if (ok) { try { sageText(player, "Você retoma a forma humana.", { pri: 6, key: "beast.cancel", cd: 40 }); } catch { /* ignore */ } }
   return ok;
 }
+/** escolhe a fera (leao | lobo | tigre) no menu; vale já se houver forma ativa. Devolve o nome da fera ou null. */
+export function chooseBeastSpecies(player, sp) {
+  if (!BEAST_SPECIES[sp]) return null;
+  const d = getData(player); if (d.race !== "beastkin") return null;
+  d.beastSp = sp; markDirty(player); lastTier.set(player.id, tierOf(d));
+  const x = live.get(player.id); if (x && !x.ret && x.sp !== sp) { x.sp = sp; setBeastSpecies(player, sp); runTr(player, "evo", sp, { power: 1 }); }
+  return BEAST_SPECIES[sp].name;
+}
 /** EVOLUÇÃO DE FORMA: a raça evoluiu (nova linhagem/estágio). Em forma: o corpo vira o da nova espécie com a animação de evolução.
  *  Fora de forma: mostra a fera completa da nova espécie por ~3 s e volta à forma humana. */
 export function playBeastEvolution(p) {
   let d; try { d = getData(p); } catch { return false; }
   if (d.race !== "beastkin") return false;
-  const sp = speciesOfStage(d.raceStage), x = live.get(p.id);
+  const sp = speciesOf(d), x = live.get(p.id);
   setBeastSpecies(p, sp);
   if (x && !x.ret) { x.sp = sp; runTr(p, "evo", sp, { power: 2 }); return true; }
   showcase.add(p.id);

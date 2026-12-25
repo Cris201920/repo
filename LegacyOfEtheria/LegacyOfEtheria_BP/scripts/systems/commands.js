@@ -132,7 +132,7 @@ function run(p, cmd, args, trusted = false) {
       const mv = (args[0] ?? "").toLowerCase();   // 8.29: !dragao malha | cubos | modelo (aparência; não muda a forma)
       if (["malha", "mesh", "3d"].includes(mv)) return say(p, setDragonModel(p, false));
       if (["cubos", "cubo", "blocos"].includes(mv)) return say(p, setDragonModel(p, true));
-      if (mv === "modelo") return say(p, `§6[Etheria] §7Modelo dos dragões: §f${modelName()}§7 (§f!dragao malha§7 ou §f!dragao cubos§7).`);
+      if (mv === "modelo") return say(p, `§6[Etheria] §7Modelo dos dragões e das feras: §f${modelName()}§7 (§f!dragao malha§7 ou §f!dragao cubos§7).`);
       if (!p.hasTag(ADMIN_TAG)) return say(p, "§cSem permissão.");
       const es = p.dimension.getEntities({ location: p.location, maxDistance: 48 }).filter((e) => FORMS[e.typeId]);
       if (!es.length) return say(p, "§7Nenhum Dragão Verdadeiro por perto (48 blocos).");

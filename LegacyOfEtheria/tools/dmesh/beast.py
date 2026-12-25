@@ -12,11 +12,11 @@ def rx(p, o, deg):
     return np.asarray(o, float) + rot((1, 0, 0), -deg) @ (np.asarray(p, float) - np.asarray(o, float))
 
 # ==================================================================== pinturas
-def p_fur(pal, ls=5.0, ws=3.4, belly=0.66, soft=0.10, marks=None, dirn=1.0, rel=0.7, seed=1, spec=0.05, strand=0.15, extra=None):
+def p_fur(pal, ls=5.0, ws=3.4, belly=0.66, soft=0.10, marks=None, dirn=1.0, rel=0.7, seed=1, spec=0.05, strand=0.10, extra=None):
     """pelagem: tufos imbricados + fios finos; dorso -> flanco -> barriga; marks(c) = máscara de listras 0..1; extra(c, col, h) ajusta"""
     def fn(c):
         q = scales(c, ls, ws, seed, 0.9, lt=2.7, flat=0.05, dirn=dirn, w=c.w + 0.9 * (fbm(c.w * 0.25, c.s * 0.25, seed + 40, 2) - 0.5) * ws)
-        f1 = fbm(c.w * 1.1, c.s * 0.13, seed + 3, 3); f2 = fbm(c.w * 3.2, c.s * 0.30, seed + 9, 2)
+        fq = min(2.0, 0.27 / max(1e-3, float(np.median(np.abs(np.diff(c.w, axis=1)))))); f1 = fbm(c.w * fq * 0.40, c.s * fq * 0.07, seed + 3, 2); f2 = fbm(c.w * fq, c.s * fq * 0.13, seed + 9, 2)
         col = mix(pal["dors"], pal["flank"], smooth(0.06, 0.42, c.a + (f1 - 0.5) * 0.14)); m = smooth(belly - soft, belly + soft, c.a + (f1 - 0.5) * 0.30); col = mix(col, pal["belly"], m)
         if marks is not None: k = np.clip(marks(c, f1, f2), 0, 1); col = mix(col, pal["mark"], k)
         col = col * (0.90 + 0.18 * q["id"])[..., None]; col = mix(col, np.clip(col * 1.45 + 0.03, 0, 1), 0.45 * smooth(0.55, 1.0, q["d"]) * smooth(1.0, 0.6, q["e"]))
@@ -112,9 +112,9 @@ def animal_head(M, H, S, eye_r, ear_, fang, jaw_k=1.0, whisk=True):
     J = S["jaw"]; jp = [H.p(0, y, z) for z, y, *_ in J]; Pj = Path(jp, up=H.y); Sj = np.linspace(0, Pj.L, 11); f = lambda c: pchip(Sj, Pj.kn, [q[c] * k for q in J]); Lj = Loft(Pj, Sj, f(2), f(3), f(4), 2.6, 12, nb=2.1); emit_loft(M, Lj, [("jaw", 0, len(Sj) - 1, "")], "jaw", tip0=0.4, tip1=0.6); L.jaw = Lj
     ze, an = S["eye"]
     for sg in (1, -1):
-        p, n = on_surface(L, sz(ze), an * sg, -0.25 * k); dome(M, "head", p, nz(n * 0.75 + H.f * 0.45), nz(H.y + X * sg * S.get("slant", 0.35)), eye_r[0] * k, eye_r[1] * k, 0.75 * k, "eye", nr=3, nu=10)
+        M.eye_t = sz(ze) / P.L; p, n = on_surface(L, sz(ze), an * sg, -0.25 * k); dome(M, "head", p, nz(n * 0.75 + H.f * 0.45), nz(H.y + X * sg * S.get("slant", 0.35)), eye_r[0] * k, eye_r[1] * k, 0.75 * k, "eye", nr=3, nu=10)
         # pálpebra/arcada: lâmina de pelo sobre o olho (olhar feroz)
-        a, na = on_surface(L, sz(ze + 2.6), (an - 17) * sg, 0.0); m, nm = on_surface(L, sz(ze + 0.2), (an - 14) * sg, 0.55 * k); b, nb = on_surface(L, sz(ze - 3.2), (an + 2) * sg, 0.0); lock(M, "head", [a - na * 0.5 * k, m, b - nb * 0.5 * k], 2.5 * k, 1.5 * k, "brow", up=nm, nu=6, nv=5)
+        a, na = on_surface(L, sz(ze + 2.7), (an - 13) * sg, 0.1 * k); m, nm = on_surface(L, sz(ze + 0.1), (an - 13.5) * sg, 0.75 * k); b, nb = on_surface(L, sz(ze - 3.4), (an - 1) * sg, 0.0); lock(M, "head", [a, m, b], 2.3 * k, 1.1 * k, "brow", up=nm, nu=6, nv=5, prof=lambda u: 0.35 + 0.65 * math.sin(math.pi * u) ** 0.6)
         # dentes
         for (zt, hgt, r) in fang["up"]:
             w = float(pchip(zt, z0, S["w"])) * fang["in"]; yb = float(pchip(zt, z0, S["y"])) - float(pchip(zt, z0, S["b"])) * 0.62; q = H.p(sg * w, yb, zt); cone(M, "snout", [q, q - H.y * hgt * 0.6 * k + H.f * 0.25 * k, q - H.y * hgt * k + H.f * 0.1 * k], r * k, 0.05, "tooth", up=H.f, nu=5, nv=3)
@@ -131,3 +131,44 @@ CAT = dict(z=[-10, -6.5, 0, 5, 7.6, 10.0, 13.0, 16.0, 17.8], y=[0.2, 0.8, 0.9, 0
 DOG = dict(z=[-10, -6.5, 0, 4.5, 7.2, 10.0, 13.5, 17.5, 20.6, 22.4], y=[0.2, 0.9, 1.0, 0.6, -0.5, -1.7, -2.5, -3.0, -3.3, -3.4], w=[4.8, 9.2, 11.2, 10.9, 9.0, 7.2, 6.1, 5.5, 4.8, 3.2], t=[4.6, 7.8, 8.9, 8.1, 6.6, 5.6, 4.9, 4.5, 4.0, 2.7], b=[4.6, 7.6, 8.2, 7.2, 5.6, 4.0, 3.1, 2.8, 2.7, 1.8],
            stop=7.4, eye=(7.2, 46), slant=0.55, npos=(0.35, 0.3), nose=(2.5, 1.9, 1.7), bumps=[(30, 5.4, 13, 2.6, 1.1), (50, 7.6, 12, 2.2, -1.25), (98, 2.6, 22, 4.5, 1.4), (110, 18.4, 24, 3.0, 0.8), (0, 11.0, 14, 5.0, 0.4)],
            jaw=[(1.0, -6.2, 7.0, 1.8, 3.2), (7.2, -6.8, 6.0, 1.2, 3.1), (13.8, -6.9, 4.7, 0.9, 2.7), (19.6, -6.5, 3.5, 0.8, 2.3)])
+
+# ==== humano (Besta Real do leão): rosto, cabelo e asas
+def p_face(skin, skin2, hair, mark, iris):
+    """meio rosto (a = 0 centro .. 1 = lado, 90°); t = 0 queixo .. 1 topo. Traço de anime: olho afiado, sobrancelha grossa, marcas"""
+    def fn(c):
+        a, t = c.a, c.t; r = lambda k, w: np.exp(-(k / w) ** 2); col = mix(skin, skin2, 0.75 * smooth(0.45, 0.95, a)); col = col * (0.97 + 0.05 * fbm(a * 9, t * 9, 3))[..., None]
+        col = mix(col, skin2 * 0.86, 0.55 * r(t - 0.10, 0.05) * smooth(0.5, 0.1, a)); col = mix(col, skin2 * 0.80, 0.6 * r(a - 0.115, 0.028) * r(t - 0.40, 0.060)); col = mix(col, np.clip(skin * 1.12, 0, 1), 0.7 * r(a, 0.030) * smooth(0.36, 0.40, t) * smooth(0.62, 0.55, t))
+        ex, ey = 0.285, 0.505; x = (a - ex) / 0.150; tilt = 0.030 * x; y = (t - ey - tilt); up = 0.040 * np.sqrt(np.clip(1 - np.abs(x) ** 2.2, 0, 1)) * (1 + 0.12 * x); lo = -0.026 * np.sqrt(np.clip(1 - np.abs(x) ** 2.0, 0, 1)); ins = (np.abs(x) < 1) & (y < up) & (y > lo); G = np.ones(a.shape)
+        col = mix(col, skin2 * 0.66, 0.65 * np.exp(-((x / 1.25) ** 4 + ((y - 0.008) / 0.062) ** 4))); w = np.where(ins, 1.0, 0.0); col = mix(col, V(0.96, 0.95, 0.92), w); ix = (a - ex + 0.012) / 0.060; iy = (y - 0.006) / 0.043; q = np.hypot(ix, iy); ir = (q < 1) & ins
+        ic = mix(iris[1], iris[0], smooth(0.1, 0.9, q)); ic = mix(ic, iris[0] * 0.35, smooth(0.74, 0.98, q)); ic = mix(ic, V(0.05, 0.02, 0.02), smooth(0.36, 0.24, np.hypot(ix * 1.9, iy * 0.85))); ic = mix(ic, V(1, 1, 1), 1.0 * (np.hypot(ix + 0.38, iy - 0.42) < 0.24)); col = np.where(ir[..., None], ic, col); G = np.where(ir & (q < 0.9), 0.35, G)
+        ink = V(0.09, 0.05, 0.05); col = mix(col, ink, np.where((np.abs(x) < 1.12), r(y - up - 0.003, 0.0085 + 0.004 * np.clip(x, 0, 1)), 0) * 1.0); col = mix(col, ink, 0.65 * np.where(np.abs(x) < 0.95, r(y - lo, 0.0055), 0)); col = mix(col, ink, r(y - 0.012 - 0.030 * (x - 1), 0.009) * smooth(0.92, 1.02, x) * smooth(1.38, 1.2, x))
+        bx = (a - ex + 0.005) / 0.185; by = t - ey - 0.083 - 0.040 * bx; col = mix(col, hair * 0.50, smooth(1.0, 0.75, np.abs(by) / (0.0175 * (1.0 - 0.55 * np.clip(bx, -1, 1)))) * smooth(1.05, 0.95, np.abs(bx)))
+        for x0, x1 in ((0.20, 0.30), (0.36, 0.50)): u = (0.455 - t) / 0.13; col = mix(col, mark, 0.92 * smooth(1.0, 0.7, np.abs(a - (x0 + (x1 - x0) * u)) / (0.020 * np.clip(1 - u, 0, 1) + 0.002)) * smooth(-0.02, 0.05, u) * smooth(1.0, 0.95, u))
+        col = mix(col, ink, 0.6 * r(a - 0.052, 0.020) * r(t - 0.352, 0.010)); my = 0.235 + 0.010 * np.sin(a * 11); col = mix(col, V(0.30, 0.10, 0.09), 0.95 * r(t - my, 0.0085) * smooth(0.27, 0.23, a)); col = mix(col, skin2 * 0.75, 0.5 * r(t - my + 0.035, 0.014) * smooth(0.16, 0.10, a)); f = (np.abs(a - 0.155) < 0.021 * np.clip(1 - (my - t) / 0.042, 0, 1)) & (t < my) & (t > my - 0.042); col = np.where(f[..., None], V(0.98, 0.97, 0.93), col)
+        hl = 0.735 + 0.035 * np.sin(a * 15) - 0.38 * smooth(0.74, 1.0, a); col = mix(col, hair * (0.75 + 0.4 * fbm(a * 30, t * 5, 7))[..., None], smooth(hl - 0.012, hl + 0.012, t)); return np.dstack([np.clip(col, 0, 1), G])
+    return fn
+
+def human_head(M, H, neck_, hairc):
+    """rosto humano esculpido (nariz, arcada, maçãs, queixo) num loft vertical; a metade de trás é couro cabeludo"""
+    k = H.k; ys = [-10.6, -9.6, -7.4, -5.2, -2.8, 0.6, 3.6, 7.2, 10.2, 11.8]; zc = [3.4, 2.6, 1.4, 0.6, 0.2, 0, 0, 0, -0.2, -0.4]; P = Path([H.p(0, y, z) for y, z in zip(ys, zc)], up=H.f); K = P.kn
+    f = lambda q: (lambda s: k * pchip(s, K, q)); w = [2.0, 3.6, 5.6, 6.9, 7.7, 8.2, 8.3, 7.6, 5.2, 1.2]; t = [3.0, 4.6, 6.2, 7.0, 7.4, 7.2, 7.5, 6.8, 4.6, 1.2]; b = [2.0, 4.0, 6.6, 8.2, 9.0, 9.4, 9.6, 9.0, 6.4, 1.6]; sy = lambda y: float(np.interp(y, ys, K))
+    S = np.unique(np.concatenate([[sy(y) for y in (-10.6, -10.1, -9.2, -8.2, -7.0, -6.0, -5.0, -4.2, -3.4, -2.6, -1.6, -0.4, 0.8, 2.0, 3.2, 4.8, 7.2, 9.2, 10.8, 11.8)]])); L = Loft(P, S, f(w), f(t), f(b), 2.25, 32, nb=2.1, bumps=[(0, sy(-2.9), 7.5, 1.5 * k, 2.0 * k), (0, sy(-0.6), 5.5, 2.4 * k, 1.35 * k), (26, sy(3.0), 15, 1.1 * k, 0.55 * k), (25, sy(0.5), 10, 1.5 * k, -0.75 * k), (50, sy(-2.4), 15, 1.9 * k, 0.55 * k), (0, sy(-9.0), 14, 1.2 * k, 0.6 * k), (0, sy(-5.4), 11, 0.7 * k, 0.5 * k), (0, sy(-6.9), 10, 0.6 * k, 0.35 * k)])
+    n = 8; T = ((S - S[0]) / (S[-1] - S[0]))[:, None]; fr = [(i - n) % 32 for i in range(2 * n + 1)]; bk = [(n + i) % 32 for i in range(17)]; M.grid("head", L.P[:, fr], "face", (L.a[fr] * 2)[None], T, N=L.N[:, fr], out=L.N[:, fr]); M.grid("head", L.P[:, bk], "scalp", np.linspace(0, 1, 17)[None], T, N=L.N[:, bk], out=L.N[:, bk]); L.sz = sy; return L
+
+def feather(M, bone, b, d, n, Lg, w, patch, bend=0.10, nv=3, tw=0.0):
+    """pena: lâmina dobrada na raque, ponta arredondada, frente e verso"""
+    d = nz(d); n = nz(np.asarray(n, float) - d * (np.asarray(n, float) @ d)); x = nz(np.cross(d, n) + n * tw); u = np.linspace(0, 1, nv + 1); ww = w / 2 * np.array([0.45, 1.0, 1.0, 0.55, 0.3][: nv + 1] if nv == 4 else [0.5, 1.0, 0.92, 0.30]); c = np.asarray(b, float) + d * (u * Lg)[:, None] - n * (bend * Lg * u ** 2)[:, None]
+    P = np.stack([c - x * ww[:, None] - n * w * 0.10, c, c + x * ww[:, None] - n * w * 0.10], 1); sheet(M, bone, P, patch, np.array([[1.0, 0.0, 1.0]]), u[:, None], thick=0.35)
+
+def bird_wing(M, s, l, J, Fd, k=1.0):
+    """asa de águia: J = [ombro, cotovelo, punho, ponta da mão]; ossos wing_l0/1/2; primárias, secundárias e 2 fileiras de coberteiras"""
+    b0, b1, b2 = (f"wing_{l}{i}" for i in range(3)); n = V(0, 0.10, 1); up = V(0, 0, 1)
+    limb3(M, [J[0] - (J[1] - J[0]) * 0.1, J[0], J[1], J[2], J[3]], [b0, b1, b2], [(0, 3.4, 3.4, 3.4), (1, 3.6, 3.8, 3.6), (1.5, 3.4, 3.0, 3.0), (2, 2.9, 2.8, 2.6), (3, 2.4, 2.3, 2.2), (4, 1.3, 1.2, 1.2)], "wfur", up, nu=8, mn=5.0); ang = lambda q: V(s * math.cos(math.radians(q)), math.sin(math.radians(q)), 0); rn = np.random.default_rng(11)
+    for j in range(11): u = j / 10; b = J[2] + (J[3] - J[2]) * (1 - u) * 0.98 + V(0, -1.0, 0.25 * (j % 2)); feather(M, b2, b, ang(20 - 88 * u) + V(0, 0, 0.10), n, (54 - 13 * abs(u - 0.22) - 9 * u) * k, 8.4 * k, "prim", 0.07, 4)
+    for j in range(10): u = (j + 0.6) / 10; b = J[2] + (J[1] - J[2]) * u + V(0, -1.0, 0.25 * (j % 2)); feather(M, b1, b, ang(-72 - 20 * u) + V(0, 0, 0.12), n, (36 - 5 * u) * k, 8.2 * k, "sec", 0.08, 3)
+    for j in range(5): u = (j + 0.4) / 5; b = J[1] + (J[0] - J[1]) * u + V(0, -0.8, 0.25 * (j % 2)); feather(M, b0, b, ang(-94 + 10 * u) + V(0, 0, 0.14), n, (28 - 7 * u) * k, 8.0 * k, "sec", 0.08, 3)
+    for row, (ln, wd, pt, z) in enumerate(((22, 7.4, "cov", 1.0), (12, 6.6, "covw", 1.9))):
+        for side in (1, -1):
+            for j in range(9): u = j / 8; b = J[2] + (J[3] - J[2]) * (1 - u) * 0.9 + V(0, 0.4, z * side); feather(M, b2, b, ang(-4 - 66 * u) + V(0, 0, 0.05 * side), n * side, ln * k * (1.1 - 0.15 * u), wd * k, pt, 0.05, 3)
+            for j in range(8): u = (j + 0.5) / 8; b = J[2] + (J[1] - J[2]) * u + V(0, 0.4, z * side); feather(M, b1, b, ang(-76 - 16 * u) + V(0, 0, 0.05 * side), n * side, ln * k * 0.95, wd * k, pt, 0.05, 3)
+            for j in range(4): u = (j + 0.5) / 4; b = J[1] + (J[0] - J[1]) * u + V(0, 0.2, z * side); feather(M, b0, b, ang(-94 + 8 * u) + V(0, 0, 0.05 * side), n * side, ln * k * 0.8, wd * k, pt, 0.05, 3)

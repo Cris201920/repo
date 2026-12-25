@@ -504,7 +504,7 @@ export function openSettings(player) {
     .toggle("Textos da Voz do Mundo em inglês (como no anime)", st.voiceLang === "en")
     .dropdown("Aura mágica (mostra sua classe de poder)", ["Automática (cor da raça)", "Brilho prateado (classe S+, habilidade Divina ou Ciel)", "Desligada"], Math.max(0, ["auto", "silver", "off"].indexOf(st.aura ?? "auto")))
     .dropdown("Cutscene de magias (câmera + espetáculo; agache 2x para pular)", ["Só Ultimate (tier máximo)", "Única e Ultimate", "Desligada"], Math.max(0, ["max", "all", "off"].indexOf(st.cine ?? "max")))
-    .dropdown("Modelo dos dragões (se ficarem invisíveis, use Cubos)", ["Malha 3D (novo)", "Cubos (reserva)"], dragonCubes() ? 1 : 0);
+    .dropdown("Modelo dos dragões e das feras (se ficarem invisíveis, use Cubos)", ["Malha 3D (novo)", "Cubos (reserva)"], dragonCubes() ? 1 : 0);
   show(player, f, (r) => {
     const [hud, compact, tracker, fx, announce, selSound, selInfo, strip, blockInteract, staged, themedUi, cine, en, aura, scine, dmodel] = r.formValues;
     if (typeof dmodel === "number" && (dmodel === 1) !== dragonCubes()) say(player, setDragonModel(player, dmodel === 1));
@@ -573,21 +573,22 @@ function openForms(player) {
 }
 
 // ---------------------------------------------------------------- 7.x: TRANSFORMAÇÕES DA RAÇA BEASTKIN (Carrion)
-import { BEAST_FORMS, BEAST_FORM_IDS, BEAST_SPECIES, speciesOfStage } from "../../data/beastforms.js";
-import { formLockReason, syncBeastForms, beastFormOf, cancelBeastForm } from "../beastforms.js";
+import { BEAST_FORMS, BEAST_FORM_IDS, BEAST_SPECIES, SPECIES_IDS, speciesOf } from "../../data/beastforms.js";
+import { formLockReason, syncBeastForms, beastFormOf, cancelBeastForm, chooseBeastSpecies } from "../beastforms.js";
 export function openBeastForms(player, backFn) {
   syncBeastForms(player, true);
   const d = getData(player), cur = beastFormOf(player);
-  const SP = BEAST_SPECIES[speciesOfStage(d.raceStage)];   // 10.x: espécie pela linhagem (modelo e transição próprios)
-  const lines = ["§6§lTRANSFORMAÇÕES DE CARRION", "§7Formas da raça Beastkin. Cada uma vira um item na hotbar (Habilidades > Equipar); use para transformar.",
-    `§eEspécie: §f${SP.name} §7(muda com a linhagem: Lobo-Guerreiro/Licantropo = lobo, Caçador/Predador = tigre)`,
-    "§7Humanoide → parcial → híbrida (Fera) → completa (Rei Besta) → evoluída (estágio 3+) → desperta (Besta Real).", ""];
+  const spId = speciesOf(d), SP = BEAST_SPECIES[spId];   // fera escolhida ou, sem escolha, a da linhagem
+  const lines = ["§6§lTRANSFORMAÇÕES DO POVO FERA", "§7Formas da raça Beastkin. Cada uma vira um item na hotbar (Habilidades > Equipar); use para transformar.",
+    `§eSua fera: §f${SP.name} §7(troque nos botões abaixo)`,
+    "§7Forma Fera → Rei Besta → Besta Real.", ""];
   for (const id of BEAST_FORM_IDS) {
     const f = BEAST_FORMS[id], why = formLockReason(d, id), have = d.unlockedSkills.includes(id);
     lines.push(`${R(f.rarity)?.color ?? "§f"}§l${f.name}§r ${cur === id ? "§a(ATIVA)" : have ? "§a[x]" : "§8[ ]"}`, `§7${f.desc}`, `§e${SP.short}: §f${SP.forms[id]}`, `§9Mana ${f.mana} §a· Stamina ${f.stamina} §7· Duração ${f.sec}s · Recarga ${f.cd}s`, why && !have ? `§c${why}` : "", "");
   }
   menu(player, "§l§6TRANSFORMAÇÕES", lines.filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n"), [
     { text: "§lEquipar na hotbar", icon: "menu_class", run: () => openEquip(player) },
+    ...SPECIES_IDS.filter((x) => x !== spId).map((x) => ({ text: `§lTrocar para ${BEAST_SPECIES[x].short}\n§r§7${BEAST_SPECIES[x].forms.royal_beast.split(":")[0]}`, icon: "race_beastkin", run: () => { chooseBeastSpecies(player, x); openBeastForms(player, backFn); } })),
     ...(cur ? [{ text: "§lDesfazer transformação\n§r§7voltar à forma humana", icon: "race_beastkin", run: () => cancelBeastForm(player) }] : []),
     back(backFn ?? (() => openRace(player))),
   ]);

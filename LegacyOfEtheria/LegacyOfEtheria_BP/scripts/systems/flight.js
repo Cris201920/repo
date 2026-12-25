@@ -23,6 +23,8 @@ import { newCtl, pushCmd, resetCmd, learnLag, readInput, stepHoriz, stepVert, mo
 const st = new Map();   // playerId -> estado de sessão do voo (ver newState)
 export const flightOn = (d) => d.flight?.on !== false;                  // padrão: ligada ao desbloquear
 export const flightUnlocked = (d) => hasSkill(d, FLIGHT.skill);
+/** 8.30: a Besta Real do leão (Carrion) tem asas: voa enquanto a forma durar */
+export const royalWings = (p) => { try { return p.getProperty("etheria:bform") === 3 && p.getProperty("etheria:bsp") === 0; } catch { return false; } };
 export const isFlying = (p) => !!st.get(p.id)?.air;
 export const dropFlight = (id) => { st.delete(id); };
 
@@ -95,7 +97,7 @@ export function stepFlight(p) {
   const d = getData(p);
   let s = st.get(p.id); if (!s) { s = newState(); st.set(p.id, s); }
   s.t++;
-  if (!flightUnlocked(d) || !flightOn(d) || inactiveGameMode(p)) { if (s.air) land(p, true); else setMode(p, s, 0); easeLean(p, s); return; }
+  if (!(flightUnlocked(d) || royalWings(p)) || !flightOn(d) || inactiveGameMode(p)) { if (s.air) land(p, true); else setMode(p, s, 0); easeLean(p, s); return; }
   if (p.isGliding || p.isInWater || p.isClimbing) { if (s.air) land(p, true); s.held = 0; easeLean(p, s); return; }
   let jump = false, sneak = false, ground = false, sprint = false;
   try { jump = !!p.isJumping; sneak = !!p.isSneaking; ground = !!p.isOnGround; sprint = !!p.isSprinting; } catch { /* ignore */ }
