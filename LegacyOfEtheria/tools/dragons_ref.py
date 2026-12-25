@@ -540,10 +540,10 @@ def build_veldanava():
         g.tube("rb_chest", V(sx * 15, 62, -24), V(sx * 18, 44, -30), 11, 12, {"part": "body", "s0": 0}, dorsal=V(sx, 0.4, 0))
         g.tube("rb_hips", V(sx * 15, 62, 26), V(sx * 19, 42, 20), 13, 14, {"part": "body", "s0": 0}, dorsal=V(sx, 0.4, 0))
     # pescoço em arco (6 ossos), pendendo para a cabeça
-    neck_ctrl = [(0, 64, -38), (0, 84, -46), (0, 108, -44), (0, 130, -48), (0, 145, -60), (0, 147, -76), (0, 138, -90), (0, 122, -98), (0, 106, -104)]
+    neck_ctrl = [(0, 64, -38), (0, 86, -48), (0, 112, -47), (0, 136, -52), (0, 152, -66), (0, 154, -84), (0, 144, -100), (0, 126, -109), (0, 107, -113)]   # 8.29: arco mais alto, como a arte
     nk, npts, nups, nrr, nrh, s = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 6, [(18, 20), (16, 18), (14.5, 16), (12.5, 13.5), (11, 12), (9.5, 10)], "neck", up0=V(0, 0.3, 1), sub=4, ext=1.5, octa=3)
     # cabeça apontando para baixo e para a frente
-    hd = npts[-1]; fwd = nz(npts[-1] - npts[-3]); fwd = nz(fwd + V(0, 0, -0.9))      # 8.28: focinho mais para a frente (como a arte)
+    hd = npts[-1]; fwd = nz(npts[-1] - npts[-3]); fwd = nz(fwd + V(0, 0, -0.42))      # 8.29: cabeça pendente (como a arte)
     g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
     hf = HF(hd + fwd * 2, fwd, nz(np.cross(np.cross(fwd, nups[-1]), fwd) * -1 if False else nups[-1]))
     head_western(g, "rb_head", hf, L=38, W=9.5, Hh=8.2, snout=0.52, jaw_bone="rb_jaw", teeth=7, eye_y=5.0, tooth_len=2.8)   # 8.28: cabeça maior
@@ -593,7 +593,7 @@ def build_veldanava():
     for sd in ("l", "r"):
         sx = 1 if sd == "l" else -1
         wings[sd] = wing(g, sd, "rb_chest", V(sx * 14, 78, -18), 14, W2, 5.2, 12)
-    info.update(neck=nk, neck_pts=npts[::4], head_fwd=fwd, head_up=nups[-1], tail=tk, tail_pts=tpts[::2], wings=wings, quad=True)
+    info.update(neck=nk, neck_pts=npts[::4], head_fwd=fwd, head_up=nups[-1], tail=tk, tail_pts=tpts[::2], wings=wings, quad=True, tail_end=tpts[-1], W2=W2, dih=14)
     return g, info
 
 # ==================================================================== animações (Molang: só anim_time / is_on_ground / modified_move_speed / property + math)
@@ -686,9 +686,9 @@ def wing_folded(w, lift=1.0):
 def wing_cape(w, hi=1.0):
     """asas abertas em 'capa' de frente (Veldora da referência): pulso alto e para fora, dedos caindo para fora e para baixo"""
     sg = w["sg"]
-    he = nz(V(sg * 0.6, 0.65 * hi + 0.1, 0.25)); fe = nz(V(sg * 0.4, 0.92, 0.12)); hae = nz(V(sg * 0.75, -0.45, 0.15))
-    m = V(0, 0.15, 1.0)
-    return wing_pose(w, he, m, fe, m, hae, m)
+    he = nz(V(sg * 0.42, 0.80 * hi + 0.1, 0.32)); fe = nz(V(sg * 0.22, 0.97, -0.10)); hae = nz(V(sg * 0.56, -0.82, -0.10))
+    m = V(sg * 0.10, 0.12, 1.0); mh = V(sg * 0.42, 0.10, 1.0)          # 8.29: pulso alto, 1o dedo caindo para fora até perto do chão
+    return wing_pose(w, he, m, fe, m, hae, mh)
 
 def wing_tucked(w):
     """asa recolhida junto ao corpo (mergulho)"""
@@ -736,6 +736,8 @@ def anims_western(name, info):
         add_wing(ab, w, wing_cape(w) if biped else wing_folded(w))
         ab.add(w["hum"], rot=(0, 0, S_(80, 20, -w["sg"] * 2.5)))
         ab.add(w["hand"], rot=(0, 0, S_(80, -20, -w["sg"] * 3)))
+        if biped:                                  # dedos meio fechados (a membrana não atravessa o quadril)
+            for k_, fb in enumerate(w["fingers"]): ab.add(fb, rot=(0, w["sg"] * (0, 5, 11, 18)[k_], 0))
     if biped:
         for b, sg in legsF: ab.add(b + "0", rot=(S_(80, 0, 3), 0, S_(80, 0, -sg * 2))); ab.add(b + "1", rot=(S_(80, 40, -4), 0, 0)); ab.add(b + "f", rot=(S_(90, sg * 60, 8), 0, 0))
     A["idle"] = ab.json()
@@ -877,12 +879,12 @@ def build_veldora():
         g.tube("rb_chest", V(sx * 9, 90, -24), V(sx * 10, 76, -22), 10, 6.5, {"part": "body", "s0": 0}, dorsal=V(sx * 0.3, 0, -1))
         g.tube("rb_chest", V(sx * 20, 94, -12), V(sx * 24, 84, -12), 10, 10, {"part": "limb", "s0": 0}, dorsal=V(sx, 0.5, 0))
         g.tube("rb_hips", V(sx * 13, 60, 18), V(sx * 17, 48, 10), 11, 12, {"part": "limb", "s0": 0}, dorsal=V(sx, 0.3, 0.2))
-    neck_ctrl = [(0, 98, -18), (0, 104, -28), (0, 108, -40), (0, 108, -52), (0, 105, -60)]
-    nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 4, [(15, 14), (12.5, 12), (11, 10.5), (10, 9.5)], "neck", up0=V(0, 1, 0.3), sub=2, octa=3)
-    hd = npts[-1]; fwd = nz(V(0, -0.22, -1))
+    neck_ctrl = [(0, 98, -18), (0, 105, -31), (0, 107, -46), (0, 101, -61), (0, 89, -72), (0, 74, -79), (0, 60, -83)]   # 8.29: pescoço longo pendente, como a arte
+    nk, npts, nups, nrr, nrh, _ = spine_chain(g, "rb_neck", "rb_chest", neck_ctrl, 6, [(15, 14), (13, 12.5), (11.5, 11), (10, 9.8), (9, 8.8), (8.4, 8.2)], "neck", up0=V(0, 1, 0.3), sub=2, octa=3)
+    hd = npts[-1]; fwd = nz(V(0, -0.78, -0.62))
     g.bone("rb_head", nk[-1], hd); g.bone("rb_jaw", "rb_head", hd)
-    hf = HF(hd + fwd * 1, fwd, V(0, 1, 0))
-    head_western(g, "rb_head", hf, L=44, W=12.5, Hh=10.5, snout=0.6, jaw_bone="rb_jaw", teeth=7, eye_y=6.4, tooth_len=3.6)   # 8.28: cabeça maior
+    hf = HF(hd + fwd * 1, fwd, nups[-1])
+    head_western(g, "rb_head", hf, L=36, W=9.8, Hh=8.6, snout=0.6, jaw_bone="rb_jaw", teeth=7, eye_y=6.4, tooth_len=3.6)   # 8.28: cabeça maior
     # chifres e coroa de espinhos para trás (crista)
     for sx in (1, -1):
         horn(g, "rb_head", hf.p(sx * 6.5, 8.5, 7), -hf.f * 1 + hf.y * 0.5 + hf.x * sx * 0.25, 32, 3.6, n=5, curl=tuple(hf.x * 7))
@@ -909,7 +911,7 @@ def build_veldora():
                 base = V(sx * (13 + row * 3 + abs(k - 3) * 0.6), yy - 2 - abs(k - 3) * 1.2, -18 + k * 2.2 + row * 1.5)
                 g.blade("rb_chest", base, base + d * (ln - abs(k - 3) * 2.2), wd, {"part": "plume"}, up=nz(V(sx, 0.1, 0)), shape="feather")
     # cauda grossa com espinhos
-    tail_ctrl = [(0, 52, 30), (0, 42, 52), (2, 30, 74), (8, 18, 96), (18, 10, 118), (30, 6, 138), (38, 5, 158), (36, 4, 176), (26, 4, 190)]
+    tail_ctrl = [(0, 52, 30), (0, 44, 50), (0, 44, 74), (0, 54, 98), (0, 68, 120), (0, 79, 144), (0, 80, 168), (0, 69, 188), (0, 51, 200), (0, 35, 203)]   # 8.29: cauda erguida em arco com a ponta caindo
     tk, tpts, tups, trr, trh, _ = spine_chain(g, "rb_tail", "rb_hips", tail_ctrl, 10, [(13, 13), (10.5, 10.5), (8, 8), (6, 6), (4, 4), (2.2, 2.2), (1.4, 1.4)], "tail", up0=V(0, 1, 0))
     for i, tb in enumerate(tk):
         for j in range(2):
@@ -924,13 +926,12 @@ def build_veldora():
     for sx, sd in ((1, "l"), (-1, "r")):
         leg(g, sd, "rb_hips", [V(sx * 16, 58, 16), V(sx * 34, 38, -8), V(sx * 32, 15, 20), V(sx * 32, 4, 12)], [(14, 14.5), (10, 10.5), (7, 7.5), (6, 6.2)], 4, 15, 8, pre="rb_g", spread=24, digit_r=2.3)
         leg(g, sd, "rb_chest", [V(sx * 21, 90, -12), V(sx * 34, 70, -16), V(sx * 22, 74, -42)], [(10, 10), (8, 8.5), (6.2, 6.5)], 4, 12, 7.5, pre="rb_a", spread=20, digit_r=1.9, toe_dir=V(-sx * 0.2, 0.1, -1), foot_up=V(0, 1, 0.2))
-    W2 = {"E": (50, -10), "W": (106, -4), "tips": [(206, 32), (196, 100), (150, 140), (98, 142)], "X": (46, 104), "B": (4, 52)}
-    W2 = {k: ([(x * 0.74, z * 0.74) for x, z in v] if k == "tips" else (v[0] * 0.74, v[1] * 0.74)) for k, v in W2.items()}
+    W2 = {"E": (42, -8), "W": (88, -2), "tips": [(266, 16), (206, 88), (154, 116), (98, 112)], "X": (36, 92), "B": (4, 46)}   # 8.29: dedos longos (a asa em capa chega ao chão)
     wings = {}
     for sd in ("l", "r"):
         sx = 1 if sd == "l" else -1
         wings[sd] = wing(g, sd, "rb_chest", V(sx * 11, 98, 0), 16, W2, 5.4, 13)
-    info.update(neck=nk, neck_pts=npts[::2], head_fwd=fwd, head_up=nups[-1], tail=tk, tail_pts=tpts[::2], wings=wings)
+    info.update(neck=nk, neck_pts=npts[::2], head_fwd=fwd, head_up=nups[-1], tail=tk, tail_pts=tpts[::2], wings=wings, tail_end=tpts[-1], W2=W2, dih=16)
     return g, info
 
 # ==================================================================== serpentes orientais (Velgrynd / Velzard)
