@@ -5,7 +5,7 @@
 import { system, world } from "@minecraft/server";
 import { registerExec, setBlockGuard, helpers, execFor, hasSkill } from "./skills.js";
 import { SKILLS } from "../data/skills.js";
-import { getData, markDirty } from "../core/db.js";
+import { getData, markDirty, bumpStat } from "../core/db.js";
 import { getStats, applyDerivedStats } from "./stats.js";
 import { addBuff, hasBuff, debuffCount, clearDebuffs } from "./effects.js";
 import { masteryLevel } from "./mastery.js";
@@ -63,7 +63,7 @@ export function dodgeChance(p, proj = false) {
 export const uniStats = { dodged: 0, reflected: 0, shared: 0, saved: 0 };
 const dodgeAt = new Map();
 function dodged(p) {
-  uniStats.dodged++; const now = system.currentTick; if (now - (dodgeAt.get(p.id) ?? -99) < 6) return; dodgeAt.set(p.id, now);
+  uniStats.dodged++; bumpStat(p, "dodges"); const now = system.currentTick; if (now - (dodgeAt.get(p.id) ?? -99) < 6) return; dodgeAt.set(p.id, now);
   bar(p, "§b§lEsquivou!"); playSound(p, "mob.phantom.swoop", 0.5, 1.8); try { fxOf(p, "uq_observer")?.dodge?.(p); } catch { /* ignore */ }
 }
 const guarded = new Map();   // aliado -> { by, end, share }
@@ -87,7 +87,7 @@ const secondAt = new Map();
 export const secondLeft = (p) => Math.max(0, Math.ceil(((secondAt.get(p.id) ?? -1e9) - system.currentTick) / 20));
 function secondChance(p, q) {
   if ((secondAt.get(p.id) ?? -1e9) > system.currentTick) return false;
-  secondAt.set(p.id, system.currentTick + q.cd * 20); uniStats.saved++;
+  secondAt.set(p.id, system.currentTick + q.cd * 20); uniStats.saved++; bumpStat(p, "saved");
   const h = healthComp(p); if (h) heal(p, Math.max(0, h.effectiveMax * q.to - h.currentValue)); clearDebuffs(p); eff(p, "regeneration", 5, 1); eff(p, "resistance", 3, 2);
   say(p, "§e[Sintonizador] §fO destino foi mudado: você continua de pé."); playSound(p, "random.totem", 0.8, 1.2); try { fxOf(p, "uq_tuner")?.saved?.(p); } catch { /* ignore */ }
   return true;
@@ -113,13 +113,13 @@ setUniques({
   },
   /** golpe do mundo/mob já aplicado: devolve quanto do que sobrou volta para a vida */
   post(v, left, cause, src) {
-    if (passed.get(v.id) === system.currentTick) { passed.delete(v.id); return 0; }
+    const at = passed.get(v.id); if (at !== undefined) { passed.delete(v.id); if (system.currentTick - at <= 1) return 0; }   // o evento pode chegar no tick seguinte
     if (!(left > 0)) return 0; const att = src?.damagingEntity, proj = cause === "projectile";
     if (!att && !proj) return 0;   // fogo, queda, veneno: não há de quem desviar
     if ((cause === "entityAttack" || proj) && Math.random() < dodgeChance(v, proj)) { dodged(v); return left; }
     return left - shieldCut(v, left, att, false);
   },
-  after(v) { const q = traitsOf(v).second; if (!q) return; const h = healthComp(v); if (h && h.currentValue > 0 && h.currentValue <= h.effectiveMax * q.below) secondChance(v, q); },
+  after(v) { const q = traitsOf(v).second; if (!q) return false; const h = healthComp(v); return !!(h && h.currentValue > 0 && h.currentValue <= h.effectiveMax * q.below && secondChance(v, q)); },
 });
 
 // ------------------------------------------------------------------ abates (drops.js)
@@ -153,7 +153,7 @@ const run = (player, q, s, d) => execFor(q)(player, q, s, d);
 registerExec("boost", (player, sk, s) => {
   const ex = sk.exec, sec = ex.secM && maxed(player, sk.id) ? ex.secM : ex.sec, L = player.location; pick(player, "a"); H().mark(L, L, L);
   addBuff(player, ex.buff.id, sec, { stats: ex.buff.stats, name: sk.name }); applyDerivedStats(player);
-  if (ex.grow) { try { player.setProperty("etheria:grow", true); } catch { /* ignore */ } eff(player, "health_boost", sec, 1); later(sec * 20 + 2, () => { if (isValid(player) && !hasBuff(player, ex.buff.id)) { player.setProperty("etheria:grow", false); applyDerivedStats(player); } }); }
+  if (ex.grow) { try { player.setProperty("etheria:grow", true); } catch { /* ignore */ } later(sec * 20 + 2, () => { if (isValid(player) && !hasBuff(player, ex.buff.id)) { player.setProperty("etheria:grow", false); applyDerivedStats(player); } }); }
   if (ex.hideSec) { eff(player, "invisibility", ex.hideSec); ambush.set(player.id, ex.ambush); }
   if (ex.after) later(sec * 20 + 4, () => { if (!isValid(player) || hasBuff(player, ex.buff.id)) return; addBuff(player, "weak", ex.after, { name: "Esgotado" }); addBuff(player, "chill", ex.after, { name: "Esgotado" }); getData(player).stamina = 0; applyDerivedStats(player); say(player, `§e[${sk.name}] §7A força divina se foi. Seu corpo cobra o preço por ${ex.after}s.`); });
   return true;

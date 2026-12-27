@@ -12,7 +12,8 @@ const P = safe(Object.assign(Object.create(Player.prototype), { id: "1", typeId:
   getComponent: (n) => (n === "minecraft:health" ? H : n === "minecraft:inventory" ? { container: cont } : undefined), hasTag: () => false, getTags: () => [], getGameMode: () => "survival", getEffect: noop, getDynamicProperty: (k) => dp.get(k), setDynamicProperty: (k, v) => dp.set(k, v), getDynamicPropertyIds: () => [...dp.keys()], sendMessage(m) { this.log.push(String(m)); }, onScreenDisplay: safe({}), isSneaking: false }));
 SIM.players.push(P); const imp = (f) => import("./scripts/" + f);
 const { getData } = await imp("core/db.js"), { SKILLS, SKILL_LIST } = await imp("data/skills.js"), T = await imp("data/tomes.js"), sys = await imp("systems/tomes.js"), use = await imp("systems/use.js"), { ITEMS } = await imp("data/items.gen.js"), shop = await imp("systems/shop.js"), menus = await imp("systems/ui/menus.js");
-const d = getData(P); d.race = "human"; d.raceStage = "human_1"; d.raceChosen = true; const RP = join(ROOT, "LegacyOfEtheria_RP"), BP = join(ROOT, "LegacyOfEtheria_BP");
+const d = getData(P); d.race = "human"; d.raceStage = "human_1"; d.raceChosen = true; { const { ACHIEVEMENTS } = await import("./scripts/data/achievements.js"); d.achievements = ACHIEVEMENTS.map((a) => a.id); }   // sem prêmio de conquista no meio (XP mudaria o nível do teste)
+ const RP = join(ROOT, "LegacyOfEtheria_RP"), BP = join(ROOT, "LegacyOfEtheria_BP");
 // ---- dados
 const seen = new Map();
 for (const x of T.TOMES) { t(x.pool.every((id) => SKILLS[id]?.sp > 0), `${x.id}: habilidades existem e são aprendíveis (${x.pool.filter((id) => !(SKILLS[id]?.sp > 0))})`); for (const id of x.pool) { t(!seen.has(id), `${id} em dois tomos`); seen.set(id, x.id); }

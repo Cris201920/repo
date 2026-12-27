@@ -7,7 +7,7 @@
 import { system } from "@minecraft/server";
 import { registerExec, registerPost, setBlockGuard, setAfflictLimit, helpers } from "./skills.js";
 import { SKILLS } from "../data/skills.js";
-import { getData, markDirty } from "../core/db.js";
+import { getData, markDirty, bumpStat } from "../core/db.js";
 import { getStats, applyDerivedStats } from "./stats.js";
 import { addBuff, hasBuff, withFlag } from "./effects.js";
 import { entityRank } from "./power.js";
@@ -225,7 +225,7 @@ registerExec("gate", (player, sk) => {
       for (const e of me.dim.getEntities({ location: { x: me.x, y: me.y + 1, z: me.z }, maxDistance: ex.radius })) {
         if (!healthComp(e) || (jumped.get(e.id) ?? 0) > system.currentTick || bossy(e)) continue;
         jumped.set(e.id, system.currentTick + 40); if (jumped.size > 200) jumped.clear();
-        try { e.teleport({ x: to.x, y: to.y + 0.1, z: to.z }, { dimension: to.dim }); to.dim.playSound?.("mob.endermen.portal", to); } catch { /* ignore */ }
+        try { e.teleport({ x: to.x, y: to.y + 0.1, z: to.z }, { dimension: to.dim }); if (e.typeId === "minecraft:player") bumpStat(e, "portals"); to.dim.playSound?.("mob.endermen.portal", to); } catch { /* ignore */ }
       }
     }
   }, () => { for (const e of [g.a, g.b]) if (e) { try { fx?.close?.(e); } catch { /* ignore */ } } if (gates.get(player.id) === g) gates.delete(player.id); });
@@ -241,7 +241,7 @@ export function controlEntity(player, t, sec, cap) {
   const list = (slaves.get(player.id) ?? []).filter((x) => live(x.e)); while (list.length >= cap) free(list.shift());
   let name = ""; try { name = t.nameTag; } catch { /* ignore */ }
   try { t.addTag(ALLY_TAG); t.triggerEvent("etheria:ally"); t.nameTag = `§5${player.name}: §f${name || "servo"}`; } catch { return false; }
-  list.push({ e: t, end: system.currentTick + sec * 20, name }); slaves.set(player.id, list);
+  bumpStat(player, "controlled"); list.push({ e: t, end: system.currentTick + sec * 20, name }); slaves.set(player.id, list);
   if (list.length === 1) loop(30, 1e6, () => {
     const L = (slaves.get(player.id) ?? []).filter((x) => { if (!live(x.e)) return false; if (system.currentTick >= x.end || !isValid(player)) { free(x); return false; } return true; });
     slaves.set(player.id, L); if (!L.length) { slaves.delete(player.id); return false; }

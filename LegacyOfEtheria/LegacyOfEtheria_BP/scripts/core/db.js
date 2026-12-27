@@ -167,3 +167,6 @@ export function startAutosave() {
     }
   }, SAVE_INTERVAL_TICKS);
 }
+
+/** 8.31: soma 1 num contador do jogador (d.world.stats), lido pelas conquistas */
+export function bumpStat(player, key, n = 1) { try { const d = getData(player), st = ((d.world ??= {}).stats ??= {}); st[key] = (st[key] ?? 0) + n; markDirty(player); } catch { /* ignore */ } }

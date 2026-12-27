@@ -7,6 +7,7 @@
 import { SKILLS } from "./skills.js";
 import { RACES, isLordStage } from "./races.js";
 import { WGEN } from "./wgen.gen.js";
+import { RESIST } from "./resistances.js";
 
 export const RARITY = {
   comum: { name: "Comum", col: "§f", tier: "common", xp: 50, order: 0 },
@@ -16,7 +17,7 @@ export const RARITY = {
   lendaria: { name: "Lendária", col: "§6", tier: "ultimate", xp: 2500, order: 4 },
 };
 export const ACH_CATS = [["Sobrevivência", "menu_status"], ["Evolução", "menu_race"], ["Exploração", "menu_ranking"], ["Combate", "menu_class"],
-  ["Habilidades", "menu_skills"], ["Tensura", "menu_guild"], ["Missões", "menu_quests"]];
+  ["Habilidades", "menu_skills"], ["Tensura", "menu_guild"], ["Missões", "menu_quests"], ["Domínio", "menu_inventory"]];
 
 const S = (d) => d.world?.stats ?? {};
 const F = (d) => d.world?.flags ?? {};
@@ -27,6 +28,11 @@ const structKinds = (d) => Object.values(S(d).structs ?? {});
 const structIds = (d) => Object.keys(S(d).structs ?? {});
 const finalStage = (d) => { const R = RACES[d.race]; const st = R?.stages?.[d.raceStage]; return !!st && !st.next.some((n) => !isLordStage(n)) && !isLordStage(st.id) && !!st.from; };
 const P = (cur, max) => [Math.min(cur, max), max];
+// 8.31: sistemas do guia (resistências, equipamento, tomos, maestria, únicas)
+const RT = Object.keys(RESIST).length, res = (d) => Object.values(d.resist?.r ?? {}), nRes = (d) => res(d).length, nNull = (d) => res(d).filter((x) => x >= 2).length;
+const mast = (d, id) => (d.mastery?.[id] ?? 0) >= 400, nMast = (d, f = () => true) => Object.keys(d.mastery ?? {}).filter((id) => mast(d, id) && SKILLS[id] && f(SKILLS[id])).length;   // 400 pontos = maestria 10
+const nAura = (d) => (d.unlockedSkills ?? []).filter((id) => id.startsWith("bw_")).length;
+const acum = (f, n) => ({ check: (d) => f(d) >= n, prog: (d) => P(f(d), n) });
 const lv = (n) => (d) => d.level >= n;
 const lvP = (n) => (d) => P(d.level, n);
 
@@ -133,5 +139,34 @@ export const ACHIEVEMENTS = [
   { id: "rich", cat: "Missões", rarity: "rara", name: "Magnata", desc: "Tenha 10.000 moedas.", hint: "", title: "Magnata", coins: 0, check: (d) => d.coins >= 10000, prog: (d) => P(d.coins, 10000) },
   { id: "guild_b", cat: "Missões", rarity: "rara", name: "Aventureiro Rank B", desc: "Alcance o rank B da guilda.", hint: "", title: "Veterano da Guilda", coins: 1000, check: (d) => d.guild.id && d.guild.rank >= 4 },
   { id: "guild_s", cat: "Missões", rarity: "lendaria", name: "Lenda da Guilda", desc: "Alcance o rank S da guilda.", hint: "", title: "Lenda da Guilda", coins: 5000, check: (d) => d.guild.id && d.guild.rank >= 6 },
+
+  // ============================================================ DOMÍNIO (8.31: os sistemas do guia "Tensura: Reincarnated" que entraram no addon)
+  { id: "res_first", cat: "Domínio", rarity: "comum", name: "O Que Não Mata...", desc: "Aprenda sua primeira resistência apanhando.", hint: "Cada tipo de dano que você sofre soma pontos na resistência dele. Veja em Relógio > Status.", title: "Calejado", coins: 120, ...acum(nRes, 1) },
+  { id: "res_five", cat: "Domínio", rarity: "incomum", name: "Casca Grossa", desc: "Tenha 5 resistências.", hint: "Fogo, frio, queda, veneno: cada um treina uma.", title: "Casca Grossa", coins: 500, ...acum(nRes, 5) },
+  { id: "res_twelve", cat: "Domínio", rarity: "epica", name: "Corpo Temperado", desc: "Tenha 12 resistências.", hint: "", title: "Corpo Temperado", coins: 3000, ...acum(nRes, 12) },
+  { id: "res_all", cat: "Domínio", rarity: "lendaria", name: "Imutável", desc: `Tenha todas as ${RT} resistências.`, hint: "", title: "Imutável", coins: 15000, ...acum(nRes, RT) },
+  { id: "null_first", cat: "Domínio", rarity: "rara", name: "Isso Nem Faz Cócegas", desc: "Transforme uma resistência em Anulação.", hint: "Continue sofrendo o mesmo tipo de dano depois de aprender a resistência.", title: "Intocável", coins: 1500, ...acum(nNull, 1) },
+  { id: "null_five", cat: "Domínio", rarity: "lendaria", name: "Além do Dano", desc: "Tenha 5 Anulações.", hint: "", title: "Além do Dano", coins: 9000, ...acum(nNull, 5) },
+  { id: "gear_unique", cat: "Domínio", rarity: "incomum", name: "Uma Arma Só Minha", desc: "Evolua um equipamento ao grau Único.", hint: "Armas e armaduras ganham EP quando você luta com elas.", title: "Portador", coins: 600, check: (d) => (d.gear?.best ?? 0) >= 1 },
+  { id: "gear_legendary", cat: "Domínio", rarity: "epica", name: "Forjada em Batalha", desc: "Evolua um equipamento ao grau Lendário.", hint: "Uma arma só, por muito tempo.", title: "Lâmina Lendária", coins: 4000, check: (d) => (d.gear?.best ?? 0) >= 2 },
+  { id: "gear_divine", cat: "Domínio", rarity: "lendaria", name: "Grau Divino", desc: "Evolua um equipamento ao grau Divino.", hint: "", title: "Portador Divino", coins: 20000, check: (d) => (d.gear?.best ?? 0) >= 3 },
+  { id: "graving_first", cat: "Domínio", rarity: "incomum", name: "Marca do Destino", desc: "Receba uma gravação num equipamento.", hint: "Ao subir de grau, o equipamento pode ganhar uma gravação.", title: "Marcado", coins: 500, ...acum((d) => d.gear?.grav ?? 0, 1) },
+  { id: "graving_ten", cat: "Domínio", rarity: "epica", name: "Arsenal Gravado", desc: "Receba 10 gravações.", hint: "", title: "Mestre das Gravações", coins: 5000, ...acum((d) => d.gear?.grav ?? 0, 10) },
+  { id: "graving_curse", cat: "Domínio", rarity: "rara", name: "Presente de Grego", desc: "Receba uma gravação amaldiçoada.", hint: "Nem toda evolução é bênção: 3% saem malditas.", title: "Amaldiçoado", coins: 666, check: (d) => (d.gear?.curse ?? 0) >= 1 },
+  { id: "tome_first", cat: "Domínio", rarity: "comum", name: "Você É um Bruxo!", desc: "Aprenda algo lendo um Tomo Mágico.", hint: "Tomos aparecem em baús, com mercadores e em chefes.", title: "Leitor", coins: 150, ...acum((d) => d.tomes ?? 0, 1) },
+  { id: "manual_first", cat: "Domínio", rarity: "incomum", name: "O Manual Proibido!", desc: "Aprenda uma arte com o Manual de Espírito de Luta.", hint: "O manual ensina artes de aura.", title: "Discípulo da Aura", coins: 350, check: (d) => (S(d).manuals ?? 0) >= 1 },
+  { id: "tome_ten", cat: "Domínio", rarity: "rara", name: "Biblioteca Ambulante", desc: "Aprenda 10 habilidades por tomos e manuais.", hint: "", title: "Bibliotecário", coins: 2000, ...acum((d) => d.tomes ?? 0, 10) },
+  { id: "magic_twenty", cat: "Domínio", rarity: "rara", name: "Grimório Vivo", desc: "Tenha 20 habilidades da categoria Magia.", hint: "", title: "Grimório Vivo", coins: 2500, ...acum((d) => nCat(d, "Magia"), 20) },
+  { id: "aura_five", cat: "Domínio", rarity: "incomum", name: "Espírito de Luta", desc: "Tenha 5 artes de aura.", hint: "Menu de habilidades > Aprender > Artes de aura.", title: "Guerreiro da Aura", coins: 500, ...acum(nAura, 5) },
+  { id: "aura_fifteen", cat: "Domínio", rarity: "epica", name: "Corpo de Aço, Alma em Chamas", desc: "Tenha 15 artes de aura.", hint: "", title: "Mestre da Aura", coins: 4000, ...acum(nAura, 15) },
+  { id: "mastery_five", cat: "Domínio", rarity: "epica", name: "Domine o Que Aprendeu!", desc: "Leve 5 habilidades à maestria 10.", hint: "Usar a habilidade em combate dá maestria.", title: "Dominador", coins: 4000, ...acum((d) => nMast(d), 5) },
+  { id: "mastery_unique", cat: "Domínio", rarity: "epica", name: "Mestre de uma Arte!", desc: "Leve uma Habilidade Única à maestria 10.", hint: "", title: "Mestre Singular", coins: 3500, ...acum((d) => nMast(d, (q) => q.cat === "Única"), 1) },
+  { id: "explosion_master", cat: "Domínio", rarity: "epica", name: "Explosões, Explosões, La La La!", desc: "Leve a magia Explosão à maestria 10.", hint: "", title: "Explosivo", coins: 3000, check: (d) => mast(d, "mg_explosion"), prog: (d) => P(Math.floor(d.mastery?.mg_explosion ?? 0), 400) },
+  { id: "unique_five", cat: "Domínio", rarity: "epica", name: "Colecionador de Singularidades", desc: "Tenha 5 Habilidades Únicas.", hint: "Cada Única tem a própria condição de descoberta: veja no menu de habilidades.", title: "Colecionador", coins: 5000, ...acum((d) => nCat(d, "Única"), 5) },
+  { id: "unique_twelve", cat: "Domínio", rarity: "lendaria", name: "Existência Singular", desc: "Tenha 12 Habilidades Únicas.", hint: "", title: "Existência Singular", coins: 12000, ...acum((d) => nCat(d, "Única"), 12) },
+  { id: "dodge_fifty", cat: "Domínio", rarity: "rara", name: "Dança Entre Lâminas", desc: "Esquive de 50 golpes.", hint: "Observador, Ceifador, Franco-Atirador e Vidente dão esquiva.", title: "Dançarino", coins: 1500, ...acum((d) => S(d).dodges ?? 0, 50) },
+  { id: "second_chance", cat: "Domínio", rarity: "epica", name: "Hoje Não", desc: "Seja salvo pela segunda chance do Sintonizador.", hint: "A Única Sintonizador muda o destino de quem está para cair.", title: "Improvável", coins: 2500, ...acum((d) => S(d).saved ?? 0, 1) },
+  { id: "tamed_will", cat: "Domínio", rarity: "rara", name: "Minha Vontade É Lei", desc: "Faça uma criatura selvagem lutar por você.", hint: "Dominar, Desorientação e o Carisma do Vilão fazem isso.", title: "Dominador de Vontades", coins: 900, ...acum((d) => S(d).controlled ?? 0, 1) },
+  { id: "portal_walker", cat: "Domínio", rarity: "incomum", name: "Atalho Dimensional", desc: "Atravesse um portal criado por magia.", hint: "A magia Portal liga dois lugares.", title: "Andarilho Dimensional", coins: 500, ...acum((d) => S(d).portals ?? 0, 1) },
 ];
 export const ACH_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));

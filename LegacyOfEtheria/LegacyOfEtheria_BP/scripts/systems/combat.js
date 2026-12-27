@@ -236,16 +236,17 @@ function onHurt(ev) {
   markCombat(v);
   { const dd = getData(v); (dd.stat ??= { hurt: 0, dist: 0, idle: 0 }).hurt++; }
   let extra = 0; if (RES && dmg > 0) { try { extra = RES.post(v, dmg * (1 - red), cause, src, dmg) || 0; } catch { /* ignore */ } }
-  if (UNI && dmg > 0) { try { extra += UNI.post(v, dmg * (1 - red) - extra, cause, src) || 0; } catch { /* ignore */ } }
+  let pass = 1;   // parte do golpe que atravessou escudos/proteções das únicas (o crítico do mob respeita a mesma proteção)
+  if (UNI && dmg > 0) { try { const left = dmg * (1 - red) - extra, back = UNI.post(v, left, cause, src) || 0; extra += back; if (left > 0) pass = Math.max(0, 1 - back / left); } catch { /* ignore */ } }
   if (dmg > 0) backAt.set(v.id, { tick: system.currentTick, k: Math.min(1, red + extra / dmg) });
   if (h && h.currentValue > 0 && dmg > 0) heal(v, dmg * red + extra);
-  if (UNI) { try { UNI.after(v); } catch { /* ignore */ } }
+  let saved = false; if (UNI) { try { saved = !!UNI.after(v); } catch { /* ignore */ } }
   // Crítico recebido: só para golpes de monstros (usa cause "magic" para não reentrar)
   const att = src?.damagingEntity;
-  if (att && !(att instanceof Player) && cause === "entityAttack" && h && h.currentValue > 0 && extra < dmg * (1 - red) * 0.99) {
+  if (att && !(att instanceof Player) && cause === "entityAttack" && !saved && h && h.currentValue > 0 && extra < dmg * (1 - red) * 0.99) {
     const p = BOSS_BY_TYPE[att.typeId] ? COMBAT.boss_crit_chance : COMBAT.mob_crit_chance;
     if (chance(p)) {
-      try { v.applyDamage(dmg * COMBAT.mob_crit_mult, { cause: "magic" }); v.onScreenDisplay.setActionBar("§c§lGolpe crítico recebido!"); } catch { /* ignore */ }
+      try { v.applyDamage(dmg * pass * COMBAT.mob_crit_mult, { cause: "magic" }); v.onScreenDisplay.setActionBar("§c§lGolpe crítico recebido!"); } catch { /* ignore */ }
     }
   }
 }

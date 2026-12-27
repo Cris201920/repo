@@ -1,6 +1,7 @@
 // systems/tomes.js - 8.31: leitura dos tomos (data/tomes.js) e sorteio deles nos baús colocados por script (os das estruturas nativas estão nas loot tables, tools/tomes.py)
 import { system, ItemStack } from "@minecraft/server";
-import { getData, markDirty, saveNow } from "../core/db.js";
+import { getData, markDirty, bumpStat, saveNow } from "../core/db.js";
+import { checkAchievements } from "./achievements.js";
 import { playSound, removeItem } from "../core/utils.js";
 import { SOUNDS } from "../config.js";
 import { SKILLS } from "../data/skills.js";
@@ -22,8 +23,8 @@ export function readTome(player, id) {
   if (!open.length) return { ok: false, msg: later.length ? `Você ainda não entende este tomo. A próxima magia dele abre no nível ${later[0].level - TOME_AHEAD}.` : `Você já aprendeu tudo o que o ${t.name} ensina. Dá para vendê-lo a um comerciante.` };
   if (!removeItem(player, id, 1)) return { ok: false, msg: "Você não tem esse item." };
   const sk = open[Math.floor(Math.random() * open.length)];
-  grantSkill(player, sk.id); d.tomes = (d.tomes ?? 0) + 1;
-  applyDerivedStats(player); markDirty(player); saveNow(player);
+  grantSkill(player, sk.id); d.tomes = (d.tomes ?? 0) + 1; if (/manual/.test(id)) bumpStat(player, "manuals");
+  applyDerivedStats(player); markDirty(player); try { checkAchievements(player); } catch { /* ignore */ } saveNow(player);
   playSound(player, "item.book.page_turn", 1, 0.8); playSound(player, SOUNDS.learn, 1, 1); pageFx(player, sk);
   return { ok: true, msg: `Você leu o ${t.name} e aprendeu ${sk.name}!` };
 }
