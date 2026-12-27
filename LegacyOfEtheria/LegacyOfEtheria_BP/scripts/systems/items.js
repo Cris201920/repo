@@ -3,6 +3,7 @@ import { ITEMS } from "../data/items.gen.js";
 import { RARITY, STAT_LABELS, COMBAT } from "../config.js";
 import { SET_DEFS } from "../data/armor.gen.js";
 import { infusionOf, infusionLore } from "./infusion.js";
+import { evoLore } from "./gearcore.js";
 
 export function info(typeId) { return ITEMS[typeId]; }
 export function nameOf(typeId) { const i = ITEMS[typeId]; return i ? `${RARITY[i.rarity].color}${i.name}§r` : typeId; }
@@ -45,7 +46,7 @@ export function ensureLore(item) {
   const inf = ITEMS[item.typeId]; if (!inf) return false;
   let cur = []; try { cur = item.getLore() ?? []; } catch { /* ignore */ }
   const forge = forgeOf(item);
-  const want = [...buildLore(inf, forge), ...infusionLore(infusionOf(item))];
+  const want = [...buildLore(inf, forge), ...evoLore(item, inf), ...infusionLore(infusionOf(item))];
   if (cur.length === want.length && cur.every((l, i) => l === want[i])) return false;
   item.setLore(want);
   return true;

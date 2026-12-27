@@ -15,6 +15,7 @@ import { checkAchievements } from "./achievements.js";
 import { updateRanking } from "./ranking.js";
 import { nameOf, ensureLore } from "./items.js";
 import { fx } from "./fx.js";
+import { gearKill } from "./gearevo.js";   // 8.31: EP do equipamento
 
 function drop(dim, loc, id, n) {
   try {
@@ -64,6 +65,7 @@ function onDie(ev) {
   const tier = m ? Math.max(1, Math.min(4, m.hp / 25)) : 1;
   const rare = rareRoll(tier);
   if (rare) { drop(dim, loc, rare, 1); say(killer, `§6§l[Drop raro]§r ${nameOf(rare)}`); playSound(killer, SOUNDS.rare); }
+  try { let hp = m?.hp; if (!hp) { try { hp = dead.getComponent("minecraft:health")?.effectiveMax; } catch { /* ignore */ } } gearKill(killer, tid, hp || 20); } catch { /* ignore */ }
   markDirty(killer);
   sysSay(killer, "combat", "kill", { cd: 1800 });
   onKill(killer, tid);
@@ -81,7 +83,7 @@ function onBossDie(def, loc, dim, killer) {
     const d = getData(p), s = getStats(p);
     d.bossKills[def.key] = (d.bossKills[def.key] ?? 0) + 1; d.kills += 1;
     const coins = Math.floor(randInt(def.coins[0], def.coins[1]) * (1 + s.coinPct / 100));
-    d.coins += coins;
+    d.coins += coins; try { gearKill(p, def.type ?? "", MOBS[def.type]?.hp ?? def.hp ?? 5000); } catch { /* ignore */ }
     const got = [];
     for (const [id, min, max, pr] of loot) if (chance(pr)) { const n = randInt(min, max); drop(p.dimension, p.location, id, n); got.push(`${n}x ${nameOf(id)}`); }
     say(p, `${def.color}§l[${def.name} derrotado!]§r §7+${Math.floor(def.xp * (1 + s.xpPct / 100))} XP, +${coins} moedas${got.length ? "\n§7Loot: " + got.join("§7, ") : ""}`);

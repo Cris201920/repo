@@ -11,6 +11,7 @@ import { lineageStats } from "../data/lineages.js";
 import { SET_DEFS } from "../data/armor.gen.js";
 import { getBuffStats } from "./effects.js";
 import { forgeOf, scaled } from "./items.js";
+import { evoOf, evoStats } from "./gearcore.js";   // 8.31: grau e gravações do equipamento
 import { sageStage } from "./voice.js";
 
 const cache = new Map();
@@ -29,7 +30,7 @@ function readEquipment(player) {
     if (slot === "Mainhand" && inf.kind !== "weapon") continue;
     if (slot === "Offhand" && inf.kind !== "accessory") continue;
     if (ARMOR_SLOTS.includes(slot) && inf.kind !== "armor") continue;
-    out.push({ slot, info: inf, forge: forgeOf(it) });
+    out.push({ slot, info: inf, forge: forgeOf(it), evo: evoOf(it, inf) });
   }
   return out;
 }
@@ -64,7 +65,7 @@ function compute(player) {
   const eq = readEquipment(player);
   let weapon = null, weaponForge = 0; const sets = {};
   for (const e of eq) {
-    addStats(t, scaled(e.info.stats, e.forge));
+    addStats(t, scaled(e.info.stats, e.forge)); addStats(t, evoStats(e.info, e.evo, player.id));
     if (e.slot === "Mainhand") { weapon = e.info; weaponForge = e.forge; }
     if (e.info.set) sets[e.info.set] = (sets[e.info.set] ?? 0) + 1;
   }
@@ -89,7 +90,7 @@ function compute(player) {
   s.manaRegen = (REGEN.mana_base + s.int * REGEN.mana_int) * (1 + t.manaRegen / 100);
   s.staminaRegen = REGEN.stamina_base + s.agi * REGEN.stamina_agi;
   s.elem = t.elem; s.res = t.res;
-  s.xpPct = t.xp; s.coinPct = t.coin;
+  s.xpPct = Math.max(-100, t.xp); s.coinPct = Math.max(-100, t.coin);   // 8.31: a Maldição da Ruína zera o XP, nunca tira
   s.weapon = weapon; s.weaponForge = weaponForge; s.eq = eq;
   s.vanilla = [...vanilla].map((x) => { const [id, amp] = x.split(":"); return { id, amp: Number(amp) }; });
   return s;

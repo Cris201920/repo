@@ -13,6 +13,7 @@ import { BA } from "./bossabilities.js";
 import { bossAbilities, dmgMul, gcdMul, profileOf } from "./bossfight.js";
 import { openBarrier, barrierAbsorb } from "./barrier.js";   // 10.x: Parede de Ar vira barreira real (domo curto)
 import { hitBox } from "./combat.js";
+import { hintHurt, mobTypes } from "./resistances.js";   // 8.31: tipo do golpe para as resistências do jogador
 // dragões remodelados: tipo da habilidade -> ação (etheria:dact 0..15, tools/dragon_states.py)
 const refDragonAct = (e, id) => {
   if (id === "dragon_flight") return "takeoff";
@@ -29,7 +30,7 @@ const refDragonAct = (e, id) => {
 const STEP = 10, MAX_PER_PLAYER = 5, RANGE = 26;
 const st = new Map(); // entityId -> { next, last }
 
-const hurtP = (pl, e, amt) => { try { amt = barrierAbsorb(pl, amt, e); if (!(amt > 0)) return; pl.applyDamage(amt, { cause: "entityAttack", damagingEntity: isValid(e) ? e : undefined }); } catch { /* ignore */ } };
+const hurtP = (pl, e, amt) => { try { amt = barrierAbsorb(pl, amt, e); if (!(amt > 0)) return; hintHurt(pl, mobTypes(e)); pl.applyDamage(amt, { cause: "entityAttack", damagingEntity: isValid(e) ? e : undefined }); } catch { /* ignore */ } };
 const eff = (en, id, sec, amp = 0) => { try { en.addEffect(id, Math.round(sec * 20), { amplifier: amp, showParticles: true }); } catch { /* ignore */ } };
 const push = (pl, from, s, up = 0.3, inward = false) => {
   try { let dx = pl.location.x - from.x, dz = pl.location.z - from.z; if (inward) { dx = -dx; dz = -dz; } const l = Math.hypot(dx, dz) || 1; pl.applyKnockback(dx / l, dz / l, s, up); } catch { /* ignore */ }

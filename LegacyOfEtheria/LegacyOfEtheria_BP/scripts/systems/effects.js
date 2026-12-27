@@ -20,8 +20,13 @@ export const PRESETS = {
 };
 const NAMES = { barrier: "Barreira", divine_shield: "Escudo Divino", war_cry: "Grito de Guerra", arcane_surge: "Surto Arcano", berserk_rage: "Fúria" };
 
+// 8.31: ganchos das resistências (systems/resistances.js): multiplicador da duração do efeito negativo (0 = anulado) e tipo do dano por segundo
+let BUFF_GUARD = null, DOT_HOOK = null;
+export function setBuffGuard(fn) { BUFF_GUARD = fn; }
+export function setDotHook(fn) { DOT_HOOK = fn; }
 export function addBuff(entity, id, seconds, o = {}) {
   if (!isValid(entity)) return;
+  if (BUFF_GUARD && (o.debuff ?? PRESETS[id]?.debuff)) { let k = 1; try { k = BUFF_GUARD(entity, id, seconds, o); } catch { /* ignore */ } if (!(k > 0)) return; seconds *= k; }
   let rec = store.get(entity.id);
   if (!rec) { rec = { entity, buffs: new Map() }; store.set(entity.id, rec); }
   rec.entity = entity;
@@ -75,6 +80,7 @@ export function tickEffects() {
         try {
           const opts = { cause: "magic" };
           if (b.src && isValid(b.src)) { opts.cause = "entityAttack"; opts.damagingEntity = b.src; }
+          if (DOT_HOOK) { try { DOT_HOOK(rec.entity, b.id, b.src); } catch { /* ignore */ } }
           rec.entity.applyDamage(b.dot, opts);
         } catch { /* ignore */ }
       }

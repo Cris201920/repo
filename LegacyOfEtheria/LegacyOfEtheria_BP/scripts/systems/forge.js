@@ -1,6 +1,6 @@
 // systems/forge.js - Forja Mágica / Demoníaca / Divina: fabricação, evolução de equipamento e reparo, com receitas liberadas por progressão
 // e integradas ao Grande Sábio (análise de materiais, mensagens de fabricação, receitas armazenadas no Sábio).
-import { world, system } from "@minecraft/server";
+import { world, system, ItemStack } from "@minecraft/server";
 import { ITEMS } from "../data/items.gen.js";
 import { FORGE, STATIONS, REPAIR_MAT, SET_DEFS, PASSIVES } from "../data/armor.gen.js";
 import { RARITY } from "../config.js";
@@ -10,6 +10,9 @@ import { menu } from "./ui/forms.js";
 import { sageStage } from "./voice.js";
 import { stageName, learn, remember } from "./sageknow.js";
 import { emit, EV } from "../core/bus.js";
+import { evoFromMats } from "./gearevo.js";
+import { writeEvo } from "./gearcore.js";
+import { ensureLore } from "./items.js";
 
 const VAN = { "minecraft:iron_ingot": "Lingote de Ferro" };
 export const nameOfId = (id) => ITEMS[id]?.name ?? VAN[id] ?? id.split(":").pop().replace(/_/g, " ");
@@ -112,8 +115,10 @@ function detail(p, station, r) {
 export function craft(p, station, r) {
   if (lockReason(p, r) || !has(p, r.mats)) return say(p, `§c${sageHead(p)} Materiais insuficientes.`);
   learnRecipe(p, r, "Forja");
+  const evo = r.kind === "upgrade" && ITEMS[r.result] ? evoFromMats(inventory(p), r.mats.map((m) => m[0])) : null;   // 8.31: EP e gravações passam para a peça evoluída
   for (const [id, q] of r.mats) removeItem(p, id, q);
-  giveItem(p, r.result, r.count ?? 1);
+  if (evo && (r.count ?? 1) === 1) { const it = new ItemStack(r.result, 1); writeEvo(it, evo); ensureLore(it); const left = inventory(p)?.addItem(it); if (left) p.dimension.spawnItem(left, p.location); }
+  else giveItem(p, r.result, r.count ?? 1);
   const f = store(p); f.made = (f.made ?? 0) + 1; markDirty(p); saveNow(p);
   try { emit(EV.PLAYER_CRAFTS, { player: p, station, recipe: r.id, result: r.result, count: r.count ?? 1, upgrade: r.kind === "upgrade" }); } catch { /* ignore */ }
   try { p.playSound(station === "divine_forge" ? "random.totem" : "random.anvil_use", { volume: 0.8, pitch: 1.1 }); } catch { /* ignore */ }

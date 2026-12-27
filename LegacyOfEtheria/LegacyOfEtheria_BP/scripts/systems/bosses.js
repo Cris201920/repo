@@ -8,13 +8,14 @@ import { say, toast, playSound, isValid, add, norm, dot, sub, rand, healthComp, 
 import { fx, ring, line, level as fxLevel } from "./fx.js";
 import { addBuff } from "./effects.js";
 import { SOUNDS } from "../config.js";
+import { hintHurt, mobTypes } from "./resistances.js";   // 8.31: tipo do golpe para as resistências do jogador
 
 const live = new Map(); // entityId -> { e, def, phase, cds, gcd }
 const spawnCd = new Map(); // playerId -> tick
 const DIMS = ["overworld", "nether", "the_end"];
 
 function hurt(pl, b, mult) {
-  try { pl.applyDamage(b.def.dmgBase * mult, { cause: "entityAttack", damagingEntity: b.e }); } catch { /* ignore */ }
+  try { hintHurt(pl, mobTypes(b.e)); pl.applyDamage(b.def.dmgBase * mult, { cause: "entityAttack", damagingEntity: b.e }); } catch { /* ignore */ }
 }
 function pushPl(pl, from, strength, up = 0.35, inward = false) {
   try {

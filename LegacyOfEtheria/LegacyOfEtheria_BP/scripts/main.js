@@ -65,6 +65,8 @@ import { startCharacters } from "./systems/characters.js";
 import { startResidents } from "./systems/residents.js";
 import { startNpcGreetings } from "./systems/worldnpc.js";
 import { startProgress } from "./systems/progress.js";
+import { startResistances } from "./systems/resistances.js";   // 8.31: resistências e anulações aprendidas apanhando
+import { startGearEvo } from "./systems/gearevo.js";   // 8.31: grau e gravações do equipamento
 import { startFlight, dropFlight } from "./systems/flight.js";
 import { startSuperFlight } from "./systems/superflight.js";
 import { startAntiSkill } from "./systems/antiskill.js";
@@ -156,7 +158,7 @@ world.afterEvents.playerLeave.subscribe((ev) => { dropAdapterAll(ev.playerId); d
 system.run(() => {
   for (const p of world.getAllPlayers()) { initPlayer(p, false); updateRanking(p); }
   startAutosave();
-  startCombat();
+  startCombat(); startResistances(); startGearEvo();
   startPower(); startBarrier(); startBarrierWorld(); startCastAnim(); startUltimates(); startGrandSpells(); startColossal(); startStomach();   // 6.55: classe de poder, auras, pressão e Barreira passiva
   startDrops();
   startBosses();

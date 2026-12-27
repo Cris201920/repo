@@ -11,6 +11,7 @@ import { MOBS } from "../data/mobs.gen.js";
 import { isValid, dist, norm, rand, say, titleGuard, holdTitle } from "../core/utils.js";
 import { ctx, burst, implode, ringFlat, column, bolt, streak, after, T } from "./fxlib.js";
 import { setAct } from "./truedragon.js";
+import { hintHurt, mobTypes } from "./resistances.js";   // 8.31: tipo do golpe para as resistências do jogador
 
 export const CHR = "etheria:chronoa", ECHO = "etheria:chronoa_echo";
 export const SKILL_NAME = "Cronos, Senhora do Tempo";
@@ -23,7 +24,7 @@ export const isChronoa = (e) => { try { return e.typeId === CHR; } catch { retur
 const form = (e) => { try { return e.getProperty("etheria:form"); } catch { return undefined; } };
 const near = (e, r, pos) => { try { return e.dimension.getPlayers({ location: pos ?? e.location, maxDistance: r }).filter((p) => { const g = p.getGameMode?.(); return g !== "creative" && g !== "spectator"; }); } catch { return []; } };
 const eff = (en, id, ticks, amp = 0, show = true) => { try { en.addEffect(id, Math.round(ticks), { amplifier: amp, showParticles: show }); } catch { /* ignore */ } };
-const hurt = (pl, e, amt, cause = "entityAttack") => { try { pl.applyDamage(amt, { cause, damagingEntity: isValid(e) ? e : undefined }); } catch { /* ignore */ } };
+const hurt = (pl, e, amt, cause = "entityAttack") => { try { hintHurt(pl, mobTypes(e)); pl.applyDamage(amt, { cause, damagingEntity: isValid(e) ? e : undefined }); } catch { /* ignore */ } };
 const push = (pl, from, s, up = 0.3, inward = false) => { try { let dx = pl.location.x - from.x, dz = pl.location.z - from.z; if (inward) { dx = -dx; dz = -dz; } const l = Math.hypot(dx, dz) || 1; pl.applyKnockback(dx / l, dz / l, s, up); } catch { /* ignore */ } };
 const eye = (e) => ({ x: e.location.x, y: e.location.y + 1.3, z: e.location.z });
 const H = (e, p) => (MOBS[CHR]?.dmg ?? 40) * p * (form(e) === "demon" ? 1.2 : 1);

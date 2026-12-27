@@ -1,5 +1,5 @@
 // systems/combat.js - Dano corpo a corpo, críticos, defesa, resistências, roubo de vida e efeitos de arma
-import { world, Player } from "@minecraft/server";
+import { world, system, Player } from "@minecraft/server";
 import { COMBAT, ELEMENTS, ALLY_TAG, SOUNDS } from "../config.js";
 import { getData, markDirty } from "../core/db.js";
 import { weaponHit } from "./weaponfx.js";
@@ -11,6 +11,7 @@ import { fx } from "./fx.js";
 import { BOSS_BY_TYPE } from "../data/bosses.js";
 import { infusedHit } from "./infusion.js";
 import { pressureMul } from "./power.js";
+import { gearMelee } from "./gearevo.js";   // 8.31: gravações do equipamento no golpe
 import { HITBOX } from "../data/hitboxes.gen.js";
 
 const lastCombat = new Map(); // playerId -> tick
@@ -140,11 +141,19 @@ export function targetsNear(dim, center, radius, caster, opts = {}) {
 // 10.x: gancho de dano (systems/barrier.js: barreira real absorve primeiro o dano em quem está dentro). fn(alvo, dano, atacante) -> dano que sobra
 let DMG_HOOK = null;
 export function setDamageHook(fn) { DMG_HOOK = fn; }
+// 8.31: resistências e anulações (systems/resistances.js): pre = desconta antes do golpe de habilidade; post = devolve depois do golpe do mundo/mob
+let RES = null;
+export function setResist(o) { RES = o; }
+const backAt = new Map();   // id -> { tick, k }: fração do golpe já devolvida (a barreira real usa para não curar a mais)
+export const returnedFrac = (p, cause) => { const b = backAt.get(p.id); return b && b.tick === system.currentTick ? b.k : hurtReduction(p, cause); };
 /** Aplica dano de habilidade/efeito creditando o atacante (para XP, drops e quests). */
 export function dealDamage(attacker, target, amount, o = {}) {
   if (!isValid(target) || !(amount > 0)) return 0;
   if (attacker instanceof Player) { try { amount *= pressureMul(attacker, target); } catch { /* ignore */ } }   // 6.55: pressão de poder
   if (DMG_HOOK) { try { amount = DMG_HOOK(target, amount, attacker); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
+  // 8.31: o.sk / o.types = tipo do golpe; o.parts = dano extra de outro tipo no mesmo golpe (gravações), um único applyDamage
+  if (RES && isPlayer(target)) { try { amount = RES.pre(target, amount, attacker, o); for (const q of o.parts ?? []) amount += RES.pre(target, q.amount, attacker, { types: q.types }); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
+  else for (const q of o.parts ?? []) amount += q.amount;
   try {
     target.applyDamage(amount, { cause: "entityAttack", damagingEntity: isValid(attacker) ? attacker : undefined });
     return amount;
@@ -178,7 +187,9 @@ function onHit(ev) {
   if (s.weapon) for (const el of ELEMENTS) if (el !== "physical" && s.weapon.stats?.[el]) elemBonus += s.weapon.stats[el];
   dmg *= 1 + elemBonus / 100;
   if (s.weapon) { try { dmg *= weaponHit(a, t, s.weapon, crit); } catch { /* efeitos nunca derrubam o combate */ } }
-  if (dmg > 0) dealDamage(a, t, dmg);
+  let gear = null; if (s.weapon && dmg > 0) { try { const it = a.getComponent("minecraft:inventory")?.container?.getItem(a.selectedSlotIndex); if (it) { gear = gearMelee(a, t, dmg, it, s.weapon); dmg *= gear.mult; } } catch { gear = null; } }
+  if (dmg > 0) dealDamage(a, t, dmg, gear?.parts?.length ? { parts: gear.parts } : {});
+  if (gear) { for (const q of gear.parts) dmg += q.amount; try { gear.after?.(); } catch { /* ignore */ } }
   if (s.lifesteal > 0 && dmg > 0) heal(a, dmg * s.lifesteal / 100);
   if (s.weapon?.onHit) applyOnHit(a, t, s.weapon.onHit, dmg);
   // 6.36: infusão gravada na espada da mão (systems/infusion.js)
@@ -203,7 +214,7 @@ function resKeyFor(cause) {
 /** fração do dano vanilla que o jogador recupera na hora (defesa + resistências). 10.x: exportada para a barreira real não curar a mais. */
 export function hurtReduction(v, cause) {
   const s = getStats(v);
-  const rk = resKeyFor(cause);
+  let rk = resKeyFor(cause); if (RES && rk === "physical") { try { rk = RES.keyOf(v) ?? rk; } catch { /* ignore */ } }   // 8.31: habilidade elemental usa a resistência do elemento (armaduras, raças)
   const rv = Math.max(0, s.res[rk] ?? 0) + (rk === "projectile" ? Math.max(0, s.res.physical ?? 0) : 0);
   let red = 1 - (1 - s.reduction) * (1 - Math.min(90, rv) / 100);
   if (rk !== "physical" && rk !== "magic" && rk !== "projectile") red = 1 - (1 - red) * (1 - Math.max(0, s.res.magic ?? 0) / 100);
@@ -218,10 +229,12 @@ function onHurt(ev) {
   const h = healthComp(v);
   markCombat(v);
   { const dd = getData(v); (dd.stat ??= { hurt: 0, dist: 0, idle: 0 }).hurt++; }
-  if (h && h.currentValue > 0 && dmg > 0) heal(v, dmg * red);
+  let extra = 0; if (RES && dmg > 0) { try { extra = RES.post(v, dmg * (1 - red), cause, src, dmg) || 0; } catch { /* ignore */ } }
+  if (dmg > 0) backAt.set(v.id, { tick: system.currentTick, k: Math.min(1, red + extra / dmg) });
+  if (h && h.currentValue > 0 && dmg > 0) heal(v, dmg * red + extra);
   // Crítico recebido: só para golpes de monstros (usa cause "magic" para não reentrar)
   const att = src?.damagingEntity;
-  if (att && !(att instanceof Player) && cause === "entityAttack" && h && h.currentValue > 0) {
+  if (att && !(att instanceof Player) && cause === "entityAttack" && h && h.currentValue > 0 && extra < dmg * (1 - red) * 0.99) {
     const p = BOSS_BY_TYPE[att.typeId] ? COMBAT.boss_crit_chance : COMBAT.mob_crit_chance;
     if (chance(p)) {
       try { v.applyDamage(dmg * COMBAT.mob_crit_mult, { cause: "magic" }); v.onScreenDisplay.setActionBar("§c§lGolpe crítico recebido!"); } catch { /* ignore */ }

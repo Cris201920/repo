@@ -1,5 +1,6 @@
 import { openSummonAltar } from "../bossspawn.js";
 import { openInfusion } from "../infusion.js";
+import { openResist, openGear } from "./evomenus.js";   // 8.31
 import { dragonCubes, setDragonModel } from "../dragonmodel.js";
 import { openBonds } from "./bondmenus.js";   // 10.x: Nomeação e Pactos
 import { system } from "@minecraft/server";
@@ -121,6 +122,8 @@ export function openSkills(player) {
     { text: "Passivas e raciais", icon: "skill_regeneration", run: () => openPassives(player) },
     { text: "§l§5Árvore de Poderes\n§r§7evoluções, requisitos e efeitos", icon: "menu_skills", run: () => openPowers(player, () => openSkills(player)) },
     { text: "§l§bAgilidades Supremas\n§r§7a linha de mobilidade da sua raça", icon: "menu_skills", run: () => openAgility(player, () => openSkills(player)) },
+    { text: "§l§6Equipamento e Gravações\n§r§7grau, EP e as 34 gravações do que você usa", icon: "menu_class", run: () => openGear(player, () => openSkills(player)) },
+    { text: "§l§4Resistências e Anulações\n§r§7aprendidas apanhando", icon: "menu_status", run: () => openResist(player, () => openSkills(player)) },
     { text: "§l§5Infusão da Espada\n§r§7grave uma habilidade na espada da mão", icon: "menu_skills", run: () => openInfusion(player, () => openSkills(player)) },
     back(() => openMain(player)),
   ], sageTh(d));

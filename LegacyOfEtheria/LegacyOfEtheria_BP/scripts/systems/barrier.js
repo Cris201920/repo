@@ -16,7 +16,7 @@ import { isValid, heal, healthComp, bar, say, playSound } from "../core/utils.js
 import { ctx, emitMany, burst } from "./fxlib.js";
 import { liveBudget } from "./particlewings.js";
 import { TT } from "../data/tsm.gen.js";
-import { isValidTarget, hitBox, setDamageHook, hurtReduction } from "./combat.js";
+import { isValidTarget, hitBox, setDamageHook, returnedFrac } from "./combat.js";
 import { barrierUp } from "./barriercharges.js";
 import { registerExec } from "./skills.js";
 import { addBuff } from "./effects.js";
@@ -267,6 +267,12 @@ export function barrierAbsorb(target, dmg, src) {
   }
   return dmg;
 }
+/** 8.31: Perfuração de Barreira / Interferência Mágica: o golpe fere a barreira que cobre o alvo. Devolve quanto tirou. */
+export function pierceBarrier(attacker, target, n) {
+  if (!REG.size || !(n > 0) || !isValid(target)) return 0; let took = 0;
+  for (const b of [...REG.values()]) if (covers(b, target, attacker)) took += damage(b, n, V(target.location.x, bodyY(target), target.location.z), true);
+  return took;
+}
 function onHurt(ev) {
   if (!REG.size) return;
   const p = ev.hurtEntity, src = ev.damageSource, dmg = ev.damage;
@@ -278,7 +284,7 @@ function onHurt(ev) {
     if (!covers(b, p, att)) continue;
     const h = healthComp(p); if (!h || h.currentValue <= 0) return;
     const took = damage(b, dmg, V(p.location.x, bodyY(p), p.location.z), dmg >= b.max * 0.25);
-    let red = 0; try { red = Math.max(0, Math.min(1, hurtReduction(p, src.cause))); } catch { /* ignore */ }
+    let red = 0; try { red = Math.max(0, Math.min(1, returnedFrac(p, src.cause))); } catch { /* ignore */ }
     if (took > 0) { heal(p, took * (1 - red)); barrierStats.absorbed += took; }   // combat.js já devolveu a parte da defesa: total = o golpe, sem sobra
     return;
   }

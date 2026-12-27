@@ -201,7 +201,7 @@ function hitNow(player, e, sk, s, mult = 1) {
     try { const r = g(player, e, sk); if (r === true) return { dmg: 0, crit: false, absorbed: true }; if (typeof r === "number" && r < resist) resist = r; } catch { /* ignore */ }
   }
   const { dmg, crit } = skillDamage(player, sk, s, mult * resist);
-  dealDamage(player, e, dmg);
+  dealDamage(player, e, dmg, { sk });
   const ex = sk.exec;
   if (resist < 1) { return { dmg, crit, resisted: true }; }    // parcialmente resistido: dano reduzido, sem efeitos secundários
   if (ex.burn) { try { e.setOnFire(ex.burn, true); } catch { /* ignore */ } }

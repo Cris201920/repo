@@ -9,10 +9,11 @@ import { burst, ringFlat, column, bolt, fan, implode, streak, after, ctx, T } fr
 import { sealPlayer, strip, openField, CLASS } from "./antiskill.js";
 import { openBarrier, barrierAbsorb } from "./barrier.js";   // 10.x: Barreira do Sábio / Sagrada viram barreiras reais (domo com vida)
 import { dmgMul, phaseData, profileOf, spawnMinions, minionsOf, stateOf, feed } from "./bossfight.js";
+import { hintHurt, mobTypes } from "./resistances.js";   // 8.31: tipo do golpe para as resistências do jogador
 
 const D = (e, p) => (MOBS[e.typeId]?.dmg ?? 20) * dmgMul(e) * p;
 const near = (e, pos, r) => { try { return e.dimension.getPlayers({ location: pos, maxDistance: r }).filter((p) => { const g = p.getGameMode?.(); return g !== "creative" && g !== "spectator"; }); } catch { return []; } };
-const hurt = (pl, e, amt) => { try { amt = barrierAbsorb(pl, amt, e); if (!(amt > 0)) return; pl.applyDamage(amt, { cause: "entityAttack", damagingEntity: isValid(e) ? e : undefined }); } catch { /* ignore */ } };
+const hurt = (pl, e, amt) => { try { amt = barrierAbsorb(pl, amt, e); if (!(amt > 0)) return; hintHurt(pl, mobTypes(e)); pl.applyDamage(amt, { cause: "entityAttack", damagingEntity: isValid(e) ? e : undefined }); } catch { /* ignore */ } };
 const eff = (en, id, sec, amp = 0) => { try { en.addEffect(id, Math.round(sec * 20), { amplifier: amp, showParticles: true }); } catch { /* ignore */ } };
 const push = (pl, from, s, up = 0.3, inward = false) => { try { let dx = pl.location.x - from.x, dz = pl.location.z - from.z; if (inward) { dx = -dx; dz = -dz; } const l = Math.hypot(dx, dz) || 1; pl.applyKnockback(dx / l, dz / l, s, up); } catch { /* ignore */ } };
 const eye = (e) => ({ x: e.location.x, y: e.location.y + 1.4, z: e.location.z });
