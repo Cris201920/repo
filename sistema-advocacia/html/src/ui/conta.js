@@ -10,6 +10,9 @@ const Tentativas = {
 };
 const campoL = (id, rot, tipo = 'text', extra = '', dica = '') => `<div style="margin-bottom:12px"><label for="${id}">${rot}</label><input id="${id}" type="${tipo}" ${extra}>${dica ? `<div class="small muted" style="margin-top:4px">${dica}</div>` : ''}</div>`;
 
+// arquivo aberto em um visualizador que não guarda dados (pré-visualização de chat, janela anônima bloqueada…)
+const avisoSemGravar = () => (B && B.tipo === 'local' && B.persistente === false ? '<div class="note" id="semGravar" style="margin:12px 0;border-color:var(--err)"><b>Atenção: aqui nada fica salvo.</b> Este visualizador não permite guardar dados. Baixe o arquivo e abra-o no Chrome ou no Edge antes de cadastrar qualquer coisa.</div>' : '');
+
 function telaLogin({ modo, meta, mensagem = '', email = '', podeVoltar = false }) {
   const f = S.firma, criar = modo === 'criar', login = modo === 'login', legado = modo === 'abrir', aguardar = modo === 'aguardar', semAcesso = modo === 'sem-acesso';
   const titulo = criar ? 'Primeiro acesso' : login ? 'Entrar' : legado ? 'Acesso restrito' : aguardar ? 'Sistema ainda não iniciado' : 'Sem acesso aos dados';
@@ -19,7 +22,7 @@ function telaLogin({ modo, meta, mensagem = '', email = '', podeVoltar = false }
   const botao = criar ? 'Criar conta e entrar' : 'Entrar';
   $('#app').innerHTML = `<div class="login"><div class="login-tema">${botaoTema()}</div><form class="login-card" id="lf" autocomplete="on" novalidate>
     ${logoImg('logo', f.nome)}
-    <h2>${titulo}</h2><p class="sub">${sub}</p><div id="le" role="alert">${mensagem ? `<div class="err-msg">${esc(mensagem)}</div>` : ''}</div>
+    <h2>${titulo}</h2><p class="sub">${sub}</p>${avisoSemGravar()}<div id="le" role="alert">${mensagem ? `<div class="err-msg">${esc(mensagem)}</div>` : ''}</div>
     ${criar ? campoL('nome', 'Seu nome', 'text', 'autocomplete="name" maxlength="120"') : ''}
     ${criar || login ? campoL('email', 'E-mail', 'email', `autocomplete="username" inputmode="email" maxlength="160" value="${esc(email)}"`) : ''}
     ${criar || login || legado ? campoL('senha', legado ? 'Senha do escritório' : 'Senha', 'password', `autocomplete="${criar ? 'new-password' : 'current-password'}"`, criar ? 'Mínimo de 8 caracteres, com letras e números.' : '') : ''}

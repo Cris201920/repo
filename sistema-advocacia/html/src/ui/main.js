@@ -73,6 +73,7 @@ function renderShell() {
       <div style="position:relative"><button class="userbtn" id="ub"><span class="avatar">${esc(iniciais(u.nome))}</span><span class="small" style="font-weight:600">${esc(primeiroNome(u.nome))}</span></button>
         <div class="menu" id="um" hidden><div class="who"><b>${esc(u.nome)}</b><div class="small muted">${esc(Contas.PAPEIS[u.papel] || u.papel)}${u.email ? ' · ' + esc(u.email) : ''}</div></div><button id="mconta">Minha conta</button><button id="msair">Bloquear (sair)</button></div></div></header>
       ${B.podeGravar === false ? '<div class="note" style="margin:12px 28px 0">Você está com acesso <b>somente leitura</b>: peça ao dono para convidar você como Editor para poder lançar dados.</div>' : ''}
+      ${avisoSemGravar()}
       <main class="content" id="view"></main></div></div>`;
   ligarTema(); Aparencia.aplicar();
   $$('.grp-b').forEach((b) => (b.onclick = () => { const g = b.closest('.grupo'), fechou = g.classList.toggle('fechado'); b.setAttribute('aria-expanded', String(!fechou)); const ab = menuAbertos(); ab[g.dataset.g] = !fechou; try { localStorage.setItem('menuGrupos', JSON.stringify(ab)); } catch { /* ok */ } }));
@@ -160,7 +161,7 @@ async function iniciar() {
   $('#app').innerHTML = `<div class="splash"><div style="text-align:center"><img src="${EMBLEMA.claro}" alt="" style="width:120px"><p id="spmsg" style="color:#9aa3b5;margin-top:14px;font-size:13px">Conectando…</p></div></div>`;
   const limite = setTimeout(() => { const m = $('#spmsg'); if (m) m.textContent = 'Ainda conectando… se demorar, abra esta página pelo Claude, logado na sua conta.'; }, 8000);
   try {
-    B = window.claude ? BackendClaude : criarBackendLocal();
+    B = window.claude && !ARQUIVO_AVULSO ? BackendClaude : criarBackendLocal();
     await B.iniciar();
   } catch (e) { clearTimeout(limite); return telaCofre({ modo: 'sem-acesso', mensagem: e.code === 'sem-db' ? '' : e.message }); }
   clearTimeout(limite);

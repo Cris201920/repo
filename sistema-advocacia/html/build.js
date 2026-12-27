@@ -48,7 +48,8 @@ function css() {
 }
 
 const seguro = (js) => js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-const programa = seguro([config, nucleo(), ...UI.map(ler)].join('\n'));
+// ARQUIVO_AVULSO: o HTML entregue como arquivo guarda os dados sempre no próprio navegador, mesmo se aberto dentro do app do Claude
+const programa = (avulso) => seguro([config, `const ARQUIVO_AVULSO = ${avulso};`, nucleo(), ...UI.map(ler)].join('\n'));
 const corpoApp = `<div id="app"><div class="splash"><img src="${png('emblema.png')}" alt=""></div></div>\n<div id="toasts" aria-live="polite"></div>`;
 const FONTES_CSS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600;700&display=swap">';
 const scripts = CDN.map((u) => `<script src="${u}"></script>`).join('\n');
@@ -62,7 +63,7 @@ ${css()}
 ${corpoApp}
 ${scripts}
 <script>
-${programa}
+${programa(false)}
 </script>
 `;
 
@@ -83,7 +84,7 @@ ${css()}
 ${corpoApp}
 ${scripts}
 <script>
-${programa}
+${programa(true)}
 </script>
 </body>
 </html>

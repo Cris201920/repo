@@ -85,7 +85,8 @@ function criarBackendLocal({ memoria = false, banco = 'advocacia-local' } = {}) 
   const B = {
     tipo: 'local',
     async iniciar() {
-      await abrirIDB();
+      await abrirIDB(); this.persistente = !!idb;                       // false = este visualizador não guarda nada: a tela avisa
+      try { if (idb && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch { /* opcional */ }
       try { chaveIA = localStorage.getItem('adv_ia_key') || ''; } catch { chaveIA = ''; }
       this.podeGravar = true; this.podeAdmin = true; this.usuario = { id: 'local', nome: 'Você' };
       this.limites = { maxPromptBytes: 900000, images: { maxCount: 8, maxInputBytes: 5e6, mediaTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] } };
