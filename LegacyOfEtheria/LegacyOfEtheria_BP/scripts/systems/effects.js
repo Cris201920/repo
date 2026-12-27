@@ -80,6 +80,8 @@ export function listBuffs(entity) {
   return [...r.buffs.values()].filter((b) => b.until > now).map((b) => ({ name: b.name, left: Math.ceil((b.until - now) / 20), debuff: b.debuff }));
 }
 export function clearBuffs(entityId) { store.delete(entityId); }
+/** 8.31: quantos efeitos negativos do addon estão ativos (Reversor) */
+export function debuffCount(entity) { let n = 0; const now = system.currentTick; for (const b of store.get(entity?.id)?.buffs.values() ?? []) if (b.debuff && b.until > now) n++; return n; }
 /** Remove debuffs (e seus efeitos vanilla) de uma entidade. */
 export function clearDebuffs(entity) {
   const r = store.get(entity.id);

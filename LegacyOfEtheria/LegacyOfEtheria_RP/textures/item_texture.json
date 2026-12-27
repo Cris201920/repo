@@ -2245,6 +2245,90 @@
   },
   "etheria_battlewill_manual": {
    "textures": "textures/items/etheria_battlewill_manual"
+  },
+  "etheria_sk_uq_engorger": {
+   "textures": "textures/items/etheria_sk_uq_engorger"
+  },
+  "etheria_sk_uq_divine_berserker": {
+   "textures": "textures/items/etheria_sk_uq_divine_berserker"
+  },
+  "etheria_sk_uq_fighter": {
+   "textures": "textures/items/etheria_sk_uq_fighter"
+  },
+  "etheria_sk_uq_unyielding": {
+   "textures": "textures/items/etheria_sk_uq_unyielding"
+  },
+  "etheria_sk_uq_tuner": {
+   "textures": "textures/items/etheria_sk_uq_tuner"
+  },
+  "etheria_sk_uq_murderer": {
+   "textures": "textures/items/etheria_sk_uq_murderer"
+  },
+  "etheria_sk_uq_reaper": {
+   "textures": "textures/items/etheria_sk_uq_reaper"
+  },
+  "etheria_sk_uq_villain": {
+   "textures": "textures/items/etheria_sk_uq_villain"
+  },
+  "etheria_sk_uq_gourmand": {
+   "textures": "textures/items/etheria_sk_uq_gourmand"
+  },
+  "etheria_sk_uq_greed": {
+   "textures": "textures/items/etheria_sk_uq_greed"
+  },
+  "etheria_sk_uq_thrower": {
+   "textures": "textures/items/etheria_sk_uq_thrower"
+  },
+  "etheria_sk_uq_sniper": {
+   "textures": "textures/items/etheria_sk_uq_sniper"
+  },
+  "etheria_sk_uq_fusionist": {
+   "textures": "textures/items/etheria_sk_uq_fusionist"
+  },
+  "etheria_sk_uq_absolute_severance": {
+   "textures": "textures/items/etheria_sk_uq_absolute_severance"
+  },
+  "etheria_sk_uq_cook": {
+   "textures": "textures/items/etheria_sk_uq_cook"
+  },
+  "etheria_sk_uq_bewilder": {
+   "textures": "textures/items/etheria_sk_uq_bewilder"
+  },
+  "etheria_sk_uq_falsifier": {
+   "textures": "textures/items/etheria_sk_uq_falsifier"
+  },
+  "etheria_sk_uq_infinity_prison": {
+   "textures": "textures/items/etheria_sk_uq_infinity_prison"
+  },
+  "etheria_sk_uq_suppressor": {
+   "textures": "textures/items/etheria_sk_uq_suppressor"
+  },
+  "etheria_sk_uq_reverser": {
+   "textures": "textures/items/etheria_sk_uq_reverser"
+  },
+  "etheria_sk_uq_reflector": {
+   "textures": "textures/items/etheria_sk_uq_reflector"
+  },
+  "etheria_sk_uq_guardian": {
+   "textures": "textures/items/etheria_sk_uq_guardian"
+  },
+  "etheria_sk_uq_commander": {
+   "textures": "textures/items/etheria_sk_uq_commander"
+  },
+  "etheria_sk_uq_chef": {
+   "textures": "textures/items/etheria_sk_uq_chef"
+  },
+  "etheria_sk_uq_seeker": {
+   "textures": "textures/items/etheria_sk_uq_seeker"
+  },
+  "etheria_sk_uq_seer": {
+   "textures": "textures/items/etheria_sk_uq_seer"
+  },
+  "etheria_sk_uq_observer": {
+   "textures": "textures/items/etheria_sk_uq_observer"
+  },
+  "etheria_sk_uq_godly_craftsman": {
+   "textures": "textures/items/etheria_sk_uq_godly_craftsman"
   }
  }
 }

@@ -170,7 +170,8 @@ for (const s of AGILITY_SKILLS) def(s);   // Agilidades Supremas (uma linha por 
 // ---------------------------------------------------------------- 6.46: CAMADA MODULAR (data/skillmods/*): validação antes de registrar
 import { SKILL_MODULES } from "./skillmods/index.js";
 const KINDS = new Set(["projectile", "target_aoe", "aoe_self", "cone", "beam", "chain", "heal", "buff", "barrier", "dash", "teleport", "summon", "devour",
-  "bind", "zone", "barrage", "hex", "wall", "petals", "glide", "float", "convert", "gate", "control"]);   // 8.31: + executores das magias do guia (systems/guiakinds.js)
+  "bind", "zone", "barrage", "hex", "wall", "petals", "glide", "float", "convert", "gate", "control",   // 8.31: + executores das magias do guia (systems/guiakinds.js)
+  "mark", "boost", "unyield", "reap", "villain", "siphon", "desire", "throw", "snipe", "fuse", "sever", "fate", "bewilder", "falsify", "prison", "suppress", "reverse", "reflect", "guard", "rally"]);   // 8.31: + habilidades únicas (systems/unicas.js)
 export const SKILL_MODULE_LOG = [];
 export function registerSkillModule(mod) {
   let ok = 0;

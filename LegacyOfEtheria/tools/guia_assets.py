@@ -242,6 +242,7 @@ MODELS = {   # nome: (malha, textura, material, animação, segundos do timer)
   "tendril": (m_tendril, "shadow", "entity_alphablend", "tendril", 12), "funnel_wind": (m_funnel, "funnel_wind", "entity_alphablend", "funnel", 16), "funnel_sand": (m_funnel, "funnel_sand", "entity_alphablend", "funnel", 16),
   "aura_gold": (m_orb, "aura_gold", "entity_emissive_alpha", "orb", 6), "aura_dark": (m_orb, "aura_dark", "entity_emissive_alpha", "orb", 6),
 }
+SHARED = {"lance": "lance", "hand": "hand", "funnel": "funnel", "aura": "orb"}   # modelos que dividem a mesma malha
 SZ, LT = "query.property('etheria:sz')", "query.life_time"; EASE = lambda s, k=1.0: f"(1 - math.pow(1 - math.min(1, {LT} / {s}), 3) * {k})"
 def anims():
     A = {}; I = "animation.etheria.gfx."
@@ -277,7 +278,7 @@ def entity(ident, t):
 def models():
     done, info = {}, {}
     for name, (fn, tex, mat, an, t) in MODELS.items():
-        g = {"lance": "lance", "hand": "hand", "funnel": "funnel", "aura": "orb"}.get(name.split("_")[0], name); ident = f"geometry.etheria_gfx_{g}"
+        g = SHARED.get(name.split("_")[0], name); ident = f"geometry.etheria_gfx_{g}"
         if g not in done: M, vis = fn(); done[g] = sum(len(x) for x in M.m.values()); dump(M.geo(ident, vis), RP, f"models/entity/etheria_gfx_{g}.geo.json")
         rid = f"etheria:vfx_g_{name}"; info[name] = done[g]
         dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {"identifier": rid, "materials": {"default": mat}, "textures": {"default": f"textures/entity/guia/{tex}"}, "geometry": {"default": ident},
@@ -299,5 +300,6 @@ def allycap():
         if ev.get("etheria:wild") != w:
             ev["etheria:wild"] = w; ind = 1 if "\n " in s[:200] else None; open(f, "w", encoding="utf8").write(json.dumps(e, ensure_ascii=False, indent=ind, separators=None if ind else (",", ":")))
     open(os.path.join(BP, "scripts/data/allycap.gen.js"), "w").write("// gerado por tools/guia_assets.py: criaturas com o evento etheria:ally (podem servir a um jogador)\nexport const ALLY_CAPABLE = new Set(" + json.dumps(ids) + ");\n"); return len(ids)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guia_assets_uni.py"), encoding="utf8").read(), "guia_assets_uni.py", "exec"))   # corpos das habilidades únicas
 if __name__ == "__main__":
     textures(); i = models(); print("corpos 3D:", len(i), "| quadriláteros:", sum(i.values()), "| criaturas domináveis:", allycap())

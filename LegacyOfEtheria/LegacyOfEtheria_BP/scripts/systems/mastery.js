@@ -10,6 +10,7 @@ export const masteryPower = (player, id) => 1 + 0.05 * masteryLevel(player, id) 
 
 export function addMastery(player, id, amount = 1) {
   const d = getData(player); d.mastery ??= {};
+  if (d.unlockedSkills?.includes("uq_fighter")) amount *= 2;   // 8.31: Lutador aprende em dobro
   const before = masteryLevel(player, id);
   d.mastery[id] = (d.mastery[id] ?? 0) + amount;
   markDirty(player);

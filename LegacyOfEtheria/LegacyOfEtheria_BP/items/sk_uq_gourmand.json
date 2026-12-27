@@ -1,0 +1,26 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:sk_uq_gourmand",
+   "menu_category": {
+    "category": "none"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_sk_uq_gourmand"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§5Guloso"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:cooldown": {
+    "category": "etheria_cd_uq_gourmand",
+    "duration": 0.05
+   }
+  }
+ }
+}

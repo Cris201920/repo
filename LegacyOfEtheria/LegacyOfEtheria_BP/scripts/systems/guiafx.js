@@ -282,5 +282,7 @@ const MISC = {
 export function fxCtx(player, sk) { const c = ctx(player); if (c.k <= 0) return null; c.sz = TIER_FX[tierOf(sk)]; return tsmCtx(c, sk, masteryLevel(player, sk.id) || 0); }
 const bind = (tab, ...alt) => (player, sk) => { const f = tab[sk.id] ?? alt[0]?.[sk.id]; if (!f) return null; const h = fxCtx(player, sk); if (!h) return null; const o = {}; for (const [k, fn] of Object.entries(f)) o[k] = (...a) => { try { return fn(h, ...a); } catch (e) { console.warn(`[Etheria] visual ${sk.id}/${k}: ${e}`); } }; return o; };
 export const zoneFx = bind(ZONE), shotFx = bind(SHOT), wallFx = bind(WALL), spellFx = bind(MISC);
+// 8.31: peças para as habilidades únicas (systems/unicasfx.js)
+export const FXK = { P, CAST, col, def, kNo, seal, base, rod, zap, floor, orbit, smoke, spot, inw, fwd, ember, dust, rocks, drops, shards, bolts, auraOn, cutter, hitAura, slash3, orbShot, petal, bind };
 export const GUIA_FX = { ZONE, SHOT, WALL, MISC };
 export { dome };

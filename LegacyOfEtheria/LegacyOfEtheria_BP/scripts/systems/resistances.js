@@ -139,7 +139,7 @@ export function resRows(d) {
 let started = false;
 export function startResistances() {
   if (started) return; started = true;
-  setResist({ pre, post, keyOf });
+  setResist({ pre, post, keyOf, sure: (p) => hintHurt(p, ["physical"], true) });
   setBuffGuard(buffGuard);
   setDotHook((e, id, attacker) => { const t = DEBUFF_RES[id]; if (t?.length && isPl(e)) hintHurt(e, t); return attacker; });
   system.runInterval(() => { for (const p of world.getAllPlayers()) { try { if (isValid(p)) sweep(p); } catch { /* ignore */ } } }, 40);

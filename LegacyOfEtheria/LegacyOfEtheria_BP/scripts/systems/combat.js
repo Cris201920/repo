@@ -144,6 +144,9 @@ export function setDamageHook(fn) { DMG_HOOK = fn; }
 // 8.31: resistências e anulações (systems/resistances.js): pre = desconta antes do golpe de habilidade; post = devolve depois do golpe do mundo/mob
 let RES = null;
 export function setResist(o) { RES = o; }
+// 8.31: habilidades únicas (systems/unicas.js): esquiva, reflexo, proteção de aliados, emboscada e golpe que não pode ser evitado
+let UNI = null;
+export function setUniques(o) { UNI = o; }
 const backAt = new Map();   // id -> { tick, k }: fração do golpe já devolvida (a barreira real usa para não curar a mais)
 export const returnedFrac = (p, cause) => { const b = backAt.get(p.id); return b && b.tick === system.currentTick ? b.k : hurtReduction(p, cause); };
 /** Aplica dano de habilidade/efeito creditando o atacante (para XP, drops e quests). */
@@ -151,10 +154,12 @@ export function dealDamage(attacker, target, amount, o = {}) {
   if (!isValid(target) || !(amount > 0)) return 0;
   if (attacker instanceof Player) { try { amount *= pressureMul(attacker, target); } catch { /* ignore */ } }   // 6.55: pressão de poder
   amount *= vulnOf(target);   // 8.31: Corrosão enfraquece a armadura do alvo
-  if (DMG_HOOK) { try { amount = DMG_HOOK(target, amount, attacker); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
+  let sure = false;
+  if (UNI) { try { sure = UNI.sure(attacker, o); if (isPlayer(attacker)) amount = UNI.out(attacker, target, amount); if (isPlayer(target)) amount = UNI.pre(target, amount, attacker, sure ? { ...o, sure } : o); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
+  if (DMG_HOOK && !sure) { try { amount = DMG_HOOK(target, amount, attacker); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
   // 8.31: o.sk / o.types = tipo do golpe; o.parts = dano extra de outro tipo no mesmo golpe (gravações), um único applyDamage
-  if (RES && isPlayer(target)) { try { amount = RES.pre(target, amount, attacker, o); for (const q of o.parts ?? []) amount += RES.pre(target, q.amount, attacker, { types: q.types }); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
-  else for (const q of o.parts ?? []) amount += q.amount;
+  if (RES && !sure && isPlayer(target)) { try { amount = RES.pre(target, amount, attacker, o); for (const q of o.parts ?? []) amount += RES.pre(target, q.amount, attacker, { types: q.types }); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
+  else { for (const q of o.parts ?? []) amount += q.amount; if (sure && RES && isPlayer(target)) { try { RES.sure(target); } catch { /* ignore */ } } }   // golpe que ignora defesas: o evento de ferimento também não devolve
   try {
     target.applyDamage(amount, { cause: "entityAttack", damagingEntity: isValid(attacker) ? attacker : undefined });
     return amount;
@@ -231,8 +236,10 @@ function onHurt(ev) {
   markCombat(v);
   { const dd = getData(v); (dd.stat ??= { hurt: 0, dist: 0, idle: 0 }).hurt++; }
   let extra = 0; if (RES && dmg > 0) { try { extra = RES.post(v, dmg * (1 - red), cause, src, dmg) || 0; } catch { /* ignore */ } }
+  if (UNI && dmg > 0) { try { extra += UNI.post(v, dmg * (1 - red) - extra, cause, src) || 0; } catch { /* ignore */ } }
   if (dmg > 0) backAt.set(v.id, { tick: system.currentTick, k: Math.min(1, red + extra / dmg) });
   if (h && h.currentValue > 0 && dmg > 0) heal(v, dmg * red + extra);
+  if (UNI) { try { UNI.after(v); } catch { /* ignore */ } }
   // Crítico recebido: só para golpes de monstros (usa cause "magic" para não reentrar)
   const att = src?.damagingEntity;
   if (att && !(att instanceof Player) && cause === "entityAttack" && h && h.currentValue > 0 && extra < dmg * (1 - red) * 0.99) {

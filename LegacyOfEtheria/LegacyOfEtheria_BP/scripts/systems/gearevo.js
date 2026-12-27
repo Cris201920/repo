@@ -40,6 +40,7 @@ const put = (p, slot, item) => { try { ensureLore(item); eqOf(p).setEquipment(sl
 const pend = new Map();   // jogador -> Map(slot -> { id, ep, wear, at }): EP e desgaste esperando para ir ao item
 const lastHit = new Map();
 function queue(p, slot, id, ep, wear = 0) {
+  try { if (ep > 0 && getData(p).unlockedSkills.includes("uq_godly_craftsman")) ep *= 1.5; } catch { /* ignore */ }   // 8.31: Artesão Divino
   let m = pend.get(p.id); if (!m) pend.set(p.id, (m = new Map()));
   const q = m.get(slot); if (q && q.id === id) { q.ep += ep; q.wear += wear; } else m.set(slot, { id, ep, wear, at: system.currentTick });
 }

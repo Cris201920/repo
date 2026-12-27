@@ -53,12 +53,12 @@ def bodies(acc, V, sc, t):
         v[..., 0] = W / 2 + (D @ V.r) * V.fl / z; v[..., 1] = H / 2 - (D @ V.u) * V.fl / z; v[..., 2] = 100 / z; v[..., 3:5] = U; v[..., 5:8] = Nn
         em = "emissive" in mat; bl = "blend" in mat; od = np.argsort(v[..., 2].mean(1), kind="stable"); v = np.ascontiguousarray(v[od])
         tex = R.tex.copy() if em else R.tex
-        if em: tex[..., 3] = 1.0
+        if em: tex[..., 3] = (tex[..., 3] > 0.01) * 1.0   # alfa 0 = recortado; o resto é quanto brilha sozinho
         tex = np.ascontiguousarray(tex); mo = np.full(len(v), 1 if bl else 2 if em else 0, np.uint8); TH, TW = tex.shape[:2]
         for ph in (0, 1): lib().raster(len(v), fp(v), fp(mo), W, H, fp(col), fp(zb), TW, TH, fp(tex), fp(LIGHT), ph)
     return col
 def frame(sc, t, W, H):
-    ex = sc["exec"]; R = max(4.0, ex.get("radius", 4) or 4, (ex.get("width") or 0) / 2); self_ = ex.get("self") or ex["kind"] in ("aoe_self", "buff", "heal", "cone", "convert", "glide", "summon", "float", "teleport") or ex.get("shape") == "ring"
+    ex = sc["exec"]; R = max(4.0, ex.get("radius", 4) or 4, (ex.get("width") or 0) / 2); R = max([R] + [1.9 * e[2] for b in sc["bod"] for e in b["trk"][:3] if e[1] == "etheria:sz" and "phantom" in b["id"]]); self_ = ex.get("self") or ex["kind"] in ("aoe_self", "buff", "heal", "cone", "convert", "glide", "summon", "float", "teleport") or ex.get("shape") == "ring"
     cz = 1.5 if self_ else 4.6; k = 0.52 + min(R, 11) * 0.085; cam = (-7.4 * k - 1.0, 64 + 3.0 * k + 1.0, cz - 5.0 * k); V = SP.View(cam, (0.3, 65.4 + R * 0.1, cz + 0.6), W, H)
     img = SP.background(V); fig = [((0, 64, 0), (0, 0, 1), [(0.85, 0.7, 0.55), (0.18, 0.22, 0.55), (0.15, 0.15, 0.3)])] + [((e["at"]["x"], 64, e["at"]["z"]), (0, 0, -1), [(0.35, 0.6, 0.3), (0.2, 0.45, 0.45), (0.25, 0.2, 0.45)] if "zombie" in e["type"] else [(0.8, 0.65, 0.5), (0.5, 0.2, 0.2), (0.25, 0.15, 0.15)]) for e in sc["ents"]]
     for p, l, c in sorted(fig, key=lambda g: -(g[0][0] - cam[0]) ** 2 - (g[0][2] - cam[2]) ** 2): img = SP.figure(V, img, p, l, c)

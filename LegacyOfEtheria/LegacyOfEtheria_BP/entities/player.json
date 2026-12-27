@@ -274,6 +274,11 @@
      "type": "bool",
      "default": false,
      "client_sync": true
+    },
+    "etheria:grow": {
+     "type": "bool",
+     "default": false,
+     "client_sync": true
     }
    }
   },

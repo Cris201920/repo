@@ -4,4 +4,5 @@ import angelic from "./angelic.js";
 import tensura from "./tensura.js";   // 10.x: magias do Tensura que faltavam
 import guia from "./guia.js";         // 8.31: magias aspectuais e espirituais do guia
 import artes from "./artes.js";       // 8.31: artes de luta (gastam stamina)
-export const SKILL_MODULES = [angelic, tensura, guia, artes];
+import unicas from "./unicas.js";     // 8.31: habilidades únicas do guia que faltavam
+export const SKILL_MODULES = [angelic, tensura, guia, artes, unicas];

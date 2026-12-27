@@ -13,6 +13,8 @@ python3 tools/guia_icons.py || echo "AVISO: tools/guia_icons.py falhou - magias 
 python3 tools/tomes.py || echo "AVISO: tools/tomes.py falhou - tomos ficam como estavam"
 # dragões verdadeiros (Veldora, Velgrynd, Velzard, Veldanava): modelos/texturas/animações desenhados por código (prefixo etheria_ref_)
 python3 tools/dragons_ref.py || echo "AVISO: tools/dragons_ref.py falhou - dragões verdadeiros ficam como estavam"
+# 8.31: corpo do jogador que cresce (Amplificador)
+python3 tools/unicas.py || echo "AVISO: tools/unicas.py falhou - Amplificador não muda o tamanho do corpo"
 SAGEUI=""
 if false && [ -d LegacyOfEtheria_SageUI ]; then   # 8.12: o visual do Sábio agora está DENTRO do pacote principal (RP/ui/server_form.json + textures/ui/etheria_sg); o pacote opcional não é mais gerado
   if python3 tools/gen_sage_ui.py --sync; then SAGEUI=LegacyOfEtheria_SageUI; else echo "AVISO: Sábio UI não passou na validação — fora do pacote."; fi

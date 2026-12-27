@@ -75,6 +75,7 @@ import { startCreator } from "./systems/creator.js";
 import { startChronoa } from "./systems/chronoa.js";
 import { updateRanking } from "./systems/ranking.js";
 import "./systems/skillkinds.js";
+import { startUnicas } from "./systems/unicas.js";   // 8.31: habilidades únicas do guia
 import "./systems/guiakinds.js";   // 8.31: executores das magias e artes do guia
 import { startVoice, sageSay, dropVoice, sageCfg, sageText } from "./systems/voice.js";
 import { startDiscovery, grantStarter } from "./systems/discovery.js";
@@ -159,7 +160,7 @@ world.afterEvents.playerLeave.subscribe((ev) => { dropAdapterAll(ev.playerId); d
 system.run(() => {
   for (const p of world.getAllPlayers()) { initPlayer(p, false); updateRanking(p); }
   startAutosave();
-  startCombat(); startResistances(); startGearEvo();
+  startCombat(); startResistances(); startGearEvo(); startUnicas();
   startPower(); startBarrier(); startBarrierWorld(); startCastAnim(); startUltimates(); startGrandSpells(); startColossal(); startStomach();   // 6.55: classe de poder, auras, pressão e Barreira passiva
   startDrops();
   startBosses();

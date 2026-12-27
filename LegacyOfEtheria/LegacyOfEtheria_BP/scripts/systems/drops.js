@@ -1,4 +1,5 @@
 // systems/drops.js - XP, moedas, drops e raridade ao derrotar mobs e bosses
+import { uniqueKill } from "./unicas.js";
 import { world, Player, ItemStack } from "@minecraft/server";
 import { VANILLA_MOB_XP, DEFAULT_MOB_XP, XP_RATE, RARITY, RARITY_ORDER, ALLY_TAG, SOUNDS } from "../config.js";
 import { getData, markDirty, saveNow } from "../core/db.js";
@@ -57,7 +58,7 @@ function onDie(ev) {
   let xp = m?.xp ?? VANILLA_MOB_XP[tid] ?? (isMonster(dead) ? DEFAULT_MOB_XP : 0);
   if (xp <= 0) return;
   const d = getData(killer), s = getStats(killer);
-  d.kills += 1;
+  d.kills += 1; try { uniqueKill(killer); } catch { /* ignore */ }   // 8.31: Guloso e Vilão
   xp = Math.floor(xp * XP_RATE * (1 + s.xpPct / 100));
   let coins = m ? randInt(m.coins[0], m.coins[1]) : (xp >= 7 ? randInt(0, 2) : 0);
   coins = Math.floor(coins * (1 + s.coinPct / 100));
