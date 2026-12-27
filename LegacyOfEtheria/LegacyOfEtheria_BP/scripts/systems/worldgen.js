@@ -15,6 +15,7 @@ import { tempestInfo } from "./tempest.js";
 import { say, toast } from "../core/utils.js";
 import { WORLDGEN } from "../config.js";
 import { NATIVE } from "../data/natgen.gen.js";
+import { rollTomes } from "./tomes.js";
 
 const REC = "etheria:wgrec", SEEN = "etheria:wgseen", MAX_REC = 80, CELL = 320, TICK = 600;
 Object.assign(WGEN, DUNGEONS);   // 8.8: masmorras dos chefes por região (local escolhido por systems/dungeons.js; ficam fora do sorteio comum abaixo)
@@ -56,6 +57,7 @@ function fillChests(dim, key, o) {
       if (!inv) { bad++; continue; }
       if (typeof tier === "string") { lootTable(dim, inv, tier, o.x + x, o.y + y, o.z + z); ok++; continue; }
       for (const [id, a, c, p] of LOOT[tier] ?? LOOT[1]) if (Math.random() < p) { try { inv.addItem(new ItemStack(id, rnd(a, c))); } catch { /* item inexistente: ignora */ } }
+      try { rollTomes(inv, key, tier); } catch { /* sem tomo */ }   // 8.31
       ok++;
     } catch { bad++; }
   }

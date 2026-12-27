@@ -92,7 +92,7 @@ function openBuyDetail(player, id, kinds, page) {
   const b = [{ text: `§a§lComprar 1 §r§6(${fmt(inf.price)})`, run: () => { msg(player, buy(player, id, 1)); openBuyDetail(player, id, kinds, page); } }];
   if (stackable) b.push({ text: `Comprar 5 §6(${fmt(inf.price * 5)})`, run: () => { msg(player, buy(player, id, 5)); openBuyDetail(player, id, kinds, page); } });
   b.push({ text: "§7« Voltar", icon: "back", run: () => openBuy(player, kinds, page) });
-  menu(player, nameOf(id), `${RARITY[inf.rarity].color}${RARITY[inf.rarity].name}\n\n§a${stats || "§7Sem atributos"}\n${inf.onHit ? `\n§6Habilidade: ${inf.onHit.name}` : ""}\n\n§7Suas moedas: §6${fmt(getData(player).coins)}`, b);
+  menu(player, nameOf(id), `${RARITY[inf.rarity].color}${RARITY[inf.rarity].name}\n\n${inf.desc ? `§f${inf.desc}${inf.use?.tome ? "\n§7Ensina uma magia sorteada que você ainda não tem, sem gastar pontos." : ""}` : `§a${stats || "§7Sem atributos"}`}\n${inf.onHit ? `\n§6Habilidade: ${inf.onHit.name}` : ""}\n\n§7Suas moedas: §6${fmt(getData(player).coins)}`, b);
 }
 function openSell(player) {
   const list = sellable(player);

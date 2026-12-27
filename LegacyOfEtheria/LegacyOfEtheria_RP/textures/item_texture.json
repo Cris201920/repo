@@ -2230,6 +2230,21 @@
   },
   "etheria_sk_bw_air_flight": {
    "textures": "textures/items/etheria_sk_bw_air_flight"
+  },
+  "etheria_magic_tome_basic": {
+   "textures": "textures/items/etheria_magic_tome_basic"
+  },
+  "etheria_magic_tome_adv": {
+   "textures": "textures/items/etheria_magic_tome_adv"
+  },
+  "etheria_magic_tome_rare": {
+   "textures": "textures/items/etheria_magic_tome_rare"
+  },
+  "etheria_magic_tome_epic": {
+   "textures": "textures/items/etheria_magic_tome_epic"
+  },
+  "etheria_battlewill_manual": {
+   "textures": "textures/items/etheria_battlewill_manual"
   }
  }
 }

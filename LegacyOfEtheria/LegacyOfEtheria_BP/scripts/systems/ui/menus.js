@@ -117,7 +117,7 @@ export function openSkills(player) {
     { text: "§l§aRegistro do Sábio\n§r§7suas habilidades: raridade, tipo e números", icon: "menu_skills", run: () => openOwnedSkills(player, 0) },
     { text: "§lHotbar de habilidades", icon: "menu_skills", run: () => openHotbar(player, () => openSkills(player)) },
     { text: "§lLançar (toque rápido)", icon: "skill_fireball", run: () => openQuickCast(player) },
-    { text: "§lAprender habilidades", icon: "skill_fireball", run: () => openLearn(player, 0) },
+    { text: "§lAprender habilidades", icon: "skill_fireball", run: () => openLearnHub(player) },
     { text: "§lEquipar / guardar", icon: "menu_class", run: () => openEquip(player) },
     { text: "Passivas e raciais", icon: "skill_regeneration", run: () => openPassives(player) },
     { text: "§l§5Árvore de Poderes\n§r§7evoluções, requisitos e efeitos", icon: "menu_skills", run: () => openPowers(player, () => openSkills(player)) },
@@ -157,8 +157,31 @@ export function openQuickCast(player) {
   menu(player, "§l§bLANÇAR", `§9Mana: ${Math.floor(d.mana)}/${s.maxMana}`, b);
 }
 const TREE = () => SKILL_LIST.filter((s) => s.sp > 0).sort((a, b) => a.level - b.level);
-export function openLearn(player, page) {
-  const d = getData(player), list = TREE(), per = 7, pages = Math.ceil(list.length / per);
+// 8.31: são mais de 180 habilidades para aprender; a tela inicial separa por elemento/tipo (cada grupo continua por nível)
+const LEARN_GROUPS = [
+  ["now", "Posso aprender agora", "menu_skills", null],
+  ["fire", "Fogo", "skill_fireball", ["fire"]], ["ice", "Água e gelo", "skill_ice_lance", ["water", "ice", "green"]], ["bolt", "Raio", "skill_lightning", ["lightning", "bolt"]],
+  ["wind", "Vento", "skill_mg_wind_gust", ["wind"]], ["earth", "Terra", "skill_mg_earth_wall", ["earth"]], ["light", "Luz e cura", "skill_heal", ["light", "holy", "gold", "heal"]],
+  ["dark", "Trevas, sangue e vazio", "skill_mg_dark_cube", ["shadow", "void", "blood"]], ["fight", "Artes de luta e combate", "skill_bw_aura_slash", null], ["arcane", "Arcano e utilidade", "skill_mg_reinforcement", null], ["passive", "Passivas", "skill_bw_battlewill", null],
+];
+const learnGroupOf = (k) => k.type === "passive" ? "passive" : k.art || k.cat === "Combate" || k.element === "physical" ? "fight" : LEARN_GROUPS.find((g) => g[3]?.includes(k.element))?.[0] ?? "arcane";
+const learnSel = new Map();   // jogador -> grupo aberto
+const learnList = (d, g) => { const t = TREE(); return !g ? t : g === "now" ? t.filter((k) => !canLearn(d, k)) : t.filter((k) => learnGroupOf(k) === g); };
+export function openLearnHub(player) {
+  const d = getData(player), all = TREE(), own = all.filter((k) => hasSkill(d, k.id)).length;
+  const b = LEARN_GROUPS.map(([id, name, icon]) => {
+    const l = learnList(d, id), free = id === "now" ? l.length : l.filter((k) => !canLearn(d, k)).length, got = l.filter((k) => hasSkill(d, k.id)).length;
+    return { n: l.length, text: `§l${name}§r\n${id === "now" ? `§2${free} habilidade${free === 1 ? "" : "s"}` : `§8${got}/${l.length} aprendidas${free ? ` §8· §2${free} disponíve${free === 1 ? "l" : "is"}` : ""}`}`, icon, run: () => openLearn(player, 0, id) };
+  }).filter((x) => x.n > 0);
+  b.push({ text: "§lVer tudo por nível§r\n§8lista completa", icon: "menu_skills", run: () => openLearn(player, 0, "") });
+  b.push(back(() => openSkills(player)));
+  menu(player, "§l§bAPRENDER", `§a§l[Grande Sábio]§r §fEscolha um elemento ou tipo.\n§bPontos: ${d.skillPoints}   §7Aprendidas: ${own}/${all.length}\n§7Tomos Mágicos e o Manual de Espírito de Luta também ensinam, sem gastar pontos.`, b, "sage");
+}
+export function openLearn(player, page = 0, group) {
+  if (group !== undefined) learnSel.set(player.id, group);
+  const g = learnSel.get(player.id) ?? "";
+  const d = getData(player), list = learnList(d, g), per = 7, pages = Math.max(1, Math.ceil(list.length / per)); page = Math.min(page, pages - 1);
+  const gname = LEARN_GROUPS.find((x) => x[0] === g)?.[1];
   const slice = list.slice(page * per, page * per + per);
   const b = slice.map((sk) => {
     const why = canLearn(d, sk);
@@ -167,8 +190,8 @@ export function openLearn(player, page) {
   });
   if (page > 0) b.push({ text: "« Página anterior", run: () => openLearn(player, page - 1) });
   if (page < pages - 1) b.push({ text: "Próxima página »", run: () => openLearn(player, page + 1) });
-  b.push(back(() => openSkills(player)));
-  menu(player, "§l§bAPRENDER", `§a§l[Grande Sábio]§r §fHabilidades que você pode adquirir com pontos.\n§bPontos: ${d.skillPoints}   §7Página ${page + 1}/${pages}`, b, "sage");   // Grande Sábio animado (fixo, não pelo estágio)
+  b.push(back(() => openLearnHub(player)));
+  menu(player, "§l§bAPRENDER", `§a§l[Grande Sábio]§r §f${gname ? `${gname}.` : "Habilidades que você pode adquirir com pontos."}${list.length ? "" : "\n§7Nada aqui por enquanto: suba de nível, junte pontos ou use um tomo."}\n§bPontos: ${d.skillPoints}   §7Página ${page + 1}/${pages}`, b, "sage");   // Grande Sábio animado (fixo, não pelo estágio)
 }
 /** ficha da habilidade no formato do Sábio. onBack opcional (padrão: lista de aprender na página `page`) */
 export function openSkillDetail(player, id, page = 0, onBack) {

@@ -278,6 +278,32 @@
      ]
     }
    ]
+  },
+  {
+   "rolls": 1,
+   "entries": [
+    {
+     "type": "item",
+     "name": "etheria:magic_tome_basic",
+     "weight": 6
+    },
+    {
+     "type": "item",
+     "name": "etheria:magic_tome_adv",
+     "weight": 2
+    },
+    {
+     "type": "item",
+     "name": "etheria:battlewill_manual",
+     "weight": 4
+    }
+   ],
+   "conditions": [
+    {
+     "condition": "random_chance",
+     "chance": 0.17
+    }
+   ]
   }
  ]
 }

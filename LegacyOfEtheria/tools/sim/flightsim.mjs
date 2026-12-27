@@ -6,7 +6,7 @@
 // Variantes de física (incertezas do jogo real): A = gravidade antes de mover, queda lenta sempre 0,01, getVelocity pós-arrasto (é o que o
 // controlador antigo supõe); B = ordem do Java (move, depois gravidade; queda lenta só caindo; getVelocity = deslocamento). Atraso 1-2 ticks,
 // com "tremida" (pacotes atrasados aleatórios, semente fixa).
-import { cpSync, rmSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path"; import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
 const here = dirname(fileURLToPath(import.meta.url));
@@ -157,6 +157,9 @@ function prepare(name, fromGit) {
     for (const f of ["systems/flight.js", "systems/superflight.js", "config.js"]) {
       try { writeFileSync(join(dst, f), execFileSync("git", ["show", `${rev}:LegacyOfEtheria/LegacyOfEtheria_BP/scripts/${f}`], { cwd: ROOT, maxBuffer: 1 << 26 })); } catch (e) { console.log("sem git para " + f + ": " + e.message); }
     }
+  }
+  if (fromGit) {   // a config antiga não tem as constantes criadas depois dela: o que faltar vem da atual (exportação local tem prioridade sobre export *)
+    cpSync(join(SCRIPTS, "config.js"), join(dst, "config_new.js")); writeFileSync(join(dst, "config.js"), readFileSync(join(dst, "config.js"), "utf8") + '\nexport * from "./config_new.js";\n');
   }
   return dst;
 }

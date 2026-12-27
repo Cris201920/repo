@@ -1,3 +1,4 @@
+import { TOMES } from "../data/tomes.js";
 import { sageText } from "./voice.js";
 // systems/protect.js - PROTEÇÃO DE ITENS IMPORTANTES: o que o jogador não pode perder ao morrer.
 //
@@ -17,7 +18,7 @@ import { GreatSageLogger as Log } from "../core/logger.js";
 
 const SWEEP_TICKS = 10, RESTORE_DELAY = 40;
 const LOCKED = new Set(["etheria:sage_book", "etheria:skill_tome"]);
-const KEEP_IDS = new Set(["etheria:xp_scroll", "etheria:skill_scroll", "etheria:coin_pouch", "etheria:iron_blade", "etheria:evolution_core"]);
+const KEEP_IDS = new Set([...TOMES.map((t) => t.id), "etheria:xp_scroll", "etheria:skill_scroll", "etheria:coin_pouch", "etheria:iron_blade", "etheria:evolution_core"]);
 const KEEP_KINDS = new Set(["artifact", "quest", "accessory"]);
 const KEEP_MATERIAL_RARITY = new Set(["epic", "legendary", "mythic", "divine"]);
 

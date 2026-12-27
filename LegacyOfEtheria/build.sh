@@ -10,6 +10,7 @@ python3 tools/fill_missing_textures.py || true
 python3 tools/guia_assets.py || echo "AVISO: tools/guia_assets.py falhou - corpos 3D das magias do guia não foram regerados"
 python3 tools/tensura_spells.py || echo "AVISO: tools/tensura_spells.py falhou - magias do Tensura sem item na hotbar"
 python3 tools/guia_icons.py || echo "AVISO: tools/guia_icons.py falhou - magias e artes do guia sem ícone próprio"
+python3 tools/tomes.py || echo "AVISO: tools/tomes.py falhou - tomos ficam como estavam"
 # dragões verdadeiros (Veldora, Velgrynd, Velzard, Veldanava): modelos/texturas/animações desenhados por código (prefixo etheria_ref_)
 python3 tools/dragons_ref.py || echo "AVISO: tools/dragons_ref.py falhou - dragões verdadeiros ficam como estavam"
 SAGEUI=""

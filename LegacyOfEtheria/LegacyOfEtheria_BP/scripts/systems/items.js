@@ -36,7 +36,8 @@ export function buildLore(inf, forge = 0) {
   if (inf.onHit) lines.push(`§6Habilidade: ${inf.onHit.name ?? inf.onHit.kind}`);
   if (inf.caster) lines.push("§bUse para lançar a habilidade equipada");
   if (inf.ranged) lines.push("§bUse para disparar");
-  if (inf.use) lines.push("§eUse para consumir");
+  if (inf.use?.tome) lines.push(`§f${inf.desc}`, "§7Ensina uma sorteada que você ainda não tem", "§eUse para ler");
+  else if (inf.use) lines.push("§eUse para consumir");
   if (inf.set) { const sd = SET_DEFS[inf.set]; lines.push(`§dConjunto: ${sd?.name ?? inf.set}`); if (sd) { for (const n of [2, 3, 4]) if (sd.b[n]) lines.push(`§8(${n}) ${sd.b[n].text}`); if (sd.ptext) lines.push(`§6${sd.ptext}`); } }
   if (inf.kind === "weapon" || inf.kind === "armor" || inf.kind === "accessory") lines.push(`§8Forja +${forge}`);
   return lines;

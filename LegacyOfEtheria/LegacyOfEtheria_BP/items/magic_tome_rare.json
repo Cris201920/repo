@@ -1,0 +1,23 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:magic_tome_rare",
+   "menu_category": {
+    "category": "items"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_magic_tome_rare"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§5Tomo Mágico Raro§r\n§7Use para aprender uma magia"
+   },
+   "minecraft:max_stack_size": 16,
+   "minecraft:glint": true
+  }
+ }
+}

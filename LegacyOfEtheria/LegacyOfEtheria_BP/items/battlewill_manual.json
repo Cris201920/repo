@@ -1,0 +1,23 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:battlewill_manual",
+   "menu_category": {
+    "category": "items"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_battlewill_manual"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§6Manual de Espírito de Luta§r\n§7Use para aprender uma arte"
+   },
+   "minecraft:max_stack_size": 16,
+   "minecraft:glint": false
+  }
+ }
+}

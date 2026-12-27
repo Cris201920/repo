@@ -10,6 +10,7 @@ import { weaponUse, cycleSlot } from "./skills.js";
 import { useSigil } from "./bosses.js";
 import { nameOf } from "./items.js";
 import { fx } from "./fx.js";
+import { readTome } from "./tomes.js";   // 8.31: Tomos Mágicos e Manual de Espírito de Luta
 import { openMain, openQuickCast, openRacePick } from "./ui/menus.js";
 
 /** Consome 1 unidade do item e aplica seu efeito. Retorna {ok,msg}. */
@@ -17,6 +18,7 @@ export function applyConsumable(player, id) {
   const inf = ITEMS[id], d = getData(player), s = getStats(player);
   if (!inf?.use) return { ok: false, msg: "Esse item não pode ser usado." };
   const u = inf.use;
+  if (u.tome) return readTome(player, id);
   if (u.hp) { try { const h = player.getComponent("minecraft:health"); if (h.currentValue >= h.effectiveMax && !u.mana && !u.stamina) return { ok: false, msg: "Sua vida já está cheia." }; } catch { /* ignore */ } }
   if (!removeItem(player, id, 1)) return { ok: false, msg: "Você não tem esse item." };
   if (u.hp) { heal(player, u.hp); fx(player.dimension, player.location, "heal", player); }

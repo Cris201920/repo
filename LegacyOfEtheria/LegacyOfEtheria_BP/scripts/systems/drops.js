@@ -15,6 +15,7 @@ import { checkAchievements } from "./achievements.js";
 import { updateRanking } from "./ranking.js";
 import { nameOf, ensureLore } from "./items.js";
 import { fx } from "./fx.js";
+import { bossTome } from "./tomes.js";
 import { gearKill } from "./gearevo.js";   // 8.31: EP do equipamento
 
 function drop(dim, loc, id, n) {
@@ -86,6 +87,7 @@ function onBossDie(def, loc, dim, killer) {
     d.coins += coins; try { gearKill(p, def.type ?? "", MOBS[def.type]?.hp ?? def.hp ?? 5000); } catch { /* ignore */ }
     const got = [];
     for (const [id, min, max, pr] of loot) if (chance(pr)) { const n = randInt(min, max); drop(p.dimension, p.location, id, n); got.push(`${n}x ${nameOf(id)}`); }
+    try { const tm = bossTome(MOBS[def.type]?.hp ?? def.hp ?? 2000); if (tm) { drop(p.dimension, p.location, tm, 1); got.push(`1x ${nameOf(tm)}`); } } catch { /* ignore */ }
     say(p, `${def.color}§l[${def.name} derrotado!]§r §7+${Math.floor(def.xp * (1 + s.xpPct / 100))} XP, +${coins} moedas${got.length ? "\n§7Loot: " + got.join("§7, ") : ""}`);
     toast(p, `${def.color}§l${def.name}`, "§7foi derrotado!");
     playSound(p, SOUNDS.levelup, 1, 0.6);
