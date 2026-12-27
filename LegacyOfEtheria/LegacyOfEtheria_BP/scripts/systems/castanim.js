@@ -13,6 +13,7 @@ const KIND = {
   cone: "slash", execute: "slash", combo: "slash", improvise: "slash",
   dash: "dash", teleport: "dash",
   devour: "devour", feast: "devour",
+  barrage: "projectile", petals: "slash", zone: "target", control: "target", hex: "aoe", wall: "support", convert: "support", float: "support", glide: "dash", gate: "summon",   // 8.31
   summon: "summon", creation: "summon", creator_forge: "summon",
 };
 const play = (p, id, blend = 0.2) => playAnim(p, `animation.etheria.cast.${id}`, { channel: "etheria_cast", blendOut: blend });   // 6.58: repetível

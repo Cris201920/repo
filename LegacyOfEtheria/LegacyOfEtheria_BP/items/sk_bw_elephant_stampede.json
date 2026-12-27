@@ -1,0 +1,26 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:sk_bw_elephant_stampede",
+   "menu_category": {
+    "category": "none"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_sk_bw_elephant_stampede"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§5Estouro de Elefante"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:cooldown": {
+    "category": "etheria_cd_bw_elephant_stampede",
+    "duration": 0.05
+   }
+  }
+ }
+}

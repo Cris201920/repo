@@ -24,7 +24,7 @@ const safe = (fn) => { try { fn(); } catch { /* efeitos nunca derrubam a habilid
 
 // ------------------------------------------------------------------ quais habilidades têm formação
 const derived = new Map();
-const HANDED = new Set(["projectile", "beam", "chain", "target_aoe"]);   // a magia sai da mão do conjurador
+const HANDED = new Set(["projectile", "beam", "chain", "target_aoe", "barrage", "control"]);   // a magia sai da mão do conjurador
 /** Coreografia derivada da receita visual existente (cast = formação, travel = liberação, impact = chegada) + núcleo voando nos projéteis. */
 function derive(sk) {
   let ch = derived.get(sk.id); if (ch) return ch;
@@ -180,7 +180,7 @@ export function runStaged(player, sk, spec, io) {
       const f = mk(i);
       if (i === 0) f.v0 = { pos: f.feet, from: f.head, to: add(f.head, f.dir, 6), at: add(f.head, f.dir, 6), dir: f.dir, tier, sk };
       ch.form?.(c, f);
-      if (tq) { if (i === 0) tsmCast(tq, f.feet, spec.hand ? f.hand : undefined, n / 20, f.dir); }
+      if (tq) { if (i === 0) { tsmCast(tq, f.feet, spec.hand ? f.hand : undefined, n / 20, f.dir); if (tq.G) tsmTelegraph(tq, ex.self ? f.feet : (aim(ex.range ?? 24) ?? f.feet), n + 10); } }   // 8.31: zonas e rajadas grandes também avisam a área
       else if (!hq) chargeFrame(c, sk, f);   // 6.82: carga com a identidade do elemento
       else if (i === 0) {
         hqCast(hq, f.feet, spec.hand ? f.hand : { x: f.feet.x, y: f.feet.y + 1.2, z: f.feet.z }, n / 20, f.dir);   // 9.x: círculo + convergência numa só vez

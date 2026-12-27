@@ -33,6 +33,8 @@ export const STAGE_RULES = {
   barrier: { windup: 7 },
   heal: { windup: 6 },
   summon: { windup: 12 },
+  // 8.31 (systems/guiakinds.js)
+  zone: { windup: 9 }, barrage: { windup: 7 }, hex: { windup: 7 }, wall: { windup: 6 }, control: { windup: 14 }, gate: { windup: 8 },
 };
 
 // aparência por elemento (para magias sem coreografia própria)

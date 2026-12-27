@@ -2,4 +2,6 @@
 // crie data/skillmods/<nome>.js no formato de angelic.js e acrescente aqui. O registro em data/skills.js valida e rejeita entradas inválidas.
 import angelic from "./angelic.js";
 import tensura from "./tensura.js";   // 10.x: magias do Tensura que faltavam
-export const SKILL_MODULES = [angelic, tensura];
+import guia from "./guia.js";         // 8.31: magias aspectuais e espirituais do guia
+import artes from "./artes.js";       // 8.31: artes de luta (gastam stamina)
+export const SKILL_MODULES = [angelic, tensura, guia, artes];

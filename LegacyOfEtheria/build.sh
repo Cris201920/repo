@@ -7,7 +7,9 @@ cd "$(dirname "$0")" && mkdir -p dist && rm -f dist/*.mcaddon dist/*.mcpack
 # só cria o que falta — se os originais estiverem na pasta, eles ganham
 python3 tools/fill_missing_textures.py || true
 # 10.x: itens/ícones/traduções das magias do Tensura (data/skillmods/tensura.js); idempotente
+python3 tools/guia_assets.py || echo "AVISO: tools/guia_assets.py falhou - corpos 3D das magias do guia não foram regerados"
 python3 tools/tensura_spells.py || echo "AVISO: tools/tensura_spells.py falhou - magias do Tensura sem item na hotbar"
+python3 tools/guia_icons.py || echo "AVISO: tools/guia_icons.py falhou - magias e artes do guia sem ícone próprio"
 # dragões verdadeiros (Veldora, Velgrynd, Velzard, Veldanava): modelos/texturas/animações desenhados por código (prefixo etheria_ref_)
 python3 tools/dragons_ref.py || echo "AVISO: tools/dragons_ref.py falhou - dragões verdadeiros ficam como estavam"
 SAGEUI=""

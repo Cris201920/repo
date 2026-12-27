@@ -17,6 +17,8 @@ const PROJ = { fire: "fire_ball", lightning: "lightning_sphere", bolt: "yellow_l
 const DOME = { fire: "flame_orb", lightning: "lightning_sphere", bolt: "yellow_lightning", ice: "aura_blue", water: "aura_blue", wind: "wind_sphere", earth: "heat_sphere",
   light: "solar_grenade", holy: "solar_grenade", gold: "solar_grenade", shadow: "gravity_sphere", void: "gravity_sphere", blood: "aura_red", arcane: "aura_purple", green: "aura_yellow", physical: "aura_yellow" };
 const BLADE = { wind: "wind_blade", water: "water_blade", ice: "water_blade", green: "poison_blade", blood: "poison_blade", void: "dimension_cut", shadow: "dimension_cut", arcane: "space_cut" };
+/** 8.31: corpo próprio por magia: null = sem o corpo genérico do elemento (a magia tem o dela em systems/guiafx.js) */
+export const BODY = {};
 const FLY = new Set(["projectile", "chain", "beam", "mark", "steal"]);
 const AREA = new Set(["aoe_self", "target_aoe", "field", "storm"]);
 const SLASH = new Set(["cone", "execute", "combo", "wave"]);
@@ -45,9 +47,10 @@ export function dome(dim, name, at, radius, hold = 6) {
 /** chamado por playSkillFx com o mesmo v (from/to/at/dir) e o mesmo instante de impacto (hitT) */
 export function spellBody(c, v, sk, hitT) {
   if (!c || c.k <= 0 || !c.dim) return;
+  if (sk?.id in BODY && BODY[sk.id] === null) return;   // 8.31: a magia tem corpo próprio (systems/guiafx.js)
   const kind = sk?.exec?.kind, el = sk?.element ?? "arcane", big = BIG(sk), dim = c.dim;
   if (FLY.has(kind)) {
-    const name = big && el === "fire" ? "hell_flare" : PROJ[el] ?? "aura_purple";
+    const name = BODY[sk.id] ?? (big && el === "fire") ? BODY[sk.id] ?? "hell_flare" : PROJ[el] ?? "aura_purple";
     const a = v.from, b = v.to, n = Math.max(2, hitT), d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, L = Math.hypot(d.x, d.y, d.z) || 1;
     const dir = { x: d.x / L, y: d.y / L, z: d.z / L }, rot = yawPitch(dir), sz = (big ? 2.2 : 1.3) * (VFX[name].kind === "shell" ? 1 : 1.4) * (c.sz ?? 1);
     const e = spawn(dim, name, a, sz, dir); if (!e) return;

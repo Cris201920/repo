@@ -51,7 +51,7 @@ export const BYID_RES = [[/grav/, ["gravity"]], [/solar|sun|light_/, ["light"]],
   [/curse|necro|undead|dark/, ["dark"]], [/black_lightning|black_thunder/, ["electricity", "dark"]], [/black_flame|hellflame|hellfire/, ["fire", "dark"]], [/pierc|spear|lance|arrow|shot/, null]];
 // debuff do addon -> tipos que encurtam (resistência) ou impedem (anulação) o efeito
 export const DEBUFF_RES = { poison: ["poison"], paralyze: ["paralysis"], stun: ["paralysis"], burn: ["fire", "heat"], chill: ["cold", "thermal"], degenerate: ["corrosion"], bleed: ["abnormal", "pierce"],
-  weak: ["abnormal"], fear: ["abnormal", "spiritual"], sloth: ["abnormal"], mark: [], curse: ["abnormal", "dark"], sleep: ["abnormal", "paralysis"], confuse: ["abnormal"], blind: ["abnormal"] };
+  weak: ["abnormal"], fear: ["abnormal", "spiritual"], sloth: ["abnormal"], mark: [], curse: ["abnormal", "dark"], sleep: ["abnormal", "paralysis"], confuse: ["abnormal"], blind: ["abnormal"], corrosion: ["corrosion"], silence: ["abnormal"], burden: ["gravity"] };
 // habilidade de criatura/chefe -> tipos (o golpe comum continua físico)
 export const MOB_RES = [
   [/veldora|storm|tempest|thunder|lightning|bolt/, ["electricity", "wind"]], [/velzard|frost|ice|gelo|snow|stray/, ["cold"]], [/velgrynd|flame|fire|ifrit|salamander|ember|carmim|blaze|magma/, ["fire", "heat"]],

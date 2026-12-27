@@ -75,6 +75,7 @@ import { startCreator } from "./systems/creator.js";
 import { startChronoa } from "./systems/chronoa.js";
 import { updateRanking } from "./systems/ranking.js";
 import "./systems/skillkinds.js";
+import "./systems/guiakinds.js";   // 8.31: executores das magias e artes do guia
 import { startVoice, sageSay, dropVoice, sageCfg, sageText } from "./systems/voice.js";
 import { startDiscovery, grantStarter } from "./systems/discovery.js";
 import { startArmorFx } from "./systems/armorfx.js";

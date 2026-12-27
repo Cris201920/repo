@@ -604,7 +604,7 @@ function grandBase(h, at, g, R) {
 }
 
 /** impactos próprios em grande escala (além da assinatura): forma fiel ao anime, tamanho do anime */
-const GRAND_IMP = {
+export const GRAND_IMP = {
   hellflame(h, at, g, R) {      // Hell Flare: barreira em CÚPULA que prende a área e se enche de chamas rubras; pilar de fogo rompe o topo até o céu
     const F = h.F;
     bigDome(h, g, R, [F.main, F.sec], { ...FIRE, ps: 0.2, n: 50, ys: 1.3, life: 1.8, a: 0.5 });
@@ -747,6 +747,9 @@ const P_ICE = { hot: rgb(0.92, 0.98, 1), main: rgb(0.45, 0.8, 1), sec: rgb(0.2, 
 const P_EARTH = { hot: rgb(1, 0.85, 0.55), main: rgb(0.75, 0.5, 0.25), sec: rgb(0.45, 0.3, 0.15), dark: rgb(0.25, 0.2, 0.15) };
 const P_WIND = { hot: rgb(0.88, 1, 0.92), main: rgb(0.45, 0.95, 0.65), sec: rgb(0.2, 0.7, 0.45), dark: rgb(0.6, 0.75, 0.7) };
 const P_STORM = { hot: rgb(1, 1, 0.85), main: rgb(0.65, 0.6, 1), sec: rgb(0.35, 0.3, 0.9), dark: rgb(0.06, 0.06, 0.1) };
+/** 8.31: peças para as magias do guia (systems/guiafx.js), que registram suas assinaturas em SIG/GRAND_IMP */
+export const KIT = { tE, C2, V, up, rnd, clamp, lerpP, ringPlane, FIRE, SMOKE, BF, EXPL, flash, boom, sparks, shockRing, blackPillar, bigSeal, bigDome, skyColumn, bigWaves, bigMeteor, cloudCeiling, screenFx, groundOf, sealOf, S_, T, TC, TS, gsz,
+  PALS: { BLACK: P_BLACK, HELL: P_HELL, SPACE: P_SPACE, GRAV: P_GRAV, WATER: P_WATER, SAKURA: P_SAKURA, MIST: P_MIST, HOLY: P_HOLY, LUNAR: P_LUNAR, BARRIER: P_BARRIER, DEMON: P_DEMON, ICE: P_ICE, EARTH: P_EARTH, WIND: P_WIND, STORM: P_STORM } };
 const keep = (o) => ({ ...o, keepImp: true });   // mantém o fenômeno do elemento da camada HQ (raios, luz)
 const simpleSig = (pal, castFx, resFx) => ({ pal, cast: castFx, imp() { /* GRAND_IMP */ }, res: resFx });
 const gsmFlare = simpleSig(P_HELL, (h, feet) => tE(h, "ring", up(feet, 0.07), { ...C2(h.F.hot, h.F.main, 0.7), life: 1, stag: 0.4, s0: 1, s1: 4 * h.S, t1: T.heatring }, 3),
@@ -804,8 +807,9 @@ export function tsmCtx(c, sk, ml = 0) {
   const fam = famOf(sk), tier = tierOf(sk);
   if (c.p?.id && !c.pid) c.pid = c.p.id;
   tsmStats.casts++;
-  return { c, sk, sig, fam, tier, F: { ...(FAMS[fam] ?? FAMS.arcane), ...(sig.pal ?? {}) }, S: SIZE[tier] * (1 + 0.035 * clamp(ml, 0, 10)), R: Math.max(1.4, sk.exec?.radius ?? 2.5),
-    k, D: k, lo: c.lv === "low", ml, live: [], cap: LCAP[c.lv] ?? 115, peak: 0, G: null, gk: 1 };
+  const G = sk.exec?.grand && !sk.exec.grand.gs ? sk.exec.grand : null, gk = G ? grandK(sk, ml) : 1;   // 8.31: zonas e rajadas grandes (guia)
+  return { c, sk, sig, fam, tier, F: { ...(FAMS[fam] ?? FAMS.arcane), ...(sig.pal ?? {}) }, S: SIZE[tier] * (1 + 0.035 * clamp(ml, 0, 10)), R: Math.max(1.4, (sk.exec?.radius ?? 2.5) * gk),
+    k, D: k, lo: c.lv === "low", ml, live: [], cap: (G ? GCAP : LCAP)[c.lv] ?? 115, peak: 0, G, gk };
 }
 export function tsmCast(h, feet, hand, dur = 0.35, dir) { try { h?.sig?.cast?.(h, feet, hand ?? up(feet, 1.3), dur, dir); } catch { /* efeitos nunca derrubam a habilidade */ } }
 export function tsmAct(h, v) { try { h?.sig?.act?.(h, v); } catch { /* ignore */ } }

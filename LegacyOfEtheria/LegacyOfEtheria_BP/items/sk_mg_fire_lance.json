@@ -1,0 +1,26 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:sk_mg_fire_lance",
+   "menu_category": {
+    "category": "none"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_sk_mg_fire_lance"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§9Lança de Fogo"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:cooldown": {
+    "category": "etheria_cd_mg_fire_lance",
+    "duration": 0.05
+   }
+  }
+ }
+}

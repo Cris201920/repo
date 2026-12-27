@@ -1,0 +1,27 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:sk_bw_ogre_cannon",
+   "menu_category": {
+    "category": "none"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_sk_bw_ogre_cannon"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§6Canhão-Espada Ogro"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:cooldown": {
+    "category": "etheria_cd_bw_ogre_cannon",
+    "duration": 0.05
+   },
+   "minecraft:glint": true
+  }
+ }
+}

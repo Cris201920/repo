@@ -1,6 +1,8 @@
 // systems/skillkinds.js - Executores do Skill Pack: link, sense, bind, wave, storm, field, improvise, mark, steal, feast, combo, execute
 // + pós-efeitos genéricos (buffSelf, buffAllies, invisible, cleanse, heal em buff, summon+buff).
 import { system } from "@minecraft/server";
+import { inShade } from "./shade.js";
+import { BODY } from "./spellvfx.js";   // 8.31: null = a magia tem corpo 3D próprio (sem os fios genéricos)
 import { registerExec, registerPost, helpers, castSkill, cdLeft, hasSkill } from "./skills.js";
 import { SKILLS } from "../data/skills.js";
 import { LOOK } from "../data/fxpack.js";
@@ -65,15 +67,17 @@ registerExec("sense", (player, sk) => {
 registerExec("bind", (player, sk, s) => {
   const { aim, around, hitOne, mark, push } = H(), ex = sk.exec, a = aim(player, ex.range), L = look(sk), c = ctx(player);
   mark(a.head, a.point);
-  const list = around(player.dimension, a.point, ex.radius, player);
+  let list = around(player.dimension, a.point, ex.radius, player);
   if (!list.length) return "Nenhum inimigo na área.";
+  if (ex.shade) { list = list.filter(inShade); if (!list.length) return "O alvo não está na sombra."; }   // 8.31: Prisão Sombria
+  if (ex.single) list = list.slice(0, 1);   // 8.31: Prisão de Terra: um único alvo
   for (const e of list) { hitOne(player, e, sk, s, 0.6); push(e, a.point, 0.4, 0.1, true); }
   every(5, Math.ceil(ex.sec * 4), () => {
     for (const e of list) {
       if (!live(e)) continue;
       const p = e.location;
-      streak(c, { x: p.x, y: p.y, z: p.z }, { x: p.x + (Math.random() - 0.5) * 0.6, y: p.y + 2.2, z: p.z + (Math.random() - 0.5) * 0.6 }, { col: L.A, w: 0.05, life: 0.3, tile: T.line });
-      skillPart(c, sk, "bind", { at: p, pos: p, key: e.id });   // partículas portadas (fios etc.) em cada prisioneiro
+      if (BODY[sk.id] !== null) streak(c, { x: p.x, y: p.y, z: p.z }, { x: p.x + (Math.random() - 0.5) * 0.6, y: p.y + 2.2, z: p.z + (Math.random() - 0.5) * 0.6 }, { col: L.A, w: 0.05, life: 0.3, tile: T.line });
+      if (BODY[sk.id] !== null) skillPart(c, sk, "bind", { at: p, pos: p, key: e.id });   // partículas portadas (fios etc.) em cada prisioneiro
       try { e.applyKnockback(0, 0, 0, 0); } catch { /* ignore */ }
     }
   });
@@ -154,7 +158,7 @@ registerExec("field", (player, sk, s) => {
 // ------------------------------------------------------------------ improvise: lança uma habilidade conhecida aleatória (grátis)
 registerExec("improvise", (player, sk) => {
   const d = getData(player), s = getStats(player);
-  const pool = d.unlockedSkills.filter((id) => { const k = SKILLS[id]; return k && k.type === "active" && id !== sk.id && !["improvise", "buff", "barrier", "summon", "devour", "heal", "teleport", "sense", "mark", "feast"].includes(k.exec.kind) && cdLeft(player, id) <= 0; });
+  const pool = d.unlockedSkills.filter((id) => { const k = SKILLS[id]; return k && k.type === "active" && id !== sk.id && !["improvise", "buff", "barrier", "summon", "devour", "heal", "teleport", "sense", "mark", "feast", "wall", "glide", "float", "convert", "gate", "control"].includes(k.exec.kind) && cdLeft(player, id) <= 0; });
   if (!pool.length) return "Nenhuma habilidade ofensiva disponível para improvisar.";
   const id = pick(pool), k = SKILLS[id];
   const r = castSkill(player, id, { free: true });   // improvisação: o custo é o da própria habilidade de improviso

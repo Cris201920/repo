@@ -1,0 +1,2 @@
+// gerado por tools/guia_assets.py: corpos 3D das magias do guia (nome: quadriláteros)
+export const GFX = {"spikes_rock": 270, "spikes_mud": 306, "spikes_ice": 270, "spikes_magma": 198, "big_rock": 155, "big_ice": 155, "lance_fire": 36, "lance_thunder": 36, "lance_light": 36, "lance_ice": 36, "lance_stone": 36, "hand_mud": 335, "hand_ghost": 335, "wall_earth": 270, "wall_ice": 435, "dark_cube": 18, "portal": 452, "cage_rock": 351, "tendril": 384, "funnel_wind": 864, "funnel_sand": 864, "aura_gold": 348, "aura_dark": 348};

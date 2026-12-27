@@ -16,6 +16,14 @@ export const PRESETS = {
   degenerate: { name: "Degeneração", debuff: true, dot: 2.5, vanilla: [["wither", 0]] },
   mark:   { name: "Marcado", debuff: true, vanilla: [["glowing", 0], ["weakness", 0]] },
   fear:   { name: "Medo", debuff: true, vanilla: [["slowness", 2], ["nausea", 0]] },
+  // 8.31: efeitos das magias do guia. wobble = passos trocados · heavy = puxado para o chão · vuln = recebe mais dano
+  corrosion: { name: "Corrosão", debuff: true, dot: 2, vuln: 1.15, stats: { defense: -8 } },
+  curse:  { name: "Maldição", debuff: true, dot: 2, vanilla: [["weakness", 1], ["mining_fatigue", 0]] },
+  sleep:  { name: "Sono", debuff: true, vanilla: [["slowness", 6], ["weakness", 3], ["blindness", 0]] },
+  confuse: { name: "Confusão", debuff: true, wobble: true, vanilla: [["nausea", 0], ["weakness", 1]] },
+  blind:  { name: "Cegueira", debuff: true, vanilla: [["blindness", 0], ["slowness", 1], ["weakness", 0]] },
+  silence: { name: "Sem Ar", debuff: true, vanilla: [["slowness", 1], ["mining_fatigue", 1]] },
+  burden: { name: "Fardo", debuff: true, heavy: true, vanilla: [["slowness", 4], ["mining_fatigue", 1]] },
   sloth:  { name: "Letargia", debuff: true, vanilla: [["slowness", 3], ["mining_fatigue", 1], ["weakness", 1]] },
 };
 const NAMES = { barrier: "Barreira", divine_shield: "Escudo Divino", war_cry: "Grito de Guerra", arcane_surge: "Surto Arcano", berserk_rage: "Fúria" };
@@ -33,7 +41,7 @@ export function addBuff(entity, id, seconds, o = {}) {
   const p = PRESETS[id] ?? {};
   const b = {
     id, name: o.name ?? p.name ?? NAMES[id] ?? id, until: system.currentTick + Math.floor(seconds * 20),
-    stats: o.stats, debuff: o.debuff ?? p.debuff ?? false, dot: o.dot ?? p.dot, src: o.src, vanilla: o.vanilla ?? p.vanilla,
+    stats: o.stats ?? p.stats, debuff: o.debuff ?? p.debuff ?? false, dot: o.dot ?? p.dot, src: o.src, vanilla: o.vanilla ?? p.vanilla,
   };
   rec.buffs.set(id, b);
   for (const [vid, amp] of b.vanilla ?? []) {
@@ -44,6 +52,17 @@ export function addBuff(entity, id, seconds, o = {}) {
 export function hasBuff(entity, id) {
   const r = store.get(entity.id); const b = r?.buffs.get(id);
   return !!b && b.until > system.currentTick;
+}
+/** 8.31: multiplicador de dano recebido pelos efeitos ativos (Corrosão) */
+export function vulnOf(entity) {
+  const r = store.get(entity?.id); if (!r) return 1; const now = system.currentTick; let k = 1;
+  for (const b of r.buffs.values()) { const v = PRESETS[b.id]?.vuln; if (v && b.until > now) k *= v; } return k;
+}
+/** 8.31: entidades com um efeito que tenha a marca pedida (ex.: "heavy") */
+export function withFlag(flag) {
+  const now = system.currentTick, out = [];
+  for (const r of store.values()) for (const b of r.buffs.values()) if (PRESETS[b.id]?.[flag] && b.until > now) { out.push(r.entity); break; }
+  return out;
 }
 export function getBuffStats(entity) {
   const r = store.get(entity.id); const out = {};
@@ -65,7 +84,7 @@ export function clearBuffs(entityId) { store.delete(entityId); }
 export function clearDebuffs(entity) {
   const r = store.get(entity.id);
   if (r) for (const [id, b] of r.buffs) if (b.debuff) { for (const [vid] of b.vanilla ?? []) { try { entity.removeEffect(vid); } catch { /* ignore */ } } r.buffs.delete(id); }
-  for (const vid of ["poison", "wither", "weakness", "slowness", "nausea", "mining_fatigue"]) { try { entity.removeEffect(vid); } catch { /* ignore */ } }
+  for (const vid of ["poison", "wither", "weakness", "slowness", "nausea", "mining_fatigue", "blindness"]) { try { entity.removeEffect(vid); } catch { /* ignore */ } }
   try { entity.extinguishFire(); } catch { /* ignore */ }
 }
 
@@ -76,6 +95,7 @@ export function tickEffects() {
     if (!isValid(rec.entity)) { store.delete(id); continue; }
     for (const [bid, b] of rec.buffs) {
       if (b.until <= now) { rec.buffs.delete(bid); continue; }
+      if (PRESETS[bid]?.wobble) { try { const a = Math.random() * 6.283; rec.entity.applyKnockback(Math.cos(a), Math.sin(a), 0.4, 0); } catch { /* ignore */ } }   // 8.31: passos trocados
       if (b.dot) {
         try {
           const opts = { cause: "magic" };

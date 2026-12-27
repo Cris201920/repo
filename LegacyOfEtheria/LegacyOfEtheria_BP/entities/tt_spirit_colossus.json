@@ -138,6 +138,13 @@
       "etheria_ally"
      ]
     }
+   },
+   "etheria:wild": {
+    "remove": {
+     "component_groups": [
+      "etheria_ally"
+     ]
+    }
    }
   }
  }

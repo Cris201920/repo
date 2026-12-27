@@ -1,0 +1,55 @@
+// data/skillmods/artes.js - 8.31: ARTES DE LUTA (Espírito de Luta / Battlewill) do guia que faltavam. No mod elas gastam AURA; aqui gastam STAMINA (a barra do corpo).
+// Já existiam: Chama do Ogro (ogre_flame) e Soco do Leão Ruidoso (lion_roar_punch). Todas são instantâneas (golpe de corpo, sem conjuração).
+const A = (id, name, rarity, level, stamina, cd, desc, exec, o = {}) => ({ id: "bw_" + id, type: "active", cat: "Combate", name, element: o.element ?? "physical", rarity, level, mana: o.mana ?? 0, stamina, cd, desc, exec, art: true,
+  sp: { uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 6 }[rarity], req: o.req ?? [], lv: { uncommon: 1, rare: 1, epic: 2, legendary: 3, mythic: 3 }[rarity] });
+const STR = "strength";
+export default {
+  id: "artes", name: "Artes de Luta", color: "§6",
+  skills: [
+    // corpo a corpo
+    A("earthshatter_kick", "Chute Estilhaçador de Terra", "epic", 24, 30, 10, "Earthshatter Kick: pisa com força, ergue a terra ao redor (7 blocos) e lança os inimigos.",
+      { kind: "aoe_self", radius: 7, power: 2.6, stat: STR, launch: 0.6, knock: 0.7, debuff: { id: "stun", sec: 1 }, snd: "random.explode" }, { element: "earth" }),
+    A("aura_slash", "Corte de Aura", "rare", 12, 16, 4, "Aura Slash: condensa a aura na lâmina e solta um corte que voa 20 blocos.",
+      { kind: "beam", range: 20, width: 1.8, power: 1.9, stat: STR, pierce: true, snd: "mob.player.attack.sweep" }),
+    A("heavy_slash", "Corte Pesado", "epic", 20, 22, 7, "Heavy Slash: um corte descendente que parte montanhas. Curto, mas muito forte.",
+      { kind: "cone", range: 6, angle: 55, power: 3.4, stat: STR, knock: 1.4, snd: "random.anvil_land" }),
+    A("aura_sword", "Espada de Aura", "epic", 22, 30, 40, "Aura Sword: reveste a arma com aura por 30s. Todo golpe fica mais forte.",
+      { kind: "buff", sec: 30, buff: { id: "bw_aura_sword", stats: { atk: 8, strength: 6 } }, snd: "beacon.power_select" }),
+    A("five_petals", "Estocada de Cinco Pétalas", "legendary", 45, 40, 14, "Five Petals Thrust: avança e perfura cinco de dez pontos vitais; os outros cinco golpes são fintas.",
+      { kind: "petals", range: 9, hits: 5, power: 4.4, stat: "agility", debuff: { id: "bleed", sec: 6 }, snd: "mob.player.attack.sweep" }, { req: ["bw_aura_slash"] }),
+    A("eight_petals", "Lampejo de Oito Pétalas", "mythic", 62, 55, 24, "Eight Petals Flash: olhos, garganta, coração, rins, pulmões e virilha: oito cortes quase no mesmo instante.",
+      { kind: "petals", range: 11, hits: 8, power: 6.4, stat: "agility", debuff: { id: "bleed", sec: 8 }, also: [["blind", 4]], snd: "mob.player.attack.sweep" }, { req: ["bw_five_petals"] }),
+    A("ogre_guillotine", "Guilhotina da Espada de Ogro", "legendary", 40, 38, 45, "Ogre Sword Guillotine: aura de ogro cobre a arma por 15s: muito mais dano e golpes críticos pesados.",
+      { kind: "buff", sec: 15, buff: { id: "bw_ogre_guillotine", stats: { atk: 14, crit: 10, critDmg: 25 } }, snd: "mob.ravager.roar" }, { req: ["bw_aura_sword"] }),
+    // à distância
+    A("magic_bullet", "Bala Mágica", "uncommon", 5, 8, 2, "Magic Bullet: condensa a aura num disparo rápido.",
+      { kind: "barrage", shape: "aimed", range: 30, n: 1, gap: 1, speed: 2.6, strikeR: 1.4, power: 1.2, stat: STR, snd: "mob.shulker.shoot" }),
+    A("max_bullet", "Bala Mágica Máxima", "legendary", 48, 45, 18, "Maximum Magic Bullet: toda a aura num único tiro gigantesco que explode em 8 blocos.",
+      { kind: "projectile", range: 40, radius: 8, power: 4.8, stat: STR, knock: 1.2, snd: "mob.warden.sonic_boom" }, { req: ["bw_magic_bullet"] }),
+    A("ogre_cannon", "Canhão-Espada Ogro", "legendary", 42, 38, 14, "Ogre Sword Cannon: a aura vira uma lâmina gigante que atravessa tudo em 34 blocos.",
+      { kind: "beam", range: 34, width: 2.6, power: 3.9, stat: STR, pierce: true, snd: "mob.player.attack.sweep" }, { req: ["bw_aura_slash"] }),
+    A("death_march", "Dança da Marcha da Morte", "epic", 34, 36, 16, "Death March Dance: um anel de esferas de aura se forma sobre você e cada uma cai em um inimigo a 16 blocos.",
+      { kind: "barrage", shape: "seek", range: 16, radius: 16, n: 10, gap: 3, delay: 12, strikeR: 2.4, power: 3.4, stat: STR, snd: "mob.shulker.shoot" }, { req: ["bw_magic_bullet"] }),
+    A("elephant_stampede", "Estouro de Elefante", "epic", 28, 34, 13, "Elephant Stampede: um anel de esferas de aura dispara em todas as direções e atropela quem estiver no caminho.",
+      { kind: "barrage", shape: "ring", radius: 11, n: 12, gap: 0, speed: 0.9, strikeR: 2.6, power: 3.0, stat: STR, knock: 1.5, snd: "mob.ravager.stun" }, { req: ["bw_magic_bullet"] }),
+    A("eight_palms", "Oito Palmas Negras", "mythic", 58, 55, 22, "Dark Eight Palms: até oito rajadas de aura negra, uma atrás da outra, contra o que você mirar.",
+      { kind: "barrage", shape: "aimed", range: 30, n: 8, gap: 4, speed: 2.4, strikeR: 2.2, power: 6.6, stat: STR, knock: 0.3, snd: "mob.wither.shoot" }, { element: "shadow", req: ["bw_elephant_stampede"] }),
+    // utilidade
+    A("diamond_path", "Caminho do Diamante", "epic", 26, 32, 35, "Diamond Path: endurece a aura ao redor do corpo por 15s: muito menos dano físico.",
+      { kind: "buff", sec: 15, buff: { id: "bw_diamond_path", stats: { defense: 14, res_physical: 35 } }, snd: "random.anvil_use" }),
+    A("haze", "Névoa de Aura", "rare", 18, 18, 30, "Haze (Confusão): envolto em aura, você some até dos sentidos avançados por 10s e fica difícil de acertar.",
+      { kind: "buff", sec: 10, invisible: 10, hide: true, buff: { id: "bw_haze", stats: { agility: 10 } }, snd: "mob.illusion_illager.mirror_move" }),
+    A("aura_shield", "Escudo de Aura", "rare", 16, 26, 18, "Aura Shield: um escudo real de aura condensada à sua frente (5 x 4 blocos) por 8s.",
+      { kind: "wall", width: 5, height: 4, dist: 2, hp: 0.9, sec: 8, pal: "gold", stat: STR, snd: "beacon.activate" }),
+    A("battlewill", "Espírito de Luta", "uncommon", 8, 0, 20, "Battlewill: canaliza a vontade e converte mana em stamina.",
+      { kind: "convert", stamina: 45, snd: "beacon.power_select" }, { mana: 25 }),
+    A("instant_move", "Movimento-Instantâneo", "rare", 15, 14, 5, "Instant Move: reúne a aura nos pés e aparece até 12 blocos à frente, mais rápido que o olho.",
+      { kind: "teleport", range: 12, snd: "mob.breeze.jump" }),
+    A("formhide", "Ocultação de Forma", "rare", 14, 14, 35, "Formhide: ajusta a aura ao ambiente e fica imperceptível por 20s.",
+      { kind: "buff", sec: 20, invisible: 20, buff: { id: "bw_formhide", stats: {} }, snd: "random.fizz" }),
+    A("violent_break", "Ruptura Violenta", "epic", 30, 30, 32, "Violent Break: explode a própria aura por 15s: tira os efeitos negativos e dá muita força, mas baixa a sua guarda.",
+      { kind: "buff", sec: 15, cleanse: true, radius: 0.5, buff: { id: "bw_violent_break", stats: { strength: 18, atk: 8, defense: -8 } }, snd: "mob.ravager.roar" }),
+    A("air_flight", "Voo Aéreo", "epic", 30, 20, 16, "Air Flight: usa a aura para se impulsionar e flutuar no ar por 6s, para onde olhar. Agache para parar.",
+      { kind: "glide", sec: 6, speed: 0.8, snd: "item.trident.riptide_1" }, { mana: 8, element: "wind" }),
+  ],
+};

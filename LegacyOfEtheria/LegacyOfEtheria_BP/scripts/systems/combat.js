@@ -6,7 +6,7 @@ import { weaponHit } from "./weaponfx.js";
 import { sysSay } from "./voice.js";
 import { chance, heal, healthComp, isValid, playSound } from "../core/utils.js";
 import { getStats } from "./stats.js";
-import { addBuff } from "./effects.js";
+import { addBuff, vulnOf } from "./effects.js";
 import { fx } from "./fx.js";
 import { BOSS_BY_TYPE } from "../data/bosses.js";
 import { infusedHit } from "./infusion.js";
@@ -150,6 +150,7 @@ export const returnedFrac = (p, cause) => { const b = backAt.get(p.id); return b
 export function dealDamage(attacker, target, amount, o = {}) {
   if (!isValid(target) || !(amount > 0)) return 0;
   if (attacker instanceof Player) { try { amount *= pressureMul(attacker, target); } catch { /* ignore */ } }   // 6.55: pressão de poder
+  amount *= vulnOf(target);   // 8.31: Corrosão enfraquece a armadura do alvo
   if (DMG_HOOK) { try { amount = DMG_HOOK(target, amount, attacker); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
   // 8.31: o.sk / o.types = tipo do golpe; o.parts = dano extra de outro tipo no mesmo golpe (gravações), um único applyDamage
   if (RES && isPlayer(target)) { try { amount = RES.pre(target, amount, attacker, o); for (const q of o.parts ?? []) amount += RES.pre(target, q.amount, attacker, { types: q.types }); } catch { /* ignore */ } if (!(amount > 0)) return 0; }

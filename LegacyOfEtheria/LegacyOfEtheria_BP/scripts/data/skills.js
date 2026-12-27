@@ -169,11 +169,15 @@ for (const s of AGILITY_SKILLS) def(s);   // Agilidades Supremas (uma linha por 
 
 // ---------------------------------------------------------------- 6.46: CAMADA MODULAR (data/skillmods/*): validação antes de registrar
 import { SKILL_MODULES } from "./skillmods/index.js";
-const KINDS = new Set(["projectile", "target_aoe", "aoe_self", "cone", "beam", "chain", "heal", "buff", "barrier", "dash", "teleport", "summon", "devour"]);
+const KINDS = new Set(["projectile", "target_aoe", "aoe_self", "cone", "beam", "chain", "heal", "buff", "barrier", "dash", "teleport", "summon", "devour",
+  "bind", "zone", "barrage", "hex", "wall", "petals", "glide", "float", "convert", "gate", "control"]);   // 8.31: + executores das magias do guia (systems/guiakinds.js)
 export const SKILL_MODULE_LOG = [];
 export function registerSkillModule(mod) {
   let ok = 0;
-  for (const s of mod.skills ?? []) {
+  // 8.31: um pré-requisito pode vir depois na lista do próprio módulo: registra primeiro quem já tem os seus
+  const list = [], left = [...(mod.skills ?? [])], seen = new Set(Object.keys(SKILLS));
+  for (let go = true; go && left.length;) { go = false; for (let i = 0; i < left.length; i++) if ((left[i].req ?? []).every((r) => seen.has(r))) { const s = left.splice(i--, 1)[0]; seen.add(s.id); list.push(s); go = true; } }
+  for (const s of [...list, ...left]) {
     const why = !s.id ? "sem id" : SKILLS[s.id] ? "id repetido" : !s.name || !s.cat || !s.type ? "faltam nome/categoria/tipo"
       : s.type === "active" && !KINDS.has(s.exec?.kind) ? `execução desconhecida (${s.exec?.kind})` : (s.req ?? []).some((r) => !SKILLS[r]) ? "pré-requisito inexistente" : null;
     if (why) { SKILL_MODULE_LOG.push(`${mod.id}/${s.id}: ${why}`); continue; }

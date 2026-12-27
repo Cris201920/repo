@@ -190,7 +190,13 @@ const HIT_GUARDS = [];
 /** ganchos para sistemas que interceptam o golpe de uma habilidade (Predador absorvendo, Anti-Skill anulando...). Cada gancho devolve:
  *  true = golpe anulado/absorvido (sem dano) | número < 1 = golpe parcialmente resistido (dano x número e sem efeitos secundários) | falso = nada. */
 export function setHitGuard(fn) { if (!HIT_GUARDS.includes(fn)) HIT_GUARDS.push(fn); }
-let CAST_GUARD = null, COST_MOD = null;
+let CAST_GUARD = null, COST_MOD = null, LIMIT = null; const BLOCK_GUARDS = [];
+/** 8.31: bloqueios extras de lançamento (Área Anti-Mágica...): fn(player, sk) devolve o motivo ou null */
+export function setBlockGuard(fn) { if (!BLOCK_GUARDS.includes(fn)) BLOCK_GUARDS.push(fn); }
+/** 8.31: limite de duração dos efeitos de controle em chefes: fn(alvo, sk, id, seg) -> seg */
+export function setAfflictLimit(fn) { LIMIT = fn; }
+const secFor = (e, sk, id, sec) => { try { return LIMIT ? LIMIT(e, sk, id, sec) : sec; } catch { return sec; } };
+const isUndead = (e) => { try { return !!e.matches({ families: ["undead"] }); } catch { return false; } };
 /** gancho de lançamento: devolve texto = bloqueado (ex.: Selo Anti-Skill); falso = livre */
 export function setCastGuard(fn) { CAST_GUARD = fn; }
 /** gancho de custo: devolve multiplicador do custo de mana (>= 1 encarece) */
@@ -200,12 +206,15 @@ function hitNow(player, e, sk, s, mult = 1) {
   for (const g of HIT_GUARDS) {
     try { const r = g(player, e, sk); if (r === true) return { dmg: 0, crit: false, absorbed: true }; if (typeof r === "number" && r < resist) resist = r; } catch { /* ignore */ }
   }
+  if (sk.exec.undead > 1 && isUndead(e)) mult *= sk.exec.undead;   // 8.31: luz sagrada contra mortos-vivos
   const { dmg, crit } = skillDamage(player, sk, s, mult * resist);
   dealDamage(player, e, dmg, { sk });
   const ex = sk.exec;
   if (resist < 1) { return { dmg, crit, resisted: true }; }    // parcialmente resistido: dano reduzido, sem efeitos secundários
   if (ex.burn) { try { e.setOnFire(ex.burn, true); } catch { /* ignore */ } }
-  if (ex.debuff) addBuff(e, ex.debuff.id, ex.debuff.sec, { src: player, dot: ex.debuff.id === "bleed" ? 1.5 + dmg * 0.1 : undefined });
+  if (ex.debuff) addBuff(e, ex.debuff.id, secFor(e, sk, ex.debuff.id, ex.debuff.sec), { src: player, dot: ex.debuff.id === "bleed" ? 1.5 + dmg * 0.1 : undefined });
+  if (ex.also) for (const [id, sec] of ex.also) addBuff(e, id, secFor(e, sk, id, sec), { src: player });   // 8.31: efeitos adicionais
+  if (ex.launch) { try { e.applyKnockback(0, 0, 0, ex.launch); } catch { /* ignore */ } }   // 8.31: lança para o ar
   if (ex.drain) heal(player, dmg * ex.drain);
   if (s.lifesteal > 0) heal(player, dmg * s.lifesteal / 100);
   fx(e.dimension, { x: e.location.x, y: e.location.y + 1, z: e.location.z }, sk.element, player);
@@ -387,8 +396,10 @@ export function skillCost(player, sk, d = getData(player), s = getStats(player))
   return { mana: Math.ceil((sk.mana ?? 0) * (1 - s.manaCost / 100) * (d.awakened?.[sk.id] ? 0.8 : 1) * mod), stamina: sk.stamina ?? 0 };
 }
 /** Estados que impedem lançar (atordoamento etc.). null = livre. */
-export function disabledReason(player) {
+export function disabledReason(player, sk) {
   try {
+    if (hasBuff(player, "sleep")) return "Você está dormindo.";
+    if (sk && (sk.cat === "Magia" || sk.cat === "Invocação") && hasBuff(player, "silence")) return "Sem ar: você não consegue conjurar.";
     if (hasBuff(player, "stun")) return "Você está atordoado.";
     if (hasBuff(player, "paralyze")) return "Você está paralisado.";
   } catch { /* ignore */ }
@@ -399,7 +410,8 @@ export function checkCast(player, id, o = {}) {
   const d = getData(player), sk = SKILLS[id];
   if (!sk || sk.type !== "active" || !hasSkill(d, id)) return { ok: false, state: CAST.LOCKED, msg: "Habilidade indisponível." };
   if (isCinematic(player)) return { ok: false, state: CAST.DISABLED, msg: "Transformação em andamento.", quiet: true };
-  const dis = disabledReason(player); if (dis) return { ok: false, state: CAST.DISABLED, msg: dis };
+  const dis = disabledReason(player, sk); if (dis) return { ok: false, state: CAST.DISABLED, msg: dis };
+  for (const g of BLOCK_GUARDS) { try { const m = g(player, sk); if (m) return { ok: false, state: CAST.DISABLED, msg: m }; } catch { /* ignore */ } }
   try { const blocked = CAST_GUARD ? CAST_GUARD(player, sk) : null; if (blocked) return { ok: false, state: CAST.DISABLED, msg: blocked }; } catch { /* ignore */ }
   const left = cdLeft(player, id);
   if (left > 0) return { ok: false, state: CAST.COOLDOWN, msg: `Recarga: ${left.toFixed(1)}s`, quiet: true, left };
@@ -491,6 +503,7 @@ function castInstant(player, id, { d, s, sk, cost }, fn) {
   for (const p of POST) { try { p(player, sk, s, d); } catch (e) { console.warn(`[Etheria] pós-exec ${id}: ${e}`); } }
   playSkillFx(player, sk, { pos: player.location, dir: norm(player.getViewDirection()), ...(LAST ?? {}) });
   d.mana -= cost.mana;
+  if (sk.art && cost.stamina) d.stamina = Math.max(0, d.stamina - cost.stamina);   // 8.31: artes de luta gastam o corpo (investidas e agilidades já cobram no próprio executor)
   settle(player, id, sk, d);
   setCd(player, id, sk.cd * (1 - s.cdr / 100));
   playSound(player, sk.exec.snd ?? SOUNDS.cast, 0.8, 1);
@@ -520,7 +533,7 @@ function castStaged(player, id, { d, s, sk, cost }, spec, fn) {
       if (!isValid(player)) return "saiu";
       try { const h = healthComp(player); if (h && h.currentValue <= 0) return "morreu"; } catch { /* ignore */ }
       try { if (player.dimension.id !== startDim) return "dimensão"; } catch { return "saiu"; }
-      return disabledReason(player);
+      return disabledReason(player, sk);
     },
     aimPoint: (range) => aim(player, range).point,
     execute: () => {

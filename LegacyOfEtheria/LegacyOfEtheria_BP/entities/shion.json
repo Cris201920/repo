@@ -209,7 +209,14 @@
      ]
     }
    },
-   "etheria:interact": {}
+   "etheria:interact": {},
+   "etheria:wild": {
+    "remove": {
+     "component_groups": [
+      "etheria_ally"
+     ]
+    }
+   }
   }
  }
 }

@@ -33,7 +33,8 @@ const HEAVY = { "minecraft:fireball": 2.5, "minecraft:dragon_fireball": 2.5, "mi
 const HIT = new Set(["entityAttack", "projectile", "entityExplosion", "blockExplosion", "lightning", "sonicBoom", "ramAttack", "maceSmash", "fireworks", "thorns", "magic"]);
 // paletas [quente, principal] por magia (o visual de conjuração continua o de tensuramagic.js / fxrecipes)
 const PAL = { arcane: [[0.78, 0.92, 1], [0.32, 0.62, 1]], holy: [[1, 0.96, 0.72], [1, 0.78, 0.3]], lunar: [[0.96, 0.97, 1], [0.66, 0.74, 1]],
-  storm: [[0.86, 1, 0.96], [0.45, 0.85, 1]], steel: [[0.95, 0.95, 1], [0.7, 0.76, 0.86]] };
+  storm: [[0.86, 1, 0.96], [0.45, 0.85, 1]], steel: [[0.95, 0.95, 1], [0.7, 0.76, 0.86]],
+  ice: [[0.95, 1, 1], [0.55, 0.85, 1]], earth: [[0.78, 0.66, 0.48], [0.5, 0.4, 0.28]], gold: [[1, 0.96, 0.7], [1, 0.72, 0.22]] };   // 8.31
 const PAL_OF = { holy_wall: "holy", divine_shield: "holy", lunar_barrier: "lunar", storm_wall: "storm", parry_stance: "steel", holy_barrier: "holy" };
 const PAL_EL = { light: "holy", wind: "storm", lightning: "storm", ice: "lunar", water: "lunar", physical: "steel", earth: "steel" };
 
@@ -98,6 +99,11 @@ function emit(b, pid, pos, vars, want) {
 /** casca: domo = meia esfera de favos; muralha = retângulo de favos (pontos uniformes na largura x altura) + borda de cima */
 function drawShell(b, k = 1, tile = TT.hexcell, size = 0.42, a = 0.55, life = 1) {
   const P = b.pal, frac = b.hp / b.max, n = CFG.shellN * k;
+  if (b.solid) {   // 8.31: muralha de terra/gelo com modelo 3D (guiafx.js): só as rachaduras aparecem por cima
+    if (frac >= CFG.crack) return; k = Math.max(k, 1);
+    const w = V(b.c.x - b.t.x * b.W / 2 + b.n.x * 0.75, b.c.y, b.c.z - b.t.z * b.W / 2 + b.n.z * 0.75);
+    emit(b, "etheria:tsm_shell", w, { ...col2(P, 0.95), px: b.t.x, py: 0, pz: b.t.z, qx: 0, qy: 0, qz: 0, b0: 90, b1: 90, span: 0, a0: 0, r0: b.W / 2, r1: b.W / 2, rj: 1, hj: b.H, life: 1, size: 0.95, t0: TT.crack, rr: 1 }, 10 + 30 * (CFG.crack - frac)); return;
+  }
   if (b.shape === "dome") {
     emit(b, "etheria:tsm_shell", b.c, { ...col2(P, a), r0: b.R, r1: b.R, b0: 0, b1: 90, life, size, t0: tile, spin: 10 }, n * Math.min(1.8, b.R / 4.5));
   } else {
@@ -115,7 +121,7 @@ function hitFx(b, at, big = false) {
 }
 function breakFx(b) {
   const P = b.pal;
-  if (b.shape === "dome") {
+  if (b.solid) { /* 8.31: os pedaços vêm do modelo 3D (guiafx.js) */ } else if (b.shape === "dome") {
     emit(b, "etheria:tsm_shell", b.c, { ...col2(P, 1), r0: b.R, r1: b.R + 3, b0: 0, b1: 90, life: 1.1, size: 0.5, t0: TT.shard, rr: 1, spin: 120, fo: 1.2 }, 150);
     emit(b, "etheria:tsm_shell", b.c, { ...col2(P, 0.9), r0: b.R, r1: b.R * 0.9, b0: 0, b1: 90, life: 0.6, size: 0.9, t0: TT.crack, rr: 1 }, 40);
     emit(b, "etheria:tsm_ring", V(b.c.x, b.c.y + 0.06, b.c.z), { ...col2(P, 0.9), life: 0.8, s0: b.R * 2, s1: b.R * 3.4 }, 2);
@@ -163,7 +169,7 @@ export function openBarrier(owner, o = {}) {
     else max = Math.max(CFG.hpBase * 2, (healthComp(owner)?.effectiveMax ?? 100) * CFG.hpMobFrac) * (o.hp ?? 1);
   }
   const b = { id: NEXT++, owner, ownerId: owner.id, isP, dim: owner.dimension, shape, hp: max, max, born: system.currentTick, end: system.currentTick + Math.round((o.sec ?? 10) * 20),
-    follow: !!o.follow && shape === "dome", skill: o.id ?? "", pal: PAL[o.pal ?? PAL_OF[o.id] ?? PAL_EL[o.element]] ?? PAL.arcane, onClose: typeof o.onClose === "function" ? o.onClose : null, seen: new Map(), cd: new Map(), lastHit: 0, projMul: o.projMul ?? 1 };
+    follow: !!o.follow && shape === "dome", solid: !!o.solid, skill: o.id ?? "", pal: PAL[o.pal ?? PAL_OF[o.id] ?? PAL_EL[o.element]] ?? PAL.arcane, onClose: typeof o.onClose === "function" ? o.onClose : null, seen: new Map(), cd: new Map(), lastHit: 0, projMul: o.projMul ?? 1 };
   if (shape === "dome") { b.R = o.radius ?? 5; b.c = V(L.x, L.y, L.z); }
   else {
     let v = { x: 0, z: 1 }; try { const d = owner.getViewDirection(); const l = Math.hypot(d.x, d.z); if (l > 0.05) v = { x: d.x / l, z: d.z / l }; } catch { /* ignore */ }

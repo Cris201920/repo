@@ -1981,6 +1981,255 @@
   },
   "etheria_tm_wonder_pierrot_mask": {
    "textures": "textures/items/tensura/tm_wonder_pierrot_mask"
+  },
+  "etheria_sk_mg_fire_lance": {
+   "textures": "textures/items/etheria_sk_mg_fire_lance"
+  },
+  "etheria_sk_mg_fire_wall": {
+   "textures": "textures/items/etheria_sk_mg_fire_wall"
+  },
+  "etheria_sk_mg_fire_storm": {
+   "textures": "textures/items/etheria_sk_mg_fire_storm"
+  },
+  "etheria_sk_mg_magma_surge": {
+   "textures": "textures/items/etheria_sk_mg_magma_surge"
+  },
+  "etheria_sk_mg_icicle_rain": {
+   "textures": "textures/items/etheria_sk_mg_icicle_rain"
+  },
+  "etheria_sk_mg_icicle_spear": {
+   "textures": "textures/items/etheria_sk_mg_icicle_spear"
+  },
+  "etheria_sk_mg_ice_breaker": {
+   "textures": "textures/items/etheria_sk_mg_ice_breaker"
+  },
+  "etheria_sk_mg_ice_wall": {
+   "textures": "textures/items/etheria_sk_mg_ice_wall"
+  },
+  "etheria_sk_mg_acid_shell": {
+   "textures": "textures/items/etheria_sk_mg_acid_shell"
+  },
+  "etheria_sk_mg_acid_rain": {
+   "textures": "textures/items/etheria_sk_mg_acid_rain"
+  },
+  "etheria_sk_mg_sleep_mist": {
+   "textures": "textures/items/etheria_sk_mg_sleep_mist"
+  },
+  "etheria_sk_mg_healing_rain": {
+   "textures": "textures/items/etheria_sk_mg_healing_rain"
+  },
+  "etheria_sk_mg_antidote": {
+   "textures": "textures/items/etheria_sk_mg_antidote"
+  },
+  "etheria_sk_mg_full_recovery": {
+   "textures": "textures/items/etheria_sk_mg_full_recovery"
+  },
+  "etheria_sk_mg_healthcare": {
+   "textures": "textures/items/etheria_sk_mg_healthcare"
+  },
+  "etheria_sk_mg_agility": {
+   "textures": "textures/items/etheria_sk_mg_agility"
+  },
+  "etheria_sk_mg_strength": {
+   "textures": "textures/items/etheria_sk_mg_strength"
+  },
+  "etheria_sk_mg_protection": {
+   "textures": "textures/items/etheria_sk_mg_protection"
+  },
+  "etheria_sk_mg_reinforcement": {
+   "textures": "textures/items/etheria_sk_mg_reinforcement"
+  },
+  "etheria_sk_mg_wind_protection": {
+   "textures": "textures/items/etheria_sk_mg_wind_protection"
+  },
+  "etheria_sk_mg_anti_shock": {
+   "textures": "textures/items/etheria_sk_mg_anti_shock"
+  },
+  "etheria_sk_mg_anti_magic": {
+   "textures": "textures/items/etheria_sk_mg_anti_magic"
+  },
+  "etheria_sk_mg_lighten": {
+   "textures": "textures/items/etheria_sk_mg_lighten"
+  },
+  "etheria_sk_mg_grav_burden": {
+   "textures": "textures/items/etheria_sk_mg_grav_burden"
+  },
+  "etheria_sk_mg_float": {
+   "textures": "textures/items/etheria_sk_mg_float"
+  },
+  "etheria_sk_mg_confusion": {
+   "textures": "textures/items/etheria_sk_mg_confusion"
+  },
+  "etheria_sk_mg_invisible": {
+   "textures": "textures/items/etheria_sk_mg_invisible"
+  },
+  "etheria_sk_mg_dominate": {
+   "textures": "textures/items/etheria_sk_mg_dominate"
+  },
+  "etheria_sk_mg_mental_crush": {
+   "textures": "textures/items/etheria_sk_mg_mental_crush"
+  },
+  "etheria_sk_mg_hypnos": {
+   "textures": "textures/items/etheria_sk_mg_hypnos"
+  },
+  "etheria_sk_mg_thunder": {
+   "textures": "textures/items/etheria_sk_mg_thunder"
+  },
+  "etheria_sk_mg_thunder_lance": {
+   "textures": "textures/items/etheria_sk_mg_thunder_lance"
+  },
+  "etheria_sk_mg_thunder_orb": {
+   "textures": "textures/items/etheria_sk_mg_thunder_orb"
+  },
+  "etheria_sk_mg_thunder_blast": {
+   "textures": "textures/items/etheria_sk_mg_thunder_blast"
+  },
+  "etheria_sk_mg_explosion": {
+   "textures": "textures/items/etheria_sk_mg_explosion"
+  },
+  "etheria_sk_mg_chain_explosion": {
+   "textures": "textures/items/etheria_sk_mg_chain_explosion"
+  },
+  "etheria_sk_mg_solar_wave": {
+   "textures": "textures/items/etheria_sk_mg_solar_wave"
+  },
+  "etheria_sk_mg_solar_beam": {
+   "textures": "textures/items/etheria_sk_mg_solar_beam"
+  },
+  "etheria_sk_mg_solar_rain": {
+   "textures": "textures/items/etheria_sk_mg_solar_rain"
+  },
+  "etheria_sk_mg_solar_flare": {
+   "textures": "textures/items/etheria_sk_mg_solar_flare"
+  },
+  "etheria_sk_mg_darkness": {
+   "textures": "textures/items/etheria_sk_mg_darkness"
+  },
+  "etheria_sk_mg_dark_cube": {
+   "textures": "textures/items/etheria_sk_mg_dark_cube"
+  },
+  "etheria_sk_mg_shadow_bind": {
+   "textures": "textures/items/etheria_sk_mg_shadow_bind"
+  },
+  "etheria_sk_mg_dark_cannon": {
+   "textures": "textures/items/etheria_sk_mg_dark_cannon"
+  },
+  "etheria_sk_mg_true_darkness": {
+   "textures": "textures/items/etheria_sk_mg_true_darkness"
+  },
+  "etheria_sk_mg_lesser_undead": {
+   "textures": "textures/items/etheria_sk_mg_lesser_undead"
+  },
+  "etheria_sk_mg_greater_undead": {
+   "textures": "textures/items/etheria_sk_mg_greater_undead"
+  },
+  "etheria_sk_mg_curse": {
+   "textures": "textures/items/etheria_sk_mg_curse"
+  },
+  "etheria_sk_mg_curse_bind": {
+   "textures": "textures/items/etheria_sk_mg_curse_bind"
+  },
+  "etheria_sk_mg_stone_shot": {
+   "textures": "textures/items/etheria_sk_mg_stone_shot"
+  },
+  "etheria_sk_mg_mud_spears": {
+   "textures": "textures/items/etheria_sk_mg_mud_spears"
+  },
+  "etheria_sk_mg_mud_hand": {
+   "textures": "textures/items/etheria_sk_mg_mud_hand"
+  },
+  "etheria_sk_mg_earth_wall": {
+   "textures": "textures/items/etheria_sk_mg_earth_wall"
+  },
+  "etheria_sk_mg_earth_jail": {
+   "textures": "textures/items/etheria_sk_mg_earth_jail"
+  },
+  "etheria_sk_mg_earth_spikes": {
+   "textures": "textures/items/etheria_sk_mg_earth_spikes"
+  },
+  "etheria_sk_mg_earth_storm": {
+   "textures": "textures/items/etheria_sk_mg_earth_storm"
+  },
+  "etheria_sk_mg_airflow_shut": {
+   "textures": "textures/items/etheria_sk_mg_airflow_shut"
+  },
+  "etheria_sk_mg_tornado_blade": {
+   "textures": "textures/items/etheria_sk_mg_tornado_blade"
+  },
+  "etheria_sk_mg_aerial_blade": {
+   "textures": "textures/items/etheria_sk_mg_aerial_blade"
+  },
+  "etheria_sk_mg_wind_gust": {
+   "textures": "textures/items/etheria_sk_mg_wind_gust"
+  },
+  "etheria_sk_mg_flight": {
+   "textures": "textures/items/etheria_sk_mg_flight"
+  },
+  "etheria_sk_mg_gate": {
+   "textures": "textures/items/etheria_sk_mg_gate"
+  },
+  "etheria_sk_bw_earthshatter_kick": {
+   "textures": "textures/items/etheria_sk_bw_earthshatter_kick"
+  },
+  "etheria_sk_bw_aura_slash": {
+   "textures": "textures/items/etheria_sk_bw_aura_slash"
+  },
+  "etheria_sk_bw_heavy_slash": {
+   "textures": "textures/items/etheria_sk_bw_heavy_slash"
+  },
+  "etheria_sk_bw_aura_sword": {
+   "textures": "textures/items/etheria_sk_bw_aura_sword"
+  },
+  "etheria_sk_bw_five_petals": {
+   "textures": "textures/items/etheria_sk_bw_five_petals"
+  },
+  "etheria_sk_bw_eight_petals": {
+   "textures": "textures/items/etheria_sk_bw_eight_petals"
+  },
+  "etheria_sk_bw_ogre_guillotine": {
+   "textures": "textures/items/etheria_sk_bw_ogre_guillotine"
+  },
+  "etheria_sk_bw_magic_bullet": {
+   "textures": "textures/items/etheria_sk_bw_magic_bullet"
+  },
+  "etheria_sk_bw_max_bullet": {
+   "textures": "textures/items/etheria_sk_bw_max_bullet"
+  },
+  "etheria_sk_bw_ogre_cannon": {
+   "textures": "textures/items/etheria_sk_bw_ogre_cannon"
+  },
+  "etheria_sk_bw_death_march": {
+   "textures": "textures/items/etheria_sk_bw_death_march"
+  },
+  "etheria_sk_bw_elephant_stampede": {
+   "textures": "textures/items/etheria_sk_bw_elephant_stampede"
+  },
+  "etheria_sk_bw_eight_palms": {
+   "textures": "textures/items/etheria_sk_bw_eight_palms"
+  },
+  "etheria_sk_bw_diamond_path": {
+   "textures": "textures/items/etheria_sk_bw_diamond_path"
+  },
+  "etheria_sk_bw_haze": {
+   "textures": "textures/items/etheria_sk_bw_haze"
+  },
+  "etheria_sk_bw_aura_shield": {
+   "textures": "textures/items/etheria_sk_bw_aura_shield"
+  },
+  "etheria_sk_bw_battlewill": {
+   "textures": "textures/items/etheria_sk_bw_battlewill"
+  },
+  "etheria_sk_bw_instant_move": {
+   "textures": "textures/items/etheria_sk_bw_instant_move"
+  },
+  "etheria_sk_bw_formhide": {
+   "textures": "textures/items/etheria_sk_bw_formhide"
+  },
+  "etheria_sk_bw_violent_break": {
+   "textures": "textures/items/etheria_sk_bw_violent_break"
+  },
+  "etheria_sk_bw_air_flight": {
+   "textures": "textures/items/etheria_sk_bw_air_flight"
   }
  }
 }

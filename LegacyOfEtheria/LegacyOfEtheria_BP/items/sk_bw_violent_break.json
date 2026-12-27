@@ -1,0 +1,26 @@
+{
+ "format_version": "1.21.60",
+ "minecraft:item": {
+  "description": {
+   "identifier": "etheria:sk_bw_violent_break",
+   "menu_category": {
+    "category": "none"
+   }
+  },
+  "components": {
+   "minecraft:icon": {
+    "textures": {
+     "default": "etheria_sk_bw_violent_break"
+    }
+   },
+   "minecraft:display_name": {
+    "value": "§5Ruptura Violenta"
+   },
+   "minecraft:max_stack_size": 1,
+   "minecraft:cooldown": {
+    "category": "etheria_cd_bw_violent_break",
+    "duration": 0.05
+   }
+  }
+ }
+}
