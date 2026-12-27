@@ -1,4 +1,4 @@
-# 8.31: corpos 3D das habilidades ÚNICAS (systems/unicasfx.js) e da lâmina crescente dos cortes de aura (cut_*: gold Corte de Aura, ogre Canhão-Espada Ogro, space Ruptura Absoluta). Executado dentro de tools/guia_assets.py (mesmas funções de malha e textura).
+# 8.31: corpos 3D das habilidades ÚNICAS (systems/unicasfx.js) e da lâmina crescente dos cortes de aura (cut_*: gold Corte de Aura, ogre Canhão-Espada Ogro, space Separação Absoluta). Executado dentro de tools/guia_assets.py (mesmas funções de malha e textura).
 #   scythe foice gigante que ceifa em arco | rifle arma mágica com luneta e anéis | shield escudo-torre abaulado (dourado / espelho) | banner estandarte de pano que ondula
 #   maw mandíbulas que se fecham | phantom vulto humano (azul: ilusão, dourado: aura divina, sombrio: Lorde Demônio com chifres e capa)
 VA = lambda *a: np.array(a, float)
@@ -137,7 +137,11 @@ def uni_textures():
     fade = np.clip((yy - .52) * 2.4, 0, 1); hole = noise(N, (8, 16, 32), 58) < fade * .72 + .08; save("phantom_gold", ramp(np.clip(lick * 1.7 - .3, 0, 1), [(0, (1, .55, .08)), (.4, (1, .8, .3)), (.75, (1, .96, .7)), (1, (1, 1, 1))]), np.where(hole, 0, .16))
 _tx = textures
 def cut_textures():
-    yy, xx = np.mgrid[0:N, 0:N] / N; L = xx < .5; e = np.where(L, xx * 2, xx * 2 - 1); n1, n3 = noise(N, (4, 10, 22, 46), 61), noise(N, (3, 7, 60), 62); flow = noise(N, (2, 5, 34), 63)
+    yy, xx = np.mgrid[0:N, 0:N] / N; L = xx < .5
+    # orbe de trovão: núcleo branco-violeta com veias; casca = só os raios (o resto é furado)
+    va, vb = (np.abs(noise(N, (4, 9, 20), sd) - .5) for sd in (64, 65)); bolt = np.clip(1 - np.minimum(va, vb) * 13, 0, 1); q = noise(N, (3, 8, 24), 66)
+    save("aura_thunder", np.where(L[..., None], np.clip(ramp(q, [(0, (.3, .25, .95)), (.45, (.62, .66, 1)), (.75, (.93, .96, 1)), (1, (1, 1, 1))]) + bolt[..., None] * .7, 0, 1), ramp(bolt, [(0, (.35, .3, 1)), (.55, (.7, .75, 1)), (1, (1, 1, 1))])), np.where(L, .1, np.where(bolt > .3, .1, 0)))
+    e = np.where(L, xx * 2, xx * 2 - 1); n1, n3 = noise(N, (4, 10, 22, 46), 61), noise(N, (3, 7, 60), 62); flow = noise(N, (2, 5, 34), 63)
     for nm, hot, mid, deep in (("cut_gold", (1, 1, .9), (1, .78, .22), (.85, .36, .03)), ("cut_ogre", (1, .93, .8), (1, .26, .1), (.42, .01, .05)), ("cut_space", (1, 1, 1), (.62, .5, 1), (.12, .05, .42))):
         k = np.clip(e + (n1 - .5) * .38, 0, 1); core = ramp(k, [(0, (1, 1, 1)), (.16, (1, 1, 1)), (.3, hot), (.55, mid), (1, deep)]); vein = np.clip(1 - np.abs(n3 - .5) * 16, 0, 1) * (e > .25); core = np.clip(core + vein[..., None] * np.array(hot) * .55, 0, 1)
         hal = ramp(np.clip(n1 * 1.1, 0, 1), [(0, deep), (.55, mid), (1, hot)]); hole_l = flow < np.clip((e - .62) * 1.7, 0, .75); hole_h = flow < .3 + .42 * e
@@ -146,6 +150,7 @@ def textures(): _tx(); uni_textures(); cut_textures()
 MODELS.update({"scythe": (m_scythe, "scythe", "entity_emissive_alpha", "scythe", 6), "rifle": (m_rifle, "rifle", "entity_emissive_alpha", "rifle", 6), "shield_gold": (m_shield, "shield_gold", "entity_emissive_alpha", "shield", 40), "shield_mirror": (m_shield, "shield_mirror", "entity_emissive_alpha", "shield", 14),
   "banner": (m_banner, "banner", "entity_alphatest", "banner", 40), "maw": (m_maw, "maw", "entity_emissive_alpha", "maw", 6), "phantom_blue": (m_phantom, "phantom_blue", "entity_alphablend", "phantom", 14), "phantomg_gold": (m_phantomg, "phantom_gold", "entity_emissive_alpha", "phantomg", 14), "phantomd_dark": (m_phantomd, "phantom_dark", "entity_alphablend", "phantomd", 14)})
 MODELS.update({"cut_gold": (m_crescent, "cut_gold", "entity_emissive_alpha", "cut", 6), "cut_ogre": (m_crescent, "cut_ogre", "entity_emissive_alpha", "cutv", 6), "cut_space": (m_crescent, "cut_space", "entity_emissive_alpha", "cutv", 6)})
+MODELS["aura_thunder"] = (m_orb, "aura_thunder", "entity_emissive_alpha", "orb", 20)
 SHARED.update({"shield": "shield", "phantom": "phantom", "cut": "crescent"})
 _an = anims
 def anims():

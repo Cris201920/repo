@@ -70,6 +70,7 @@ const rows = [], RECS = [];
 for (const rid of RUNS) {
   if (ONLY && !ONLY.includes(rid)) continue; const [id, md] = rid.split("@");
   const S = SKILLS[id], ex = S.exec, M = field(); ROOF = id === "mg_shadow_bind"; REC = { t0: SIM.T.tick, tl: [], calls: 0, ents: 0, pts: REC_OUT ? [] : null, bod: [] }; WARN.length = 0; SIM.LOG.length = 0;
+  if (id === "mg_dominate") { for (const e of M) if (e !== M[1]) e.isValid = false; M[1].H.effectiveMax = M[1].H.currentValue = 40; M[1].location = { x: 0, y: 64, z: 5 }; Q.location = { x: 0, y: 64, z: 60 }; }   // alvo que pode mesmo ser dominado
   if (id === "mg_float" || md === "b") P.isSneaking = true; const uq = id.startsWith("uq_"); if (uq) { P.H.currentValue = 60; if (id === "uq_reverser") P.addEffect("poison", 200); if (md && ["uq_unyielding", "uq_commander"].includes(id)) { for (const x of [-9, 9]) { const m = ent("etheria:goblin", x, -4, 60, { monster: true }); m.addTag("etheria_ally"); } } if (md && id === "uq_villain") { M[1].H.effectiveMax = M[1].H.currentValue = 40; M[1].location = { x: 0, y: 64, z: 2.4 }; } if (id === "uq_greed") for (const e of M) e.H.currentValue = 900; if (rid === "uq_fusionist@b") M[3].location = { x: 0, y: 64, z: 2.2 }; if (rid === "uq_suppressor@b") for (const e of M) e.H.effectiveMax = e.H.currentValue = 60; if (id === "uq_thrower") P.inv[5] = { typeId: "minecraft:cobblestone", amount: 9 }; } if (id === "bw_battlewill") d.stamina = 0;
   const m0 = 1000, r = cast(id); if (id === "bw_battlewill") { /* stamina cheia recusa: testado abaixo */ }
   if (id === "bw_battlewill") { d.stamina = 10; sk.startCd(P, id, 0); const r2 = sk.castSkill(P, id); t(r2.ok && d.stamina === 55, `Espírito de Luta: +45 de stamina (${d.stamina})`); }
@@ -85,7 +86,7 @@ for (const rid of RUNS) {
   t(!WARN.length, `${id}: avisos ${WARN.slice(0, 2).join(" | ").slice(0, 300)}`); t(!SIM.LOG.length, `${id}: erros ${SIM.LOG.slice(0, 2).join(" | ").slice(0, 400)}`); t(!REC.nan, `${id}: número inválido em ${REC.nan}`);
   const pk = peak(REC.tl), lim = { high: 760, medium: 420, low: 220 }[FX] ?? 760; t(pk <= lim, `${id}: pico de ${pk} partículas vivas (teto ${lim})`); t(REC.calls > 0 || REC.ents > 0, `${id}: nenhum efeito visual`);
   rows.push([rid, ex.kind, hit.length + "/5", dealt, REC.calls, pk, REC.ents]);
-  if (REC_OUT) RECS.push({ id: rid, name: S.name + (md ? " (agachado)" : ""), wind: Math.max(stageSpec(S)?.windup ?? 0, stageSpec(S) ? ex.grand?.wind ?? 0 : 0), t: run, pts: REC.pts, bod: REC.bod, ents: all.map((e) => ({ type: e.typeId, at: e.location })), exec: ex, element: S.element });
+  if (REC_OUT) RECS.push({ id: rid, name: S.name + (md ? " (agachado)" : ""), wind: Math.max(stageSpec(S)?.windup ?? 0, stageSpec(S) ? ex.grand?.wind ?? 0 : 0), t: run, pts: REC.pts, bod: REC.bod, ents: all.filter((e) => e.isValid && e.location.z < 40).map((e) => ({ type: e.typeId, at: e.location })), exec: ex, element: S.element });
   REC = null; ROOF = false; P.isSneaking = false;
 }
 if (REC_OUT) writeFileSync(REC_OUT, JSON.stringify(RECS));
