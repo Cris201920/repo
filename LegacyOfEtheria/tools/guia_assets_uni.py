@@ -1,4 +1,4 @@
-# 8.31: corpos 3D das habilidades ÚNICAS (systems/unicasfx.js). Executado dentro de tools/guia_assets.py (mesmas funções de malha e textura).
+# 8.31: corpos 3D das habilidades ÚNICAS (systems/unicasfx.js) e da lâmina crescente dos cortes de aura (cut_*: gold Corte de Aura, ogre Canhão-Espada Ogro, space Ruptura Absoluta). Executado dentro de tools/guia_assets.py (mesmas funções de malha e textura).
 #   scythe foice gigante que ceifa em arco | rifle arma mágica com luneta e anéis | shield escudo-torre abaulado (dourado / espelho) | banner estandarte de pano que ondula
 #   maw mandíbulas que se fecham | phantom vulto humano (azul: ilusão, dourado: aura divina, sombrio: Lorde Demônio com chifres e capa)
 VA = lambda *a: np.array(a, float)
@@ -100,6 +100,21 @@ def m_phantomg():
                 pv = cur
         spike(M, "body", (q * 5.2, 23.2, 0), (q, .55, 0), 4.6, 2.0, 6, rs, (0, 0, .4), 0, 2)
     return M, 60
+def m_crescent():
+    """lâmina de aura em meia-lua, no plano xz, ápice em -z (raio 16 px = 1 bloco): corpo com nervura e fio branco por fora, chama de aura e dois rastros por dentro"""
+    M = Mesh(); M.bone("roll"); K = 30
+    def arc(b, R, W, A, th, u0, u1, z=0.0, y=0.0, cz=11.0):
+        prev = None
+        for i in range(K + 1):
+            t = i / K; a = (t * 2 - 1) * A; k = max(0.0, 1 - (t * 2 - 1) ** 2) ** .72; d = VA(math.sin(a), 0, -math.cos(a)); c = VA(0, y, z + cz); w = W * k; h = th * k
+            q = (c + d * R, c + d * (R - w * .3) + VA(0, h, 0), c + d * (R - w), c + d * (R - w * .3) - VA(0, h, 0)); um = u0 + (u1 - u0) * .3
+            if prev is not None:
+                v0, v1 = (i - 1) / K * 2, t * 2; v0, v1 = (v0 % 1, v1 % 1 or 1.0)
+                for m, n, ua, ub in ((0, 1, u0, um), (1, 2, um, u1), (2, 3, u1, um), (3, 0, um, u0)): M.quad(b, [prev[n], q[n], q[m], prev[m]], [(ub, v0), (ub, v1), (ua, v1), (ua, v0)], None, two=(m in (1, 2)))
+            prev = q
+    arc("roll", 16, 7.4, 1.5, 1.15, 0.01, .49); M.bone("halo", "roll"); arc("halo", 15.3, 10.4, 1.42, .5, .51, .99)
+    for i, (r, w, aa) in enumerate(((14.6, 4.6, 1.3), (12.4, 3.4, 1.05))): b = M.bone(f"t{i}", "roll"); arc(f"t{i}", r, w, aa, .6, .51, .99, z=0, y=(-1) ** i * .5)
+    return M, 60
 def uni_textures():
     yy, xx = np.mgrid[0:N, 0:N] / N; n1, n2 = noise(N, (6, 12, 24, 48), 51), noise(N, (4, 40, 80), 52); L = (xx < .5)
     # foice: esquerda = cabo de osso escuro enrolado; direita = lâmina (u .52 espinha -> .98 fio que brilha)
@@ -121,10 +136,17 @@ def uni_textures():
     for nm, st, al in (("phantom_blue", [(0, (.2, .3, .75)), (.5, (.5, .66, 1)), (1, (.95, .98, 1))], .34), ("phantom_gold", [(0, (.85, .4, .05)), (.5, (1, .78, .28)), (1, (1, .98, .8))], .3), ("phantom_dark", [(0, (.02, 0, .02)), (.55, (.13, .01, .03)), (.8, (.5, .03, .06)), (1, (1, .35, .25))], .72)): save(nm, ramp(np.clip(lick * 1.9 - .45, 0, 1), st), np.clip(al * (.25 + 1.5 * np.clip(lick * 1.8 - .45, 0, 1)) * 1, 0, 1))
     fade = np.clip((yy - .52) * 2.4, 0, 1); hole = noise(N, (8, 16, 32), 58) < fade * .72 + .08; save("phantom_gold", ramp(np.clip(lick * 1.7 - .3, 0, 1), [(0, (1, .55, .08)), (.4, (1, .8, .3)), (.75, (1, .96, .7)), (1, (1, 1, 1))]), np.where(hole, 0, .16))
 _tx = textures
-def textures(): _tx(); uni_textures()
+def cut_textures():
+    yy, xx = np.mgrid[0:N, 0:N] / N; L = xx < .5; e = np.where(L, xx * 2, xx * 2 - 1); n1, n3 = noise(N, (4, 10, 22, 46), 61), noise(N, (3, 7, 60), 62); flow = noise(N, (2, 5, 34), 63)
+    for nm, hot, mid, deep in (("cut_gold", (1, 1, .9), (1, .78, .22), (.85, .36, .03)), ("cut_ogre", (1, .93, .8), (1, .26, .1), (.42, .01, .05)), ("cut_space", (1, 1, 1), (.62, .5, 1), (.12, .05, .42))):
+        k = np.clip(e + (n1 - .5) * .38, 0, 1); core = ramp(k, [(0, (1, 1, 1)), (.16, (1, 1, 1)), (.3, hot), (.55, mid), (1, deep)]); vein = np.clip(1 - np.abs(n3 - .5) * 16, 0, 1) * (e > .25); core = np.clip(core + vein[..., None] * np.array(hot) * .55, 0, 1)
+        hal = ramp(np.clip(n1 * 1.1, 0, 1), [(0, deep), (.55, mid), (1, hot)]); hole_l = flow < np.clip((e - .62) * 1.7, 0, .75); hole_h = flow < .3 + .42 * e
+        save(nm, np.where(L[..., None], core, hal), np.where(L, np.where(hole_l, 0, .1), np.where(hole_h, 0, .12)))
+def textures(): _tx(); uni_textures(); cut_textures()
 MODELS.update({"scythe": (m_scythe, "scythe", "entity_emissive_alpha", "scythe", 6), "rifle": (m_rifle, "rifle", "entity_emissive_alpha", "rifle", 6), "shield_gold": (m_shield, "shield_gold", "entity_emissive_alpha", "shield", 40), "shield_mirror": (m_shield, "shield_mirror", "entity_emissive_alpha", "shield", 14),
   "banner": (m_banner, "banner", "entity_alphatest", "banner", 40), "maw": (m_maw, "maw", "entity_emissive_alpha", "maw", 6), "phantom_blue": (m_phantom, "phantom_blue", "entity_alphablend", "phantom", 14), "phantomg_gold": (m_phantomg, "phantom_gold", "entity_emissive_alpha", "phantomg", 14), "phantomd_dark": (m_phantomd, "phantom_dark", "entity_alphablend", "phantomd", 14)})
-SHARED.update({"shield": "shield", "phantom": "phantom"})
+MODELS.update({"cut_gold": (m_crescent, "cut_gold", "entity_emissive_alpha", "cut", 6), "cut_ogre": (m_crescent, "cut_ogre", "entity_emissive_alpha", "cutv", 6), "cut_space": (m_crescent, "cut_space", "entity_emissive_alpha", "cutv", 6)})
+SHARED.update({"shield": "shield", "phantom": "phantom", "cut": "crescent"})
 _an = anims
 def anims():
     o = _an(); A = o["animations"]; I = "animation.etheria.gfx."; add = lambda k, v: A.__setitem__(I + k, {"loop": True, "bones": v}); pt = "query.property('etheria:pt')"
@@ -133,6 +155,7 @@ def anims():
     add("rifle", {"root": {"scale": [f"{SZ} * {EASE(.12)}"] * 3, "rotation": [pt, 0, 0]}, "kick": {"position": [0, 0, f"5 * math.exp(-math.max(0, {LT} - 0.12) * 9) * math.min(1, math.max(0, {LT} - 0.1) * 40)"], "rotation": [f"-7 * math.exp(-math.max(0, {LT} - 0.12) * 8) * math.min(1, math.max(0, {LT} - 0.1) * 40)", 0, 0]}, **{f"r{i}": {"rotation": [0, 0, f"{LT} * {[380, -520, 700][i]}"]} for i in range(3)}})
     add("shield", {"root": {"scale": [f"{SZ} * {EASE(.3)}"] * 3}, "tilt": {"rotation": [pt, 0, 0]}, "plate": {"position": [0, f"math.sin({LT} * 150) * 0.7 - 10 * math.exp(-{LT} * 7)", 0], "scale": f"1 + 0.12 * math.exp(-{LT} * 6) * math.cos({LT} * 1500)"}})
     add("banner", {"root": {"scale": [SZ, f"{SZ} * {EASE(.25)}", SZ], "rotation": [f"5 * math.exp(-{LT} * 4) * math.sin({LT} * 1300)", 0, 0]}, **{f"c{i}": {"rotation": [0, f"{4 + i * 2.2} * math.sin({LT} * 260 - {i * 48})", f"{.4 + i * .25} * math.sin({LT} * 170 - {i * 40})"]} for i in range(8)}})
+    for k, r in (("cut", 40), ("cutv", 78)): add(k, {"root": {"scale": [f"{SZ} * (0.35 + 0.65 * {EASE(.12)})"] * 3, "rotation": [pt, 0, 0]}, "roll": {"rotation": [0, 0, f"{r} + 5 * math.sin({LT} * 900)"]}, "halo": {"position": [0, 0, f"0.6 + 0.6 * math.sin({LT} * 2100)"]}, "t0": {"position": [0, 0, f"3 + 3 * math.min(1, {LT} * 4)"]}, "t1": {"position": [0, 0, f"6 + 7 * math.min(1, {LT} * 4)"]}})
     bite = f"math.min(1, math.max(0, {LT} - 0.22) * 9)"; op = f"math.min(1, {LT} * 6)"
     add("maw", {"root": {"scale": [f"{SZ} * {EASE(.18)}"] * 3}, "up": {"rotation": [f"-52 * {op} * (1 - {bite}) + 3 * math.exp(-math.max(0, {LT} - 0.34) * 8) * math.sin({LT} * 2400)", 0, 0]}, "low": {"rotation": [f"40 * {op} * (1 - {bite})", 0, 0]}})
     br = {"root": {"scale": [f"{SZ} * {EASE(.3)}"] * 3}, "body": {"rotation": [f"2 * math.sin({LT} * 120)", 0, 0]}, "head": {"rotation": [f"3 * math.sin({LT} * 90)", f"4 * math.sin({LT} * 60)", 0]}, "armL": {"rotation": [f"4 * math.sin({LT} * 110)", 0, f"-5 + 3 * math.sin({LT} * 130)"]}, "armR": {"rotation": [f"-4 * math.sin({LT} * 110)", 0, f"5 - 3 * math.sin({LT} * 130)"]}}
