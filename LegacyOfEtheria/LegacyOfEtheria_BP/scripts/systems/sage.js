@@ -464,7 +464,7 @@ function openMastery(player) {
 }
 function openUniques(player) {
   const d = getData(player), ids = Object.keys(SKILLS).filter((i) => SKILLS[i].cat === "Única" && SKILLS[i].unlock);
-  const lines = ids.map((id) => { const sk = SKILLS[id], has = hasSkill(d, id), cond = conditions(d, id), done = cond.filter((c) => c.ok).length, aw = awakened(d, id) ? " §6★" : ""; return has ? `§a✔ §f${sk.name}${aw}` : COMBOS.some((c) => c.id === id) ? `§8? §7${sk.name} §8(por combinação)` : `§7${done}/${cond.length} §8${sk.name}`; });
+  const lines = ids.map((id) => { const sk = SKILLS[id], has = hasSkill(d, id), cond = conditions(d, id), done = cond.filter((c) => c.ok).length, aw = awakened(d, id) ? " §6★" : ""; return has ? `§a✔ §f${sk.name}${aw}` : COMBOS.some((c) => c.id === id) ? `§8? §7${sk.name} §8(por combinação)` : `§7${done}/${cond.length} §f${sk.name}\n   ${cond.map((c) => `${c.ok ? "§2✔" : "§8✘"} §8${c.text}`).join("\n   ")}`; });
   menu(player, "§l§dHABILIDADES ÚNICAS", "§7Únicas são descobertas ao cumprir condições, não compradas.\n§7★ = Despertada\n\n" + lines.join("\n"), [back(() => openSkillsMenu(player, false))]);
 }
 function openCombine(player) {
