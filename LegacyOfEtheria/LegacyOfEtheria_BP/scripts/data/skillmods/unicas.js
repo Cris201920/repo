@@ -26,11 +26,11 @@ export default {
       { kind: "boost", sec: 8, hideSec: 8, ambush: 2.4, buff: { id: "uq_murderer", stats: { agility: 10, crit: 30, critDmg: 40 } }, snd: "mob.phantom.swoop" }, { level: 28, kills: 350 }),
     U("reaper", "Ceifador", "mythic", "shadow", 45, 10, "Reaper: ceifa o alvo a até 14 blocos; abaixo de 30% da vida ele recebe o triplo. Agachado: Devorador Infinito, consome a essência de todos a 9 blocos e cura você. Só por ter: 15% de esquiva (30% dominada) e aviso de inimigos pelas costas.",
       { kind: "reap", range: 14, radius: 9, power: 3.6, stat: INT, low: 0.3, mult: 3, leech: 0.25, snd: "mob.wither.shoot" }, { level: 36, kills: 700 }, { trait: { dodge: 0.15, dodgeM: 0.3, sense: 10 } }),
-    U("villain", "Vilão", "mythic", "shadow", 45, 25, "Villain: Haki de Lorde Demônio, apavora e empurra todos a 15 blocos. Agachado: Carisma do Vilão, a criatura na mira luta por você por 2 min. Cada abate dá +2 de Força por 60s (até +20).",
+    U("villain", "Vilão", "mythic", "shadow", 45, 25, "Villain: Haki de Lorde Demônio, apavora e empurra todos a 15 blocos. Agachado: Carisma do Vilão, a criatura na mira luta por você por 2 min (jogador: obedece por 6s). Cada abate dá +2 de Força por 60s (até +20).",
       { kind: "villain", radius: 15, sec: 6, range: 20, control: 120, cap: 2, maxRank: 4, power: 1.4, stat: INT, snd: "mob.enderdragon.growl" }, { level: 44, kills: 1000 }, { trait: { malice: 10 } }),
     U("gourmand", "Guloso", "epic", "blood", 20, 9, "Gourmand: suga a energia de todos a 8 blocos; cada um devolve mana e vida para você. Cada abate restaura 6% da mana e dá +1 de Força e Inteligência por 60s (até +10).",
       { kind: "siphon", radius: 8, power: 1.9, stat: INT, manaEach: 7, manaMax: 42, leech: 0.2, snd: "mob.evocation_illager.cast_spell" }, { level: 24, kills: 260, analyses: 5 }, { trait: { feed: 0.06 } }),
-    U("greed", "Ganância", "mythic", "shadow", 60, 20, "Greed: Desejo de Morte. O alvo a até 20 blocos com menos de 35% da vida morre na hora (chefes e jogadores: só dano pesado) e a vontade dele vira sua mana. +25% de moedas e +8% de XP.",
+    U("greed", "Ganância", "mythic", "shadow", 60, 20, "Greed: Desejo de Morte. O alvo a até 20 blocos com menos de 35% da vida morre na hora (chefes: só dano pesado) e a vontade dele vira sua mana. +25% de moedas e +8% de XP.",
       { kind: "desire", range: 20, power: 4.6, stat: INT, below: 0.35, gain: 0.2, snd: "mob.wither.death" }, { level: 42, coins: 15000, kills: 600 }, { stats: { coin: 25, xp: 8 } }),
     // ---------------- à distância
     U("thrower", "Arremessador", "epic", "physical", 16, 3, "Thrower: arremessa pedra da mochila com força de catapulta (gasta 1 pedra, pedregulho ou bola de neve). Sem pedra, ou agachado, empurra o próprio ar como projétil. Maestria 10: muito mais dano.",
@@ -44,7 +44,7 @@ export default {
     U("cook", "Cozinheiro", "mythic", "void", 60, 30, "Cook: Destino Caótico. Decide que o golpe já acertou: o alvo a até 28 blocos é atingido na hora e, por 12s, nada seu pode ser desviado, barrado por barreira ou resistido.",
       { kind: "fate", range: 28, power: 4.2, stat: INT, sec: 12, snd: "beacon.activate" }, { level: 48, bossKills: 3, kills: 900 }),
     // ---------------- mente e espaço
-    U("bewilder", "Desorientação", "epic", "void", 35, 16, "Bewilder: Charme, a criatura de Etheria na mira obedece a você por 5 min. Sem alvo que sirva, ou agachado: confunde todos a 10 blocos por 8s.",
+    U("bewilder", "Desorientação", "epic", "void", 35, 16, "Bewilder: Charme, a criatura de Etheria na mira obedece a você por 5 min (jogador: 6s). Sem alvo que sirva, ou agachado: confunde todos a 10 blocos por 8s.",
       { kind: "bewilder", range: 18, radius: 10, sec: 8, control: 300, cap: 2, maxRank: 3, snd: "mob.evocation_illager.prepare_wololo" }, { level: 20, analyses: 10 }),
     U("falsifier", "Falsificador", "rare", "shadow", 30, 35, "Falsifier: esconde a presença por 20s e deixa uma ilusão sua no lugar. Com menos de 30% da vida vira Morte Falsa: 3s sem receber quase nenhum dano. Só por ter: inimigos invisíveis a 16 blocos ficam marcados.",
       { kind: "falsify", sec: 20, low: 0.3, fake: 3, snd: "mob.illusioner.mirror_move" }, { level: 12, hurt: 120 }, { trait: { truesight: 16 } }),

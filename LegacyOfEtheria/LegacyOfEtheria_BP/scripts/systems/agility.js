@@ -5,6 +5,7 @@ import { playAnim } from "../core/anim.js";
 // (RP animations/etheria_agility.animation.json via playAnimation), partículas com direção e som. Custos/recargas vêm do pipeline normal de habilidades.
 import { world, system } from "@minecraft/server";
 import { registerExec, helpers, hasSkill, grantSkill } from "./skills.js";
+import { fullSpell } from "./combat.js";
 import { SKILLS } from "../data/skills.js";
 import { AGILITY_LINES, AGILITY_OF, AGI_GATES } from "../data/agility.js";
 import { getData, markDirty } from "../core/db.js";
@@ -188,7 +189,7 @@ function dodgeOf(d) {
   return best;
 }
 function onHurt(ev) {
-  const p = ev.hurtEntity; if (p?.typeId !== "minecraft:player" || !isValid(p)) return;
+  const p = ev.hurtEntity; if (p?.typeId !== "minecraft:player" || !isValid(p) || fullSpell(ev)) return;   // 8.31.1: magia de jogador não é esquivada por sorte
   const amt = ev.damage; if (!(amt > 0)) return;
   const cause = ev.damageSource?.cause; if (cause && !["entityAttack", "projectile", "entityExplosion", "magic", "thorns"].includes(cause)) return;
   const d = getData(p), dg = dodgeOf(d); if (!dg) return;

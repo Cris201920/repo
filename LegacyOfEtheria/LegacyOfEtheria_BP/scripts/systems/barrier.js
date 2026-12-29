@@ -16,7 +16,7 @@ import { isValid, heal, healthComp, bar, say, playSound } from "../core/utils.js
 import { ctx, emitMany, burst } from "./fxlib.js";
 import { liveBudget } from "./particlewings.js";
 import { TT } from "../data/tsm.gen.js";
-import { isValidTarget, hitBox, setDamageHook, returnedFrac } from "./combat.js";
+import { isValidTarget, hitBox, setDamageHook, returnedFrac, fullSpell } from "./combat.js";
 import { barrierUp } from "./barriercharges.js";
 import { registerExec } from "./skills.js";
 import { addBuff } from "./effects.js";
@@ -280,7 +280,7 @@ export function pierceBarrier(attacker, target, n) {
   return took;
 }
 function onHurt(ev) {
-  if (!REG.size) return;
+  if (!REG.size || fullSpell(ev)) return;   // 8.31.1: magia de jogador já descontou a barreira antes de ferir
   const p = ev.hurtEntity, src = ev.damageSource, dmg = ev.damage;
   if (!(dmg > 0) || !HIT.has(src?.cause)) return;
   const att = src.damagingEntity ?? src.damagingProjectile;

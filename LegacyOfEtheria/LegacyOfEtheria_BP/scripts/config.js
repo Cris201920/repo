@@ -1,6 +1,6 @@
 // config.js - Constantes e balanceamento (edite aqui, sem mexer na lógica)
 export const BUILD_PROFILE = "quality"; // o build troca para "performance" na versão leve
-export const VERSION = "8.31.0";
+export const VERSION = "8.31.1";
 export const PROP_KEY = "etheria:data";
 export const WORLD_RANK_KEY = "etheria:ranking";
 export const DATA_VERSION = 3;          // v3: hotbar de habilidades (loadout, instâncias, recargas salvas)
@@ -77,6 +77,7 @@ export const COMBAT = {
   base_crit_dmg: 150,         // % do dano
   def_k: 60,                  // reduction = def/(def+def_k)
   max_reduction: 0.75,
+  pvp_full_spells: true,      // 8.31.1: habilidade/magia de jogador em jogador entra com o dano CHEIO (sem Defesa, armadura, resistência, anulação nem esquiva); false = defesas voltam a cortar
   mob_crit_chance: 0.05,
   boss_crit_chance: 0.10,
   mob_crit_mult: 0.5,         // dano extra no crítico recebido

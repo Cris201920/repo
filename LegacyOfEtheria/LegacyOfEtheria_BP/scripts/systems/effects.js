@@ -102,7 +102,7 @@ export function tickEffects() {
         try {
           const opts = { cause: "magic" };
           if (b.src && isValid(b.src)) { opts.cause = "entityAttack"; opts.damagingEntity = b.src; }
-          if (DOT_HOOK) { try { DOT_HOOK(rec.entity, b.id, b.src); } catch { /* ignore */ } }
+          if (DOT_HOOK) { let done = false; try { done = DOT_HOOK(rec.entity, b.id, b.src && isValid(b.src) ? b.src : undefined, b.dot) === true; } catch { /* ignore */ } if (done) continue; }   // true = já aplicado (jogador em jogador)
           rec.entity.applyDamage(b.dot, opts);
         } catch { /* ignore */ }
       }

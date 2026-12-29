@@ -124,7 +124,7 @@ export function infusedHit(p, target, baseDmg, item, dealDamage, isValidTarget) 
   d.mana -= I.mana; markDirty(p); cdUntil.set(p.id, now + I.cd);
   const fin = fn >= FINISHER_EVERY; if (fin) finN.set(p.id, { n: 0, at: now });
   const extra = Math.max(2, baseDmg * I.mult), at = target.location;
-  { const dd = dealDamage, o = { types: INF_RES[I.col] ?? ["magic"] }; dealDamage = (x, y, n) => dd(x, y, n, o); }   // 8.31: o extra da infusão conta como o elemento dela nas resistências
+  { const dd = dealDamage, o = { types: INF_RES[I.col] ?? ["magic"], spell: true }; dealDamage = (x, y, n) => dd(x, y, n, o); }   // 8.31: o extra da infusão conta como o elemento dela nas resistências
   try { infusionImpact(p, target, I.vis, false, fin); } catch { /* ignore */ }   // impacto próprio da infusão (systems/infusionfx.js); fin = golpe final
   dealDamage(p, target, extra);
   const skip = new Set([target.id]), near = (r) => targetsNear(p.dimension, at, r, p, { exclude: skip });   // 10.x: corpo inteiro, mais perto primeiro

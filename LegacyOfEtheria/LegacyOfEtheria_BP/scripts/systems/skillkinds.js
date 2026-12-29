@@ -51,7 +51,7 @@ registerExec("sense", (player, sk) => {
   const list = around(player.dimension, player.location, ex.radius, player);
   for (const e of list) {
     try { e.addEffect("glowing", ex.sec * 20, { amplifier: 0, showParticles: false }); } catch { /* ignore */ }
-    if (ex.mark) addBuff(e, "mark", ex.sec, { name: "Marcado" });
+    if (ex.mark) addBuff(e, "mark", ex.sec, { name: "Marcado", src: player });
   }
   const pulses = Math.min(6, ex.sec);
   every(20, pulses, () => {
@@ -108,7 +108,7 @@ registerExec("storm", (player, sk, s) => {
   const bolts = sk.element === "shadow" || sk.element === "lightning";
   const hitAt = (p, m) => {
     for (const e of around(dim, p, SR, player)) hitOne(player, e, sk, s, m);   // 6.84: raio de cada golpe cresce com o tier (8.28: exec.strikeR nas grandes)
-    if (ex.healAllies) for (const pl of dim.getPlayers({ location: center, maxDistance: ex.radius + 1 })) heal(pl, ex.healAllies);
+    if (ex.healAllies) for (const pl of dim.getPlayers({ location: center, maxDistance: ex.radius + 1 })) if (!isValidTarget(pl, player)) heal(pl, ex.healAllies);   // 8.31.1: não cura o inimigo atingido
   };
   every(every_, ex.strikes, (i) => {
     if (!isValid(player)) return false;
@@ -172,7 +172,7 @@ registerExec("mark", (player, sk) => {
   const { aim, mark } = H(), ex = sk.exec, a = aim(player, ex.range);
   if (!a.target) return "Sem alvo na mira.";
   mark(a.head, mid(a.target), mid(a.target));
-  addBuff(a.target, "mark", ex.sec, { name: "Analisado" });
+  addBuff(a.target, "mark", ex.sec, { name: "Analisado", src: player });
   try { a.target.addEffect("glowing", ex.sec * 20, { amplifier: 0, showParticles: false }); } catch { /* ignore */ }
   if (ex.analyze) analyze(player, a.target, true);
   return true;
@@ -239,7 +239,7 @@ registerExec("execute", (player, sk, s) => {
 // ------------------------------------------------------------------ pós-efeitos genéricos
 registerPost((player, sk, s, d) => {
   const ex = sk.exec; if (!ex) return;
-  const near = (r) => player.dimension.getPlayers({ location: player.location, maxDistance: r });
+  const near = (r) => player.dimension.getPlayers({ location: player.location, maxDistance: r }).filter((q) => q.id === player.id || !(ex.power > 0) || !isValidTarget(q, player));   // 8.31.1: habilidade que fere não fortalece o inimigo
   if (ex.buffSelf) { addBuff(player, ex.buffSelf.id, ex.buffSelf.sec, { stats: ex.buffSelf.stats, name: sk.name }); applyDerivedStats(player); }
   if (ex.buffAllies) for (const p of near(ex.radius ?? 9)) addBuff(p, ex.buffAllies.id, ex.buffAllies.sec, { name: sk.name, vanilla: [["speed", 0], ["regeneration", 0]] });
   if (ex.invisible) { try { player.addEffect("invisibility", ex.invisible * 20, { amplifier: 0, showParticles: false }); } catch { /* ignore */ } }

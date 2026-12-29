@@ -108,7 +108,7 @@ export const GRAND = {
       dome(dim, "aura_blue", at, R * 0.8, 70); dome(dim, "frost_ball", at, R * 0.5, 66);
       for (const p of ringPts(at, R * 0.7, 8)) column(c, p, { col: "frost", n: 10, h: 6, r: 0.4, tile: T.shard, life: 3, size: 0.6 });
       burst(c, up(at, 1), { col: "frost", n: 30, spd: 2, life: 1.5, size: 0.8, tile: T.cloud, a: 0.5 });
-      o.hit(at, R, 1, { debuff: "paralyze", sec: 4 }); if (tgt) { try { addBuff(tgt, "paralyze", 4); } catch { /* ignore */ } }
+      o.hit(at, R, 1, { debuff: "paralyze", sec: 4 }); if (tgt) { try { addBuff(tgt, "paralyze", 4, { src: pl }); } catch { /* ignore */ } }
       snd(c, "random.glass", { at, vol: 1.6, pitch: 0.5 }); cam(dim, at, [200, 240, 255], 30, 0.25);
     });
     after(96, () => { burst(c, up(at, 1), { col: "ice", n: 50, spd: 8, life: 0.8, size: 0.4, tile: T.shard, acc: [0, -8, 0] }); waves(c, at, R * 1.6, "frost", 3, 3);
@@ -165,7 +165,7 @@ export function startGrandSpells() {
         const fall = o.falloff ? Math.max(0.45, 1 - Math.hypot(e.location.x - p.x, e.location.z - p.z) / r * 0.55) : 1;
         try { H.hitOne(pl, e, sk, s, mult * fall); } catch { /* ignore */ }
         if (o.push) H.push(e, p, o.push, o.lift ?? 0.4);
-        if (o.debuff) { try { addBuff(e, o.debuff, o.sec ?? 3); } catch { /* ignore */ } }
+        if (o.debuff) { try { addBuff(e, o.debuff, o.sec ?? 3, { src: pl }); } catch { /* ignore */ } }
       }
     };
     try { f({ c, dim, from: { ...pl.location }, at, R, target: A.target, caster: pl, hit, foes: (p, r) => H.around(dim, p, r, pl), pull: (e, p) => H.push(e, p, 0.5, 0.05, true) }); }

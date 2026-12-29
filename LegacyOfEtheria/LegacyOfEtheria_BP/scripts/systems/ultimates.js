@@ -21,6 +21,9 @@ import { isLordStage } from "../data/races.js";
 import { lineageOf, formOfPlayer } from "../data/lineages.js";
 import { sageStage, sageText } from "./voice.js";
 import { say, toast } from "../core/utils.js";
+import { isValidTarget } from "./combat.js";
+// 8.31.1: cura e proteção de uma Ultimate valem para quem lançou e aliados, nunca para o jogador que ela está atacando
+const friends = (pl, dim, at, r) => { try { return dim.getPlayers({ location: at, maxDistance: r }).filter((q) => q.id === pl.id || !isValidTarget(q, pl)); } catch { return []; } };
 
 // ------------------------------------------------------------------ utilidades
 const V = (x, y, z) => ({ x, y, z });
@@ -56,7 +59,7 @@ function blast(pl, sk, s, H, at, R, mult, o = {}) {
     const fall = o.falloff ? Math.max(0.45, 1 - Math.hypot(e.location.x - at.x, e.location.z - at.z) / R * 0.55) : 1;
     try { H.hitOne(pl, e, sk, s, mult * fall); } catch { /* ignore */ }
     if (o.push) H.push(e, at, o.push, o.lift ?? 0.4, !!o.inward);
-    if (o.debuff) { try { addBuff(e, o.debuff, o.sec ?? 4); } catch { /* ignore */ } }
+    if (o.debuff) { try { addBuff(e, o.debuff, o.sec ?? 4, { src: pl }); } catch { /* ignore */ } }
   }
   return list;
 }
@@ -156,13 +159,13 @@ ULT.ult_uriel = (pl, sk, s, d, H) => {
   every(sec * 20, 10, (t) => {    // parede da barreira (hexágonos de luz) + efeitos dentro
     if (t < 14) return;
     for (const p of ringPts(center, R, 18, 0.3, t / 20)) column(c, p, { col: t % 20 ? "holy" : "ice", n: 2, h: 6, r: 0.2, tile: T.diamond, life: 0.6 });
-    for (const q of dim.getPlayers({ location: center, maxDistance: R })) { try { addBuff(q, "barrier", 2, { stats: { defense: 25, res_magic: 20 } }); } catch { /* ignore */ } }
-    for (const e of H.around(dim, center, R, pl)) { try { addBuff(e, "chill", 1); } catch { /* ignore */ } }
+    for (const q of friends(pl, dim, center, R)) { try { addBuff(q, "barrier", 2, { stats: { defense: 25, res_magic: 20 } }); } catch { /* ignore */ } }
+    for (const e of H.around(dim, center, R, pl)) { try { addBuff(e, "chill", 1, { src: pl }); } catch { /* ignore */ } }
   });
   const A = H.aim(pl, sk.exec.range), tgt = A.target;
   if (tgt) after(20, () => {      // prisão dimensional: cubo de runas girando
     const p = tgt.location;
-    try { addBuff(tgt, "paralyze", 6); } catch { /* ignore */ }
+    try { addBuff(tgt, "paralyze", 6, { src: pl }); } catch { /* ignore */ }
     try { H.hitOne(pl, tgt, sk, s, 1.5); } catch { /* ignore */ }
     every(120, 5, () => { if (!valid(tgt)) return; const q = tgt.location;
       for (const pl2 of ["xy", "yz"]) layer(c, up(q, 1), { plane: pl2, tile: CIRCLE.space, size: 2.6, rot: 120, life: 0.35, col: "ice", a: 0.9 });
@@ -183,7 +186,7 @@ ULT.ult_raphael = (pl, sk, s, d, H) => {
     try { pl.addEffect("speed", sec * 20, { amplifier: 1, showParticles: false }); pl.addEffect("haste", sec * 20, { amplifier: 1, showParticles: false }); } catch { /* ignore */ }
     const lines = [];
     for (const e of foes) {
-      try { addBuff(e, "sloth", 8); addBuff(e, "mark", 10); } catch { /* ignore */ }
+      try { addBuff(e, "sloth", 8, { src: pl }); addBuff(e, "mark", 10, { src: pl }); } catch { /* ignore */ }
       let hp = "?"; try { const h = e.getComponent("minecraft:health"); hp = `${Math.ceil(h.currentValue)}/${Math.ceil(h.effectiveMax)}`; } catch { /* ignore */ }
       lines.push(`§b${(e.nameTag || e.typeId.split(":")[1]).replace(/_/g, " ")} §7vida ${hp}`);
       const p = up(e.location, 2.4);
@@ -249,7 +252,7 @@ ULT.ult_faust = (pl, sk, s, d, H) => {
     const a = up(pl.location, 1.5), dir = pl.getViewDirection(), b = add(a, dir, sk.exec.range);
     for (let k = 0; k < 3; k++) after(k * 2, () => bolt(c, a, b, { col: k === 1 ? "white" : "bolt", w: 0.7 - k * 0.15, jitter: 0.8, branch: 0.25, life: 0.35 }));
     for (let i = 2; i < sk.exec.range; i += 3) { const p = add(a, dir, i); ringFlat(c, p, { col: "wind", n: 6, radius: 2.2, life: 0.35, tile: T.zig, size: 0.3 });
-      for (const e of H.around(dim, p, 2.6, pl)) { try { H.hitOne(pl, e, sk, s, 1 / 4); addBuff(e, "paralyze", 3); } catch { /* ignore */ } } }
+      for (const e of H.around(dim, p, 2.6, pl)) { try { H.hitOne(pl, e, sk, s, 1 / 4); addBuff(e, "paralyze", 3, { src: pl }); } catch { /* ignore */ } } }
     impactCam(dim, a, [210, 230, 255], 40, 0.55);
     snd(c, "ambient.weather.thunder", { at: b, vol: 2, pitch: 0.6 });
   });
@@ -334,7 +337,7 @@ ULT.ult_metatron = (pl, sk, s, d, H) => {
     shockwaves(c, center, R * 1.3, "gold", 4, 3);
     impactCam(dim, center, [255, 250, 220], 44, 0.4);
     blast(pl, sk, s, H, center, R, 2.2, { falloff: true, push: 1, lift: 0.5 });
-    for (const q of dim.getPlayers({ location: center, maxDistance: R })) { try { q.addEffect("regeneration", 120, { amplifier: 2 }); q.addEffect("instant_health", 1, { amplifier: 1 }); } catch { /* ignore */ } }
+    for (const q of friends(pl, dim, center, R)) { try { q.addEffect("regeneration", 120, { amplifier: 2 }); q.addEffect("instant_health", 1, { amplifier: 1 }); } catch { /* ignore */ } }
     snd(c, "random.explode", { at: center, vol: 1.6, pitch: 1.4 });
   });
   return true;
@@ -407,7 +410,7 @@ ULT.ult_michael = (pl, sk, s, d, H) => {
       const p = { ...e.location };
       disc(c, p, { col: "gold", circle: CIRCLE.holy, size: 3, life: sec, rot: 60 });
       for (const k of [0, 1, 2, 3]) { const a = (k / 4) * Math.PI * 2, anchor = V(p.x + Math.cos(a) * 3, p.y + 3.5, p.z + Math.sin(a) * 3); bolt(c, anchor, up(p, 1), { col: "gold", w: 0.12, jitter: 0.15, seg: 4, life: 0.5 }); }
-      try { addBuff(e, "paralyze", sec); H.hitOne(pl, e, sk, s, 1); } catch { /* ignore */ }
+      try { addBuff(e, "paralyze", sec, { src: pl }); H.hitOne(pl, e, sk, s, 1); } catch { /* ignore */ }
     }
     snd(c, "random.anvil_use", { at: center, vol: 1.2, pitch: 0.6 });
     impactCam(dim, center, [255, 230, 150], R + 6, 0.2);

@@ -14,7 +14,7 @@ import { openBarrier } from "./barrier.js";
 import { isValidTarget, targetsNear, hitCenter, dealDamage, setUniques } from "./combat.js";
 import { isValid, dist, heal, healthComp, say, playSound, countItem, removeItem } from "../core/utils.js";
 import { ALLY_TAG } from "../config.js";
-import { afflict, canControl, controlEntity, floorOf } from "./guiakinds.js";
+import { afflict, canControl, controlEntity, floorOf, subdue } from "./guiakinds.js";
 import { uniFx } from "./unicasfx.js";
 
 export const MODE = new Map();   // jogador -> "a" (normal) | "b" (agachado)
@@ -73,7 +73,7 @@ function shieldCut(v, n, attacker, reflected) {
   let left = n; const m = mirrors.get(v.id);
   if (m && hasBuff(v, "uq_reflect")) {
     m.sum += n; left *= m.keep; uniStats.reflected++;
-    if (!reflected && attacker && attacker.id !== v.id) later(1, () => { if (live(attacker) && isValid(v)) { dealDamage(v, attacker, Math.min(n, 400), { types: ["spiritual"], reflected: true }); try { fxOf(v, "uq_reflector")?.bounce?.(v, attacker); } catch { /* ignore */ } } });
+    if (!reflected && attacker && attacker.id !== v.id) later(1, () => { if (live(attacker) && isValid(v)) { dealDamage(v, attacker, Math.min(n, 400), { types: ["spiritual"], reflected: true, spell: true }); try { fxOf(v, "uq_reflector")?.bounce?.(v, attacker); } catch { /* ignore */ } } });
   }
   const g = guarded.get(v.id);
   if (g && system.currentTick < g.end && isValid(g.by) && g.by.id !== v.id) {
@@ -104,11 +104,11 @@ setUniques({
     return n * k;
   },
   pre(v, n, attacker, o) {
-    if (!o?.reflected && !o?.sure && attacker && Math.random() < dodgeChance(v) * 0.5) { dodged(v); return 0; }   // habilidades: metade da chance (golpe grande continua acertando)
+    if (!o?.reflected && !o?.sure && !o?.full && attacker && Math.random() < dodgeChance(v) * 0.5) { dodged(v); return 0; }   // habilidades de criaturas: metade da chance; de jogador (full) nunca erram
     n = shieldCut(v, n, attacker, o?.reflected);
     const q = traitsOf(v).second, hp = healthComp(v)?.currentValue ?? 20;
     if (q && n >= hp && (secondAt.get(v.id) ?? -1e9) <= system.currentTick) n = Math.max(0, hp - 1);   // fica com 1 de vida e o after() devolve o resto
-    passed.set(v.id, system.currentTick); if (passed.size > 200) passed.clear();
+    if (!o?.full) { passed.set(v.id, system.currentTick); if (passed.size > 200) passed.clear(); }
     return n;
   },
   /** golpe do mundo/mob já aplicado: devolve quanto do que sobrou volta para a vida */
@@ -173,13 +173,13 @@ registerExec("unyield", (player, sk) => {
 registerExec("reap", (player, sk, s) => {
   const { aim, hitOne, mark } = H(), ex = sk.exec, L = player.location; let got = 0; const drain = (r) => { got += (r?.dmg ?? 0) * ex.leech; };
   if (sneak(player)) { pick(player, "b"); mark(L, L, L); const list = targetsNear(player.dimension, L, ex.radius, player); if (!list.length) return "Ninguém por perto para ceifar."; for (const e of list) drain(hitOne(player, e, sk, s, 0.7)); }
-  else { pick(player, "a"); const a = aim(player, ex.range), t = a.target; if (!t) return "Sem alvo na mira."; mark(a.head, hitCenter(t), hitCenter(t)); const h = healthComp(t), low = h && h.currentValue <= h.effectiveMax * ex.low; drain(hitOne(player, t, sk, s, low ? (bossy(t) || isPl(t) ? 1.6 : ex.mult) : 1)); if (low) bar(player, "§4§lCEIFADO!"); }
+  else { pick(player, "a"); const a = aim(player, ex.range), t = a.target; if (!t) return "Sem alvo na mira."; mark(a.head, hitCenter(t), hitCenter(t)); const h = healthComp(t), low = h && h.currentValue <= h.effectiveMax * ex.low; drain(hitOne(player, t, sk, s, low ? (bossy(t) ? 1.6 : ex.mult) : 1)); if (low) bar(player, "§4§lCEIFADO!"); }
   if (got > 0) heal(player, Math.min(got, 14)); return true;
 });
 registerExec("villain", (player, sk, s) => {
   const { aim, hitOne, mark, push } = H(), ex = sk.exec, L = player.location;
   if (sneak(player)) {
-    pick(player, "b"); const a = aim(player, ex.range), t = a.target; if (!t || isPl(t)) return "Mire numa criatura para usar o Carisma."; const why = canControl(t, ex.maxRank); if (why) return why;
+    pick(player, "b"); const a = aim(player, ex.range), t = a.target; if (!t) return "Mire em alguém para usar o Carisma."; if (isPl(t)) { mark(a.head, hitCenter(t), hitCenter(t)); return subdue(player, t, sk.name); } const why = canControl(t, ex.maxRank); if (why) return why;
     mark(a.head, hitCenter(t), hitCenter(t)); if (!controlEntity(player, t, ex.control, ex.cap)) return "Não foi possível dominar."; say(player, `§5[${sk.name}] §7Ela serve a você por ${ex.control / 60} min.`); return true;
   }
   pick(player, "a"); mark(L, L, L); for (const e of targetsNear(player.dimension, L, ex.radius, player)) { hitOne(player, e, sk, s, 0.8); afflict(player, e, [["fear", ex.sec], ["weak", ex.sec]]); push(e, L, 1.3, 0.3); } return true;
@@ -190,7 +190,7 @@ registerExec("siphon", (player, sk, s) => {
 });
 let siphoned = []; export const lastSiphon = () => siphoned;
 registerExec("desire", (player, sk, s) => {
-  const { aim, hitOne, mark } = H(), ex = sk.exec, a = aim(player, ex.range), t = a.target; if (!t) return "Sem alvo na mira."; const h = healthComp(t), low = h && h.currentValue <= h.effectiveMax * ex.below, dies = low && !isPl(t) && !bossy(t);
+  const { aim, hitOne, mark } = H(), ex = sk.exec, a = aim(player, ex.range), t = a.target; if (!t) return "Sem alvo na mira."; const h = healthComp(t), low = h && h.currentValue <= h.effectiveMax * ex.below, dies = low && !bossy(t);
   pick(player, dies ? "b" : "a"); mark(a.head, hitCenter(t), hitCenter(t));
   if (dies) { dealDamage(player, t, h.currentValue * 4 + 100, { sk: { ...sk, exec: { ...ex, sure: true } } }); later(1, () => { if (isValid(player)) bar(player, `§6§lDESEJO DE MORTE §d+${addMana(player, getStats(player).maxMana * ex.gain)} mana`); }); }
   else hitOne(player, t, sk, s, low ? 1.5 : 1); return true;
@@ -229,7 +229,7 @@ registerExec("fate", (player, sk, s) => {
 // ---------------- mente e espaço
 registerExec("bewilder", (player, sk) => {
   const { aim, mark } = H(), ex = sk.exec, L = player.location, a = sneak(player) ? null : aim(player, ex.range), t = a?.target;
-  if (t && !isPl(t) && !canControl(t, ex.maxRank)) { pick(player, "a"); mark(a.head, hitCenter(t), hitCenter(t)); if (controlEntity(player, t, ex.control, ex.cap)) { say(player, `§d[${sk.name}] §7Encantada: ela obedece a você por ${ex.control / 60} min.`); return true; } }
+  if (t && (isPl(t) || !canControl(t, ex.maxRank))) { pick(player, "a"); mark(a.head, hitCenter(t), hitCenter(t)); if (isPl(t)) return subdue(player, t, sk.name); if (controlEntity(player, t, ex.control, ex.cap)) { say(player, `§d[${sk.name}] §7Encantada: ela obedece a você por ${ex.control / 60} min.`); return true; } }
   const list = targetsNear(player.dimension, L, ex.radius, player); if (!list.length) return "Nenhum inimigo a 10 blocos."; pick(player, "b"); mark(L, L, L); for (const e of list) afflict(player, e, [["confuse", ex.sec], ["weak", ex.sec]]); return true;
 });
 registerExec("falsify", (player, sk) => {
@@ -266,7 +266,7 @@ registerExec("reflect", (player, sk, s) => {
   const ex = sk.exec, L = player.location; pick(player, "a"); H().mark(L, L, L); const m = { sum: 0, keep: ex.keep }; mirrors.set(player.id, m); addBuff(player, "uq_reflect", ex.sec, { name: "Reflexo Ecoante" }); const fx = fxOf(player, sk.id);
   loop(20, ex.sec, () => { if (!isValid(player) || mirrors.get(player.id) !== m) return false; fx?.pulse?.(player); }, () => {
     if (mirrors.get(player.id) !== m) return; mirrors.delete(player.id); if (!isValid(player) || !(m.sum > 0)) return; const at = player.location, list = targetsNear(player.dimension, at, ex.radius, player); try { fx?.echo?.(at, ex.radius); } catch { /* ignore */ }
-    for (const e of list) { dealDamage(player, e, Math.min(m.sum, 60 + s.int * 3), { types: ["spiritual"], reflected: true }); H().push(e, at, 1.2, 0.35); } bar(player, `§b§lCONTRA-ECO §f${Math.round(m.sum)} de dano devolvido`);
+    for (const e of list) { dealDamage(player, e, Math.min(m.sum, 60 + s.int * 3), { types: ["spiritual"], reflected: true, spell: true }); H().push(e, at, 1.2, 0.35); } bar(player, `§b§lCONTRA-ECO §f${Math.round(m.sum)} de dano devolvido`);
   }); return true;
 });
 registerExec("guard", (player, sk) => {

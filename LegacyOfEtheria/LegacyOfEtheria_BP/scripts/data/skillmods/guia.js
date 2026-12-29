@@ -72,7 +72,7 @@ export default {
       { kind: "hex", self: true, radius: 10, debuffs: [["confuse", 12]], snd: "mob.evocation_illager.cast_spell" }),
     M("invisible", "Invisível", "arcane", "epic", 24, 30, 60, "Invisible: você desaparece por 60s.",
       { kind: "buff", sec: 60, invisible: 60, buff: { id: "mg_invisible", stats: { agility: 2 } }, snd: "mob.illusion_illager.mirror_move" }, { cat: "Suporte" }),
-    M("dominate", "Dominar", "blood", "legendary", 42, 60, 60, "Dominate: domina a mente de uma criatura de nível baixo (até a classe C). Por 3 minutos ela luta ao seu lado. Máximo de 2.",
+    M("dominate", "Dominar", "blood", "legendary", 42, 60, 60, "Dominate: domina a mente de uma criatura de nível baixo (até a classe C). Por 3 minutos ela luta ao seu lado. Máximo de 2. Em jogador: por 6s ele anda até você, tonto e sem conjurar.",
       { kind: "control", range: 16, maxRank: 3, sec: 180, cap: 2, snd: "mob.evocation_illager.prepare_wololo" }),
     M("mental_crush", "Esmagamento Mental", "blood", "legendary", 45, 52, 18, "Mental Crush: esmaga a mente do alvo e de quem está colado nele: dano espiritual, confusão e fraqueza.",
       { kind: "target_aoe", range: 26, radius: 3.5, power: 3.9, stat: INT, debuff: { id: "confuse", sec: 12 }, also: [["weak", 12]], snd: "mob.warden.sonic_boom" }, { req: ["mg_confusion"] }),

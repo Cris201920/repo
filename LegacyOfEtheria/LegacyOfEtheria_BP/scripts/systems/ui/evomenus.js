@@ -19,7 +19,7 @@ export function openResist(p, onBack) {
   const d = getData(p), rows = resRows(d), n = resCount(d);
   const L = [`§fResistências: §a${n.r}§7/22   §fAnulações: §d${n.n}§7/22`,
     "§7Aprende-se apanhando: cada golpe daquele tipo soma pontos.", "§a● Resistência§7: só o golpe maior que metade da sua vida atual machuca, e pela metade.", "§d◆ Anulação§7: esse tipo de dano é zerado.",
-    "§8Inimigos de classe S ou maior reduzem as suas defesas.", ""];
+    "§8Inimigos de classe S ou maior reduzem as suas defesas.", "§8Magia e habilidade de outro jogador não são cortadas: só barreira segura.", ""];
   for (const lv of ["easy", "mid", "hard"]) { L.push(`§e§l${RES_LEVELS[lv].name}`); for (const r of rows) if (r.def.lv === lv) L.push(r.line); L.push(""); }
   menu(p, "§l§6RESISTÊNCIAS", L.join("\n"), [
     { text: "§lComo aprender cada uma", icon: "menu_skills", run: () => menu(p, "§l§6COMO APRENDER", rows.map((r) => `${r.def.col}${RESIST[r.id].name}\n §7${r.def.src} §8· ${RES_LEVELS[r.def.lv].pts} pontos, depois ${RES_LEVELS[r.def.lv].pts * NULL_MULT} para anular`).join("\n"), [back(() => openResist(p, onBack))]) },

@@ -14,7 +14,7 @@ import { world, system, Player } from "@minecraft/server";
 import { getData, markDirty } from "../core/db.js";
 import { heal, healthComp, isValid, playSound } from "../core/utils.js";
 import { ctx, mote, ringFlat, burst, implode, helix, after, T } from "./fxlib.js";
-import { inCombat } from "./combat.js";
+import { inCombat, setShieldHook, fullSpell } from "./combat.js";
 import { pressureGap, pulse } from "./power.js";
 import { sageText } from "./voice.js";
 import { emit, EV } from "../core/bus.js";
@@ -63,15 +63,9 @@ function rebuildFx(p) {
   after(16, () => { if (isValid(p)) { const k = ctx(p, 1); ringFlat(k, at(p.location, 1), { col: "mana", tile: T.ring, n: 20, radius: 1.1, spd: 0.3, life: 0.6, size: 0.14 }); shell(k, p, 7, 4); } });
 }
 
-function onHurt(ev) {
-  const p = ev.hurtEntity; if (!(p instanceof Player)) return;
-  const d = getData(p); if (!barrierUp(d)) return;
-  const src = ev.damageSource, cause = src?.cause, att = src?.damagingEntity ?? src?.damagingProjectile;
-  if (!HIT.has(cause) || (cause === "magic" && !att)) return;   // dano contínuo / reaplicações sem atacante: só a Resistência amortece
-  const now = system.currentTick, key = att?.id ?? cause, m = last.get(p.id) ?? new Map(); last.set(p.id, m);
-  const prev = m.get(key), dmg = ev.damage, h = healthComp(p);
-  const pierce = pressureGap(p) >= 3 && att && !(att instanceof Player) && /etheria:/.test(att.typeId ?? "");
-  if (h && h.currentValue > 0 && dmg > 0) heal(p, pierce ? dmg * 0.5 : dmg);   // o golpe é anulado (metade, se o chefe fura a barreira)
+/** gasta a carga de um golpe anulado (o mesmo atacante só gasta outra depois de BARRIER.perAttacker ticks) */
+function spend(p, d, key, att, pierce) {
+  const now = system.currentTick, m = last.get(p.id) ?? new Map(); last.set(p.id, m); const prev = m.get(key);
   if (prev !== undefined && now - prev < BARRIER.perAttacker) return;          // mesmo golpe/área: não gasta outra carga
   m.set(key, now); if (m.size > 24) m.delete(m.keys().next().value);
   const b = barrierOf(d); b.charges = Math.max(0, b.charges - (pierce ? 2 : 1)); b.regenAt = Date.now() + BARRIER.regenMs; markDirty(p);
@@ -89,6 +83,19 @@ function onHurt(ev) {
     else if (b.charges === 2) { try { sageText(p, "Barreira prestes a se romper.", { pri: 3, key: "barrier.low", cd: 600 }); } catch { /* ignore */ } }
     emit(EV.BARRIER_BLOCK, { player: p, left: b.charges, pierce });
   }
+}
+/** 8.31.1: habilidade de outro jogador: anulada ANTES de ferir (o dano entra cheio, então devolver depois não salvaria de um golpe fatal) */
+function shield(p, att) { const d = getData(p); if (!barrierUp(d)) return false; spend(p, d, att?.id ?? "magic", att, false); return true; }
+
+function onHurt(ev) {
+  const p = ev.hurtEntity; if (!(p instanceof Player) || fullSpell(ev)) return;   // magia de jogador já passou por shield()
+  const d = getData(p); if (!barrierUp(d)) return;
+  const src = ev.damageSource, cause = src?.cause, att = src?.damagingEntity ?? src?.damagingProjectile;
+  if (!HIT.has(cause) || (cause === "magic" && !att)) return;   // dano contínuo / reaplicações sem atacante: só a Resistência amortece
+  const dmg = ev.damage, h = healthComp(p);
+  const pierce = pressureGap(p) >= 3 && att && !(att instanceof Player) && /etheria:/.test(att.typeId ?? "");
+  if (h && h.currentValue > 0 && dmg > 0) heal(p, pierce ? dmg * 0.5 : dmg);   // o golpe é anulado (metade, se o chefe fura a barreira)
+  spend(p, d, att?.id ?? cause, att, pierce);
 }
 
 let beat = 0;
@@ -117,6 +124,7 @@ function tick() {
 
 export function startBarrier() {
   world.afterEvents.entityHurt.subscribe(onHurt, { entityTypes: ["minecraft:player"] });
+  setShieldHook(shield);
   system.runInterval(tick, 10);
   world.afterEvents.playerLeave.subscribe((ev) => last.delete(ev.playerId));
   addHudLine((p) => {

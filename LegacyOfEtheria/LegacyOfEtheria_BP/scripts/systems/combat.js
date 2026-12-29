@@ -37,7 +37,9 @@ export function pvpOn() {
   if (pvpCache === undefined) { try { pvpCache = world.getDynamicProperty(PVP_KEY) !== false; } catch { pvpCache = true; } }
   return pvpCache;
 }
-export function setPvp(on) { pvpCache = !!on; try { world.setDynamicProperty(PVP_KEY, !!on); } catch { /* ignore */ } }
+export function setPvp(on) { pvpCache = !!on; try { world.setDynamicProperty(PVP_KEY, !!on); } catch { /* ignore */ } if (on) { try { world.gameRules.pvp = true; } catch { /* ignore */ } } }
+/** 8.31.1: regra "fogo amigo" (gamerule pvp) do mundo. Desligada, o próprio jogo pode descartar o dano entre jogadores. */
+export const worldPvp = () => { try { return world.gameRules.pvp !== false; } catch { return true; } };
 export function teamOf(p) { try { const t = p.getTags().find((x) => x.startsWith("etheria_team_")); return t ? t.slice(13) : undefined; } catch { return undefined; } }
 export function setTeam(p, name) {
   try { for (const t of p.getTags()) if (t.startsWith("etheria_team_")) p.removeTag(t); if (name) p.addTag("etheria_team_" + name.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 16)); } catch { /* ignore */ }
@@ -147,6 +149,32 @@ export function setResist(o) { RES = o; }
 // 8.31: habilidades únicas (systems/unicas.js): esquiva, reflexo, proteção de aliados, emboscada e golpe que não pode ser evitado
 let UNI = null;
 export function setUniques(o) { UNI = o; }
+// 8.31.1: "as magias têm que acertar os jogadores, com o dano cheio". Habilidade de jogador em jogador (o.sk) e magia gravada na espada (o.spell) entram INTEIRAS:
+// nada que corta porcentagem conta (esquiva passiva, resistência/anulação, Defesa, armadura e efeito Resistência do jogo). Só segura o que BLOQUEIA: barreiras
+// (cargas e domo), e as habilidades que o próprio alvo ativou (Refletor, Guardião, janela do Predador). Causa "magic": a armadura do jogo não corta magia.
+let SHIELD = null;
+/** Barreira passiva (systems/barriercharges.js): fn(alvo, atacante) -> true = golpe anulado (gasta carga) ANTES de ferir */
+export function setShieldHook(fn) { SHIELD = fn; }
+const fullAt = new Map(), warnAt = new Map();   // alvo -> tick do último golpe cheio · atacante -> tick do último aviso
+/** este ferimento é uma habilidade de jogador que entra inteira? (quem devolve vida depois do golpe pergunta aqui) */
+export function fullSpell(ev) { const s = ev?.damageSource; return s?.cause === "magic" && isPlayer(s.damagingEntity) && system.currentTick - (fullAt.get(ev.hurtEntity?.id) ?? -99) <= 1; }
+export const pvpFull = (attacker, target) => COMBAT.pvp_full_spells && isPlayer(attacker) && isPlayer(target);
+function hitFull(attacker, target, n) {
+  let amp = -1; try { amp = target.getEffect("resistance")?.amplifier ?? -1; } catch { /* ignore */ }
+  const keep = 1 - 0.2 * (amp + 1);   // o efeito Resistência corta 20% por nível até de magia: compensado (nível V ou mais = imune de propósito, fica)
+  if (fullAt.size > 200) fullAt.clear(); fullAt.set(target.id, system.currentTick);
+  target.applyDamage(keep > 0 ? n / keep : n, { cause: "magic", damagingEntity: attacker });
+  if (!worldPvp() && system.currentTick - (warnAt.get(attacker.id) ?? -1e9) > 2400) {   // no máximo um aviso a cada 2 min
+    warnAt.set(attacker.id, system.currentTick);
+    try { attacker.sendMessage("§6[Etheria] §cO \"Fogo amigo\" deste mundo está desligado e pode bloquear o dano entre jogadores. §7Ligue nas configurações do mundo, ou um administrador usa §f!pvp on§7."); } catch { /* ignore */ }
+  }
+  return n;
+}
+/** dano por segundo (sangramento, queimadura...) que um jogador deixou em outro: mesmo tratamento da magia que o causou */
+export function dotFull(attacker, target, n) {
+  if (!isValid(target) || !isValid(attacker)) return; if (SHIELD && SHIELD(target, attacker)) return;
+  if (DMG_HOOK) n = DMG_HOOK(target, n, attacker); if (n > 0) hitFull(attacker, target, n);
+}
 const backAt = new Map();   // id -> { tick, k }: fração do golpe já devolvida (a barreira real usa para não curar a mais)
 export const returnedFrac = (p, cause) => { const b = backAt.get(p.id); return b && b.tick === system.currentTick ? b.k : hurtReduction(p, cause); };
 /** Aplica dano de habilidade/efeito creditando o atacante (para XP, drops e quests). */
@@ -154,10 +182,12 @@ export function dealDamage(attacker, target, amount, o = {}) {
   if (!isValid(target) || !(amount > 0)) return 0;
   if (attacker instanceof Player) { try { amount *= pressureMul(attacker, target); } catch { /* ignore */ } }   // 6.55: pressão de poder
   amount *= vulnOf(target);   // 8.31: Corrosão enfraquece a armadura do alvo
-  let sure = false;
+  let sure = false; const full = !!(o.sk || o.spell) && pvpFull(attacker, target); if (full) o = { ...o, full };
   if (UNI) { try { sure = UNI.sure(attacker, o); if (isPlayer(attacker)) amount = UNI.out(attacker, target, amount); if (isPlayer(target)) amount = UNI.pre(target, amount, attacker, sure ? { ...o, sure } : o); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
+  if (full && !sure && SHIELD) { try { if (SHIELD(target, attacker)) return 0; } catch { /* ignore */ } }
   if (DMG_HOOK && !sure) { try { amount = DMG_HOOK(target, amount, attacker); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
   // 8.31: o.sk / o.types = tipo do golpe; o.parts = dano extra de outro tipo no mesmo golpe (gravações), um único applyDamage
+  if (full) { try { RES?.learn(target, amount, o); } catch { /* ignore */ } try { return hitFull(attacker, target, amount); } catch { return 0; } }
   if (RES && !sure && isPlayer(target)) { try { amount = RES.pre(target, amount, attacker, o); for (const q of o.parts ?? []) amount += RES.pre(target, q.amount, attacker, { types: q.types }); } catch { /* ignore */ } if (!(amount > 0)) return 0; }
   else { for (const q of o.parts ?? []) amount += q.amount; if (sure && RES && isPlayer(target)) { try { RES.sure(target); } catch { /* ignore */ } } }   // golpe que ignora defesas: o evento de ferimento também não devolve
   try {
@@ -171,7 +201,7 @@ function applyOnHit(player, target, onHit, dmg) {
   switch (onHit.kind) {
     case "burn": try { target.setOnFire(onHit.sec ?? 4, true); } catch { /* ignore */ } break;
     case "bleed": addBuff(target, "bleed", onHit.sec ?? 5, { src: player, dot: 1.5 + dmg * 0.12 }); break;
-    case "slow": addBuff(target, "chill", onHit.sec ?? 3); break;
+    case "slow": addBuff(target, "chill", onHit.sec ?? 3, { src: player }); break;
     case "heal": heal(player, onHit.amount ?? 3); break;
     default: break;
   }
@@ -230,14 +260,14 @@ function onHurt(ev) {
   const v = ev.hurtEntity;
   if (!(v instanceof Player)) return;
   const src = ev.damageSource; const cause = src?.cause;
-  const red = hurtReduction(v, cause);
+  const full = fullSpell(ev), red = full ? 0 : hurtReduction(v, cause);   // 8.31.1: magia de jogador não é devolvida
   const dmg = ev.damage;
   const h = healthComp(v);
   markCombat(v);
   { const dd = getData(v); (dd.stat ??= { hurt: 0, dist: 0, idle: 0 }).hurt++; }
-  let extra = 0; if (RES && dmg > 0) { try { extra = RES.post(v, dmg * (1 - red), cause, src, dmg) || 0; } catch { /* ignore */ } }
+  let extra = 0; if (RES && dmg > 0 && !full) { try { extra = RES.post(v, dmg * (1 - red), cause, src, dmg) || 0; } catch { /* ignore */ } }
   let pass = 1;   // parte do golpe que atravessou escudos/proteções das únicas (o crítico do mob respeita a mesma proteção)
-  if (UNI && dmg > 0) { try { const left = dmg * (1 - red) - extra, back = UNI.post(v, left, cause, src) || 0; extra += back; if (left > 0) pass = Math.max(0, 1 - back / left); } catch { /* ignore */ } }
+  if (UNI && dmg > 0 && !full) { try { const left = dmg * (1 - red) - extra, back = UNI.post(v, left, cause, src) || 0; extra += back; if (left > 0) pass = Math.max(0, 1 - back / left); } catch { /* ignore */ } }
   if (dmg > 0) backAt.set(v.id, { tick: system.currentTick, k: Math.min(1, red + extra / dmg) });
   if (h && h.currentValue > 0 && dmg > 0) heal(v, dmg * red + extra);
   let saved = false; if (UNI) { try { saved = !!UNI.after(v); } catch { /* ignore */ } }

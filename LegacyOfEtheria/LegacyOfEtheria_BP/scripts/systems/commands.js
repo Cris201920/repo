@@ -35,7 +35,7 @@ import { coreCmd } from "./charybdis.js";
 import { toggleForm, FORMS } from "./truedragon.js";
 import { setDragonModel, modelName } from "./dragonmodel.js";
 import { placeArena, anchorFromPlayer, keyOfBoss, arenaKeys, verifyAll, ARENAS, results as arenaResults } from "./arenas.js";
-import { pvpOn, setPvp, teamOf, setTeam } from "./combat.js";
+import { pvpOn, setPvp, teamOf, setTeam, worldPvp } from "./combat.js";
 import { structCmd } from "./structcmd.js";
 import { canBuild, canSpawnStructures, CREATIVE_ONLY } from "../core/perm.js";
 import { namingCmd } from "./naming.js";
@@ -99,7 +99,7 @@ function run(p, cmd, args, trusted = false) {
     case "pvp": {
       const a = (args[0] ?? "status").toLowerCase();
       if (a === "on" || a === "off") { if (!p.hasTag(ADMIN_TAG)) return say(p, "§cSó administradores ligam/desligam o PvP."); setPvp(a === "on"); for (const q of world.getAllPlayers()) say(q, `§6[Etheria] §7PvP ${a === "on" ? "§cLIGADO§7: habilidades e golpes atingem outros jogadores" : "§aDESLIGADO"}.`); return; }
-      return say(p, `§6[Etheria] §7PvP: ${pvpOn() ? "§cligado" : "§adesligado"}§7. Sua equipe: §f${teamOf(p) ?? "nenhuma"}§7. Admin: §f!pvp on|off§7. Equipes: §f!time <nome>§7 / §f!time sair§7.`);
+      return say(p, `§6[Etheria] §7PvP: ${pvpOn() ? "§cligado" : "§adesligado"}§7.${pvpOn() && !worldPvp() ? " §c(mas o \"Fogo amigo\" do mundo está desligado: use !pvp on)§7" : ""} Sua equipe: §f${teamOf(p) ?? "nenhuma"}§7. Admin: §f!pvp on|off§7. Equipes: §f!time <nome>§7 / §f!time sair§7.`);
     }
     case "arena": {   // !arena lista | !arena verificar | !arena <boss>  (coloca a arena exclusiva do boss na hora, na sua frente)
       if (!canSpawnStructures(p)) return say(p, CREATIVE_ONLY);   // 6.40: só no criativo

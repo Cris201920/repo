@@ -2,6 +2,7 @@
 //   aprender: cada golpe recebido soma pontos no tipo dele -> resistência -> (mais pontos) -> anulação. Raças trazem as suas de nascença.
 //   proteger: habilidade de jogador -> corta ANTES do dano (combat.dealDamage); golpe do mundo/mob -> devolve na hora (combat.onHurt), porque
 //   a API estável não deixa mudar o dano antes de acontecer. Limite real: um golpe do mundo que mata de uma vez não dá tempo de devolver.
+//   8.31.1: habilidade de JOGADOR em jogador entra inteira (combat.js hitFull): ensina a resistência, mas não é cortada por ela.
 //   efeitos: resistência = metade da duração; anulação = o efeito não pega (effects.addBuff) e os efeitos do jogo daquele tipo são retirados.
 //   atacante de classe S ou maior reduz as defesas (regra "EP para reduzir resistências" do guia): anulação age como resistência, resistência corta metade.
 // Salvo em d.resist = { p: { tipo: pontos }, r: { tipo: 1|2 } }.
@@ -10,8 +11,8 @@ import { getData, markDirty, saveNow } from "../core/db.js";
 import { isValid, healthComp, say, playSound, bar } from "../core/utils.js";
 import { SOUNDS } from "../config.js";
 import { RESIST, RES_IDS, RES_LEVELS, NULL_MULT, HIGH_RANK, CAUSE_RES, ELEM_RES, BYID_RES, DEBUFF_RES, MOB_RES, RACE_RES } from "../data/resistances.js";
-import { setBuffGuard, setDotHook } from "./effects.js";
-import { setResist } from "./combat.js";
+import { setBuffGuard, setDotHook, PRESETS } from "./effects.js";
+import { setResist, pvpFull, dotFull } from "./combat.js";
 import { entityRank, raceDepth } from "./power.js";
 import { announceInfo } from "./sageannounce.js";
 import { checkAchievements } from "./achievements.js";
@@ -106,10 +107,10 @@ const KEY = { fire: "fire", heat: "fire", cold: "ice", electricity: "lightning",
 /** chave de res_* do golpe já anunciado (magia/chefe), sem consumir o aviso */
 function keyOf(p) { const h = hint.get(p.id); return h && system.currentTick - h.tick <= 1 ? KEY[h.types[0]] : undefined; }
 /** efeito negativo do addon: devolve o multiplicador da duração (0 = não pega) */
-function buffGuard(e, id) {
+function buffGuard(e, id, sec, o) {
   if (!isPl(e)) return 1;
   const types = DEBUFF_RES[id]; if (!types?.length) return 1;
-  learnRes(e, types, 99);
+  learnRes(e, types, 99); if ((o?.dot ?? PRESETS[id]?.dot) && pvpFull(o?.src, e)) return 1;   // 8.31.1: o dano por segundo da magia de um jogador também entra inteiro
   const d = getData(e), race = raceRes(d); let g = 0; for (const t of types) g = Math.max(g, resGrade(d, t, race));
   return g >= 2 ? 0 : g ? 0.5 : 1;
 }
@@ -139,8 +140,8 @@ export function resRows(d) {
 let started = false;
 export function startResistances() {
   if (started) return; started = true;
-  setResist({ pre, post, keyOf, sure: (p) => hintHurt(p, ["physical"], true) });
+  setResist({ pre, post, keyOf, learn: (p, dmg, o) => learnRes(p, o.types ?? skillTypes(o.sk), dmg), sure: (p) => hintHurt(p, ["physical"], true) });
   setBuffGuard(buffGuard);
-  setDotHook((e, id, attacker) => { const t = DEBUFF_RES[id]; if (t?.length && isPl(e)) hintHurt(e, t); return attacker; });
+  setDotHook((e, id, attacker, n) => { if (pvpFull(attacker, e)) { dotFull(attacker, e, n); return true; } const t = DEBUFF_RES[id]; if (t?.length && isPl(e)) hintHurt(e, t); return false; });
   system.runInterval(() => { for (const p of world.getAllPlayers()) { try { if (isValid(p)) sweep(p); } catch { /* ignore */ } } }, 40);
 }

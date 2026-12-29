@@ -264,7 +264,8 @@ const EXEC = {
     }
     if (ex.grand && !ex.heal) grandCrater(player.dimension, a.point, R * 0.4, sk.element === "fire" ? "fire" : sk.element === "ice" ? "ice" : "blast", 22);   // 8.28: opcional (config GRAND_BLOCKS, padrão desligado)
     if (ex.heal) {
-      for (const p of player.dimension.getPlayers({ location: a.point, maxDistance: ex.radius })) { heal(p, ex.heal); fx(p.dimension, p.location, "heal", player); }
+      for (const p of player.dimension.getPlayers({ location: a.point, maxDistance: ex.radius })) { if (isValidTarget(p, player)) continue; heal(p, ex.heal);   // 8.31.1: não cura o inimigo que acabou de ferir
+        fx(p.dimension, p.location, "heal", player); }
     }
     return true;
   },

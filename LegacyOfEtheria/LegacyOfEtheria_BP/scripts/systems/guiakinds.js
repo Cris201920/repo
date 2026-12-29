@@ -249,9 +249,19 @@ export function controlEntity(player, t, sec, cap) {
   });
   return true;
 }
+/** 8.31.1: jogador como alvo de Dominar, Carisma e Charme: ele não troca de lado, mas o corpo obedece: anda até quem o dominou, tonto, fraco e sem conjurar */
+export function subdue(player, t, name, sec = 6) {
+  afflict(player, t, [["confuse", sec], ["weak", sec], ["silence", sec]]);
+  say(t, `§5[${name}] §f${player.name} §7tomou o controle do seu corpo por ${sec}s.`); say(player, `§5[${name}] §f${t.name} §7obedece aos seus passos por ${sec}s.`);
+  loop(5, sec * 4, () => {
+    if (!live(t) || !isValid(player) || t.dimension.id !== player.dimension.id) return false;
+    const dx = player.location.x - t.location.x, dz = player.location.z - t.location.z, l = Math.hypot(dx, dz); if (l > 2.5 && l < 48) { try { t.applyKnockback(dx / l, dz / l, 0.55, 0.03); } catch { /* ignore */ } }
+  });
+  return true;
+}
 registerExec("control", (player, sk) => {
   const { aim, mark } = H(), ex = sk.exec, a = aim(player, ex.range), t = a.target; if (!t) return "Sem alvo na mira.";
-  if (t.typeId === "minecraft:player") return "A vontade de um jogador não pode ser dominada.";
+  if (isPl(t)) { mark(a.head, hitCenter(t), hitCenter(t)); return subdue(player, t, sk.name); }
   const why = canControl(t, ex.maxRank); if (why) return why;
   mark(a.head, hitCenter(t), hitCenter(t)); if (!controlEntity(player, t, ex.sec, ex.cap)) return "Não foi possível dominar.";
   say(player, `§5[${sk.name}] §7Ela luta por você por ${Math.round(ex.sec / 60)} min.`); return true;

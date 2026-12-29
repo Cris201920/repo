@@ -73,6 +73,11 @@ const isLive = (e) => { try { return e.isValid !== false && !!e.location; } catc
 function devourOne(player, e, sk, h) {
   const d = getData(player), hp = healthOf(e);
   if (!hp) return false;
+  if (e instanceof Player) {   // 8.31.1: jogador não vai para o Estômago, mas a mordida fere e drena como em qualquer alvo
+    captureFx(player, e); h.hitOne(player, e, sk, getStats(player), 0.6); heal(player, 4); after(10, () => failFx(player, e));
+    try { sageText(player, "Jogadores não cabem no Estômago. A mordida feriu e drenou o alvo.", { pri: 4, key: "pred.bite", cd: 160 }); } catch { /* ignore */ }
+    return "bite";
+  }
   const why = devourBlock(d, e);
   if (why) { failFx(player, e); try { sageText(player, `Predação impossível: ${why}.`, { pri: 3, key: "pred.deny." + why, cd: 200 }); } catch { /* ignore */ } return false; }
   if (room(d) <= 0) { failFx(player, e); try { sageText(player, "Estômago cheio. Processe ou libere conteúdos.", { pri: 3, key: "pred.full", cd: 300 }); } catch { /* ignore */ } return false; }
@@ -245,7 +250,7 @@ export function startPredator() {
       return "Nenhum alvo ao alcance. (Janela de absorção aberta por 5 s.)";
     }
     let n = 0;
-    for (const e of targets.slice(0, ex.max ?? 1)) if (devourOne(player, e, sk, h)) n++;
+    for (const e of targets.slice(0, ex.max ?? 1)) if (devourOne(player, e, sk, h) === true) n++;
     if (n) say(player, `§5[Predador] §7devorou ${n}. Estômago: §f${d.devoured}`);
     return true;
   });

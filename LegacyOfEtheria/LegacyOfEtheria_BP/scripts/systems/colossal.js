@@ -314,7 +314,7 @@ export function startColossal() {
         const fall = o.falloff ? Math.max(0.5, 1 - Math.hypot(e.location.x - p.x, e.location.z - p.z) / r * 0.5) : 1;
         try { H.hitOne(pl, e, sk, s, mult * fall); } catch { /* ignore */ }
         if (o.push) H.push(e, p, o.push, o.lift ?? 0.4);
-        if (o.debuff) { try { addBuff(e, o.debuff, o.sec ?? 2); } catch { /* ignore */ } }
+        if (o.debuff) { try { addBuff(e, o.debuff, o.sec ?? 2, { src: pl }); } catch { /* ignore */ } }
       }
       return list.length;
     };
