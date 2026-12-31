@@ -65,6 +65,16 @@ const PAL = ["minecraft:air"], PID = new Map([["minecraft:air", 0]]);
 const pid = (n) => { let i = PID.get(n); if (i === undefined) { i = PAL.length; PAL.push(n); PID.set(n, i); } return i; };
 const [AIR, GRASS, DIRT, STONE, SAND, WATER, LOG, LEAF, PLANK] = ["air", "grass_block", "dirt", "stone", "sand", "water", "oak_log", "oak_leaves", "oak_planks"].map((n) => pid("minecraft:" + n));
 const Y0 = -64, YN = 384;
+/** arena de referência: a original ou, no pacote final (onde as grandes só vão em ladrilhos), montada a partir dos ladrilhos que o jogador recebe */
+export function refStruct(bp, id) {
+  const f = join(bp, "structures", ...id.split(":")) + ".mcstructure"; if (existsSync(f)) return readStruct(f);
+  const T = JSON.parse(readFileSync(join(bp, "scripts/data/tiles.gen.js"), "utf8").split("export const TILES = ")[1].split(/;\r?\n|;$/)[0])[id], [sx, sy, sz] = T.size, idx = new Int32Array(sx * sy * sz).fill(-1), names = [];
+  for (const st of T.steps) for (const [tid, ox, oz] of st) {
+    const q = readStruct(join(bp, "structures", ...tid.split(":")) + ".mcstructure"), [a, b, c] = q.size, m = q.names.map((n) => { let i = names.indexOf(n); return i < 0 ? names.push(n) - 1 : i; });
+    for (let x = 0, k = 0; x < a; x++) for (let y = 0; y < b; y++) for (let z = 0; z < c; z++, k++) if (q.idx[k] >= 0) idx[(x + ox) * sy * sz + y * sz + z + oz] = m[q.idx[k]];
+  }
+  return { size: T.size, idx, names };
+}
 export class World {
   constructor(T) { this.T = T; this.ch = new Map(); this.inv = new Map(); }
   nat(cx, cz) {
@@ -176,7 +186,7 @@ async function altar(sc) {
     if (O && res.ok) res.inArena = x >= O.x && x < O.x + sx && z >= O.z && z < O.z + sz;
   }
   if (O && res.ok) {
-    const st = readStruct(join(sc.bp, "structures", "etheria", reg.id.split(":")[1] + ".mcstructure")), at = (x, y, z) => st.idx[x * sy * sz + y * sz + z], solid = (x, y, z) => { const i = at(x, y, z); return i >= 0 && st.names[i] !== "minecraft:air"; };
+    const st = refStruct(sc.bp, reg.id), at = (x, y, z) => st.idx[x * sy * sz + y * sz + z], solid = (x, y, z) => { const i = at(x, y, z); return i >= 0 && st.names[i] !== "minecraft:air"; };
     let hole = 0, gap = 0, gapMax = 0, art = 0, buried = 0, cols = 0;
     for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) {
       const X = O.x + x, Z = O.z + z, h = W0.T.h(X, Z), inside = solid(x, reg.floor, z) || solid(x, 0, z);
