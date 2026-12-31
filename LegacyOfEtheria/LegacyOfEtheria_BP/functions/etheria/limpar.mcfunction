@@ -1,2 +1,2 @@
-# Limpar criaturas e itens soltos
+# Limpar mobs e itens
 scriptevent etheria:cmd limpar

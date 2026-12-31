@@ -66,7 +66,7 @@ export const CMDS = [
   C("perf", "leve", "leve on", "Modo leve: ligar", "Poucas partículas, sem aura e sem cutscene"),
   C("perf", "leve_nao", "leve off", "Modo leve: desligar", "Volta ao que você usava"),
   C("perf", "lag", "lag", "Medir o lag", "Ritmo do jogo, criaturas e efeitos"),
-  C("perf", "limpar", "limpar", "Limpar criaturas e itens soltos", "Remove monstros comuns e itens no chão (96 blocos)", { adm: true }),
+  C("perf", "limpar", "limpar", "Limpar mobs e itens", "Remove monstros comuns e itens no chão (96 blocos)", { adm: true }),
   C("perf", "dragao_malha", "dragao malha", "Dragões e feras em malha 3D", "Modelo detalhado", { adm: true }),
   C("perf", "dragao_cubos", "dragao cubos", "Dragões e feras em cubos", "Mais leve; use se ficarem invisíveis", { adm: true }),
 
@@ -119,7 +119,7 @@ export const CMDS = [
   C("adm", "admin_sair", "admin sair", "Deixar de ser administrador", ""),
   C("adm", null, "admin dar", "Dar administração", "A outro jogador que está no mundo", { pick: "players" }),
   C("adm", null, "admin tirar", "Tirar administração", "De outro jogador", { pick: "players" }),
-  C("adm", null, "para", "Usar um comando em outro jogador", "Escolha o jogador e depois o comando", { pick: "targets" }),
+  C("adm", null, "para", "Comando em outro jogador", "Escolha o jogador e depois o comando", { pick: "targets" }),
   C("adm", "pvp_ligar", "pvp on", "PvP: ligar", "Jogadores podem se ferir"),
   C("adm", "pvp_desligar", "pvp off", "PvP: desligar", "Ninguém fere outro jogador"),
   C("menu", "ajuda", "ajuda", "Lista de comandos", "No chat, por categoria"),

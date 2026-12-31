@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Renderizador APROXIMADO de JSON UI (subconjunto usado em eth_sg_form / eth_sg_arch_form) para prévias. NÃO é o motor do jogo.
 8.32: usa o texto, os ícones e a ordem REAIS das telas (node tools/sim/cmdsim.mjs --dump telas.json).
-Uso: ui_preview.py <server_form.json> <saida.png> <telas.json> <tela> [RP] [pular N botões]
-old = textos como o JS da 8.24 manda (botões claros/legible, barras de texto); new = 8.25 (botões escuros/bright, cartão de status)."""
+Uso: ui_preview.py <server_form.json> <saida.png> <telas.json> <tela> [RP] [pular N botões]"""
 import json, re, sys, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -17,7 +16,7 @@ SF = json.load(open(sf_path, encoding="utf8"))
 DEFS = {k.split("@")[0]: (v, k.split("@", 1)[1] if "@" in k else None) for k, v in SF.items() if k != "namespace"}
 
 # ---------------------------------------------------------------- dados (como o JS manda)
-J = json.load(open(scen, encoding="utf8"))[mode]; title, body, buttons = J["title"], J["body"], [(t, i) for t, i in J["buttons"]]; SKIP = int(sys.argv[6]) if len(sys.argv) > 6 else 0; buttons = buttons[SKIP:]
+J = json.load(open(scen, encoding="utf8"))[mode]; title, body, buttons = J["title"], J["body"], [(t, re.sub(r"\.png$", "", i) if i else i) for t, i in J["buttons"]]; SKIP = int(sys.argv[6]) if len(sys.argv) > 6 else 0; buttons = buttons[SKIP:]
 # ---------------------------------------------------------------- utilidades
 def eval_vis(expr):
     py = re.sub(r"\(#title_text - '([^']*)'\) = #title_text", lambda m: repr(m.group(1) not in title), expr)
@@ -208,7 +207,7 @@ def layout(img, key, node, px, py, pw, ph, ctx, clip=None):
     if node.get("factory"):
         rowname = node["factory"]["control_name"].split(".", 1)[1]; row, _ = DEFS[rowname]; yy = y
         for i, (bt, ic) in enumerate(ctx["buttons"]):
-            c2 = dict(ctx, btn=bt, icon=("textures/ui/etheria/" + ic) if ic else None, state=ctx.get("states", {}).get(i, ""))
+            c2 = dict(ctx, btn=bt, icon=ic or None, state=ctx.get("states", {}).get(i, ""))
             rh = dim(row["size"][1], h); layout(img, rowname, dict(row, anchor_from="top_left", anchor_to="top_left", offset=[0, 0]), x, yy, w, rh, c2, cclip); yy += rh
         return
     if t == "stack_panel":
@@ -227,13 +226,17 @@ bg = np.zeros((img.size[1], img.size[0], 4), np.uint8); yy = np.linspace(0, 1, i
 bg[..., 0] = (90 + 40 * yy).astype(np.uint8); bg[..., 1] = (140 + 20 * yy).astype(np.uint8); bg[..., 2] = (200 - 120 * yy).astype(np.uint8); bg[..., 3] = 255
 bg[int(img.size[1] * 0.62):, :, :3] = (70, 110, 50); img = Image.fromarray(bg)
 lay = Image.new("RGBA", img.size)
-root = "eth_sg_arch_form" if scen == "arch" else "eth_sg_form"
+# raiz: a moldura de long_form/controls cujo #visible aceita o título desta tela (é assim que o jogo escolhe)
+root = "eth_sg_form"
+for c in SF["long_form"]["controls"]:
+    (k, v), = c.items(); q = k.split("@server_form.")[-1]
+    if q in ("eth_sg_form", "eth_sg_arch_form") and visible(v, {}): root = q
 rn, rk = DEFS[root]
-states = {1: "h", 3: "p"} if mode == "new" else {}
+states = {}
 layout(lay, root, rn, 0, 0, SW, SH, {"body": body, "buttons": buttons, "states": states})
 img.alpha_composite(lay)
 d = ImageDraw.Draw(img); f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
-lab = f"PRÉVIA APROXIMADA (simulador, não é o jogo) - {scen} - {'8.24 antes' if mode == 'old' else '8.25 depois'}" + ("  [botão 2 = hover, 4 = pressionado]" if states else "")
+lab = "Prévia feita no computador (não é captura do jogo)"
 d.rectangle([0, img.size[1] - 30, len(lab) * 13, img.size[1]], fill=(0, 0, 0, 190)); d.text((8, img.size[1] - 28), lab, font=f, fill=(255, 255, 255))
 img.convert("RGB").save(out)
 print("ok", out)

@@ -148,7 +148,7 @@ export function openAttributes(player) {
   } }));
   b.push({ text: `Pontos por toque: §ex${n}§r (alterar)`, icon: "menu_settings", run: () => { amount.set(player.id, n === 1 ? 5 : n === 5 ? 10 : 1); openAttributes(player); } });
   b.push(back(() => openStatus(player)));
-  menu(player, "§l§aATRIBUTOS", `§7Pontos disponíveis: §a${d.attributePoints}\n§8Vitalidade: +vida | Inteligência: +mana | Agilidade: +stamina/crítico | Força: +ataque | Defesa: -dano`, b);
+  menu(player, "§l§aATRIBUTOS", `§7Pontos disponíveis: §a${d.attributePoints}\n\n§fForça §7mais ataque\n§fDefesa §7menos dano recebido\n§fInteligência §7mais mana\n§fAgilidade §7mais stamina e crítico\n§fVitalidade §7mais vida`, b);
 }
 export function openTitles(player) {
   const d = getData(player);

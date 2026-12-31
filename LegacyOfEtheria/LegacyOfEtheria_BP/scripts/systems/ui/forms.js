@@ -34,7 +34,9 @@ export function themed(player, title, theme) {
   if (typeof th === "string" && th.endsWith("+sg")) { sg = true; th = th.slice(0, -3); }
   let sub = "";   // 8.13: "arch:raphael" = Ability Archive com o nome do Sábio do estágio (Grande Sábio / Raphael / Ciel) no campo de cima
   if (typeof th === "string" && th.startsWith("arch:")) { sub = THEME[th.slice(5)] ?? ""; th = "arch"; }
-  if (SG_THEMES.has(th)) sg = true;
+  // 8.32: a tela comum (sem tema) usa a MESMA janela escura do menu principal. A moldura roxa antiga ficava só nas telas internas, com botão cinza do jogo e
+  // 130 animações na tela (a janela do Sábio tem 6): dois visuais misturados e lag no celular. Vermelho (Lorde Demônio) e cenas próprias continuam.
+  if (th == null || th === "tree" || SG_THEMES.has(th)) sg = true;
   return UI_BASE + (sg ? SG : "") + (THEME[th] ?? THEME.tree) + sub + "§r" + title;
 }
 
@@ -69,22 +71,24 @@ const AUTO = [[/^« ?(Voltar|Início)/, "back"], [/^(« |<)/, "menu_prev"], [/( 
 export const autoIcon = (text) => { const t = String(text).replace(/§./g, "").split("\n")[0].trim(); return AUTO.find(([r]) => r.test(t))?.[1]; };
 // 8.32: 159 itens (armaduras do mod, tomos...) têm o arquivo do ícone com outro nome; nas lojas e listas o botão saía com o quadrado de textura faltando
 const texOf = (ic) => (ic.startsWith("textures/items/etheria_") ? itemIcon(ic.slice(23)) ?? ic : ic.startsWith("textures/") ? ic : ICON(ic));
+// 8.25: fundo escuro: tons escuros clareados (§0 preto, §1 azul, §2 verde, §4 vermelho, §5 roxo, §8 cinza)
+const BRIGHT = { 0: "f", 1: "9", 2: "a", 3: "b", 4: "c", 5: "d", 8: "7" };
+const bright = (t) => String(t).replace(/§([0123458])/g, (_, c) => "§" + BRIGHT[c]);
 /** Menu de botões. buttons: [{ text, icon?, run }]. theme opcional (padrão: o de withTheme ou "tree").
  *  8.25: body pode ser função (compacto) => texto: compacto = true quando o cartão de status (opts.stats) vai aparecer. */
 export function menu(player, title, body, buttons, theme, opts = {}) {
+  if (!classic(player)) title = bright(title);   // 8.32: vermelho/roxo-escuro no título sumia no fundo escuro
   let tt = themed(player, title, theme);
   const sg = tt.startsWith(UI_BASE + SG), dark = sg || tt.includes(THEME.arch);   // 8.25: janela do Sábio = botões escuros (cores claras ficam)
   const st = sg && opts.stats ? statBlock(opts.stats) : null;
   if (typeof body === "function") body = body(!!st);
   if (st) { tt = UI_BASE + SG + st[0] + tt.slice((UI_BASE + SG).length); body = st[1].join("\n") + "\n".repeat(STAT_HIDE_LINES + 1) + body; }
-  if (sg) body = String(body).replace(/§8/g, "§7");   // 8.25: cinza-escuro some no fundo azul-escuro da ficha
+  if (dark || tt.startsWith(UI_BASE)) body = bright(body);   // 8.25/8.32: tons escuros somem no fundo da ficha
   const f = new ActionFormData().title(tt).body(body);
   // 6.56: o botão do jogo é cinza-claro: cores claras (§7 cinza, §f branco, §e amarelo) na 2ª linha ficavam ilegíveis -> escurecidas
   // 8.x: também a 1ª linha: verde/ciano/amarelo/rosa/branco claros sumiam no botão claro (cinza do jogo e o verde-claro do Sábio UI) -> tons escuros
   const legible = (t) => String(t).replace(/§7/g, "§8").replace(/(\n[^\n]*)§f/g, "$1§0").replace(/(\n[^\n]*)§e/g, "$1§6")
     .replace(/§a/g, "§2").replace(/§b/g, "§3").replace(/§e/g, "§6").replace(/§d/g, "§5").replace(/§f/g, "§0");
-  // 8.25: no botão escuro do Sábio o contrário: tons escuros clareados (§0 preto, §1 azul, §2 verde, §4 vermelho, §5 roxo, §8 cinza)
-  const bright = (t) => String(t).replace(/§0/g, "§f").replace(/§1/g, "§9").replace(/§2/g, "§a").replace(/§3/g, "§b").replace(/§4/g, "§c").replace(/§5/g, "§d").replace(/§8/g, "§7");
   const arch = tt.includes(THEME.arch);
   for (const b of buttons) { const tx = dark ? bright(b.text) : legible(b.text), ic = b.icon ?? (arch ? undefined : autoIcon(b.text)); if (ic) f.button(tx, texOf(ic)); else f.button(tx); }
   show(player, f, (r) => { try { buttons[r.selection]?.run?.(); } catch (e) { console.warn(`[Etheria] Erro no menu "${title}": ${e}`); } });

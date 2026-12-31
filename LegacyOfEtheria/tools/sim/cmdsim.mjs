@@ -103,6 +103,12 @@ fire("sys.scriptEventReceive", { id: "etheria:cmd", message: "level 3", sourceEn
 const icons = new Set(); for (const dir of ["textures/ui/etheria", "textures/items"]) if (existsSync(join(RP, dir))) for (const f of readdirSync(join(RP, dir))) icons.add(`${dir}/${f.replace(/\.(png|tga)$/, "")}`);
 const { ActionFormData } = await import(ui); const raw = ActionFormData.prototype.button; ActionFormData.prototype.button = function (x, i) { (this.ic ??= []).push(i); return raw.call(this, x); };
 const cm = await imp("systems/ui/cmdmenu.js");
+// texto do botão na janela escura (eth_sg_tz_row): ~128 px na escala 0.72 = 176 px de letra, no máximo 3 linhas (larguras reais das letras do jogo; negrito +1)
+const GW = { " ": 4, "!": 2, ",": 2, ".": 2, ":": 2, ";": 2, "|": 2, "'": 2, "·": 2, i: 2, "í": 3, l: 3, t: 4, I: 4, "[": 4, "]": 4, f: 5, k: 5, "(": 5, ")": 5, "<": 5, ">": 5, "*": 5, '"': 5, "«": 7, "»": 7, "@": 7, "~": 7 };
+export function linesOf(text, max = 176) {
+  let n = 0, bold = false; for (const raw of String(text).split("\n")) { let x = 0; n++; for (const w of raw.split(" ")) { let q = 0; for (let i = 0; i < w.length; i++) { if (w[i] === "§") { const c = w[++i]; bold = c === "l" ? true : /[0-9a-fr]/.test(c) ? false : bold; continue; } q += (GW[w[i]] ?? 6) + (bold ? 1 : 0); } if (x && x + 4 + q > max) { n++; x = q; } else x += (x ? 4 : 0) + q; } } return n;
+}
+const LONG = new Map();
 async function crawl(p, open, who) {
   const seen = new Set(), queue = [[]]; let shown = 0, runs = 0, longest = 0;
   while (queue.length && shown < 2500) {
@@ -115,6 +121,7 @@ async function crawl(p, open, who) {
     if (last.kind === "ModalFormData") { t(last.parts.length > 0, "caixa vazia"); if (path.length < 6) queue.push([...path, 0]); if (path.length >= 1 && i >= path.length) runs++; continue; }
     const key = last._title + "|" + (last._body ?? "").slice(0, 60) + "|" + last.buttons.join("~").slice(0, 200); if (seen.has(key)) continue; seen.add(key);
     t(last.buttons.length > 0 && last.buttons.length <= 60, `${who}: tela com botões (${last._title})`); longest = Math.max(longest, last.buttons.length); for (const ic of last.ic ?? []) if (ic) t(icons.has(ic), `ícone inexistente ${ic} em ${last._title.replace(/§./g, "")}`);
+    for (const b of last.buttons) if (linesOf(b) > 3) LONG.set(b, last._title);
     t(!/undefined|NaN|\[object/.test(last._title + last._body + last.buttons.join()), `${who}: texto quebrado em ${last._title}: ${last.buttons.find((b) => /undefined|NaN|\[object/.test(b)) ?? last._body}`);
     if (!/COMANDOS|MUNDO|ABRIR|COMBATE|DESEMPENHO|PERSONAGEM|MAGIAS|ITENS|CHEFES|ADMINIST|AMIGO|TROCAR|RECEBER|INVOCAR|IR A|APRENDER|ESQUECER|USAR|DAR|TIRAR|CRIAR|GERAR|ZERAR|LINHAGEM|COMEÇAR|LEGACY|COVIS|ALTAR|COVIL|FORTALEZA|INVENTÁRIO|MATERIAIS|TÍTULOS|RANKING/.test(last._title)) continue;   // saiu do painel: as outras telas têm os seus testes
     const n = last.buttons.length; for (let b = 0; b < n; b++) if (!/Voltar|Início/.test(last.buttons[b]) && (n <= 14 || b < 14 || b >= n - 3)) queue.push([...path, b]);
@@ -144,6 +151,11 @@ if (argv.includes("--dump")) {   // telas com o texto e os ícones reais, para t
   const grab = async (k, f, path = []) => { let i = 0, last; SIM.answer = (g) => { last = g; return i < path.length ? { selection: path[i++] } : undefined; }; f(); await flush(); await flush(); if (last?.buttons) out[k] = { title: last._title, body: last._body, buttons: last.buttons.map((b, n) => [b, last.ic?.[n] ?? null]) }; };
   await grab("principal", () => mm.openMain(A)); await grab("chefes", () => mm.openBosses(A)); await grab("covis", () => lr.openLairs(A, () => {})); await grab("covil", () => lr.openLairs(A, () => {}), [4]); await grab("altar", () => bs.openSummonAltar(A, 0, () => {})); await grab("altar2", () => bs.openSummonAltar(A, 1, () => {})); await grab("comandos", () => cm.openCommands(A)); await grab("mundo", () => cm.openCommands(A), [1]); await grab("personagem", () => cm.openCommands(A), [4]); await grab("kits", () => cm.openCommands(A), [6, 0]);
   await grab("habilidades", () => mm.openSkills(A)); await grab("atributos", () => mm.openAttributes(A)); await grab("classe", () => mm.openClass(A)); await grab("fama", () => mm.openMain(A), [11]); writeFileSync(arg("--dump"), JSON.stringify(out));
+}
+t(!LONG.size, `botões cortados na janela (mais de 3 linhas): ${LONG.size} · ${[...LONG].slice(0, argv.includes("--long") ? 99 : 6).map(([b, x]) => `[${x.replace(/§./g, "")}] ${b.replace(/§./g, "").replace(/\n/g, " / ")}`).join("\n   ")}`);
+{   // 8.32: cor escura em fundo escuro não passa, e a tela comum usa a janela leve (a do menu principal)
+  const { menu, UI_BASE, SG } = await imp("systems/ui/forms.js"); D().settings.classicUi = false; SIM.forms.length = 0; menu(A, "§4§lTESTE", "§8a §0b §4c", [{ text: "§8x\n§4y", run() {} }]); await flush(); const f = SIM.forms.at(-1).form;
+  t(f._title.startsWith(UI_BASE + SG), "tela comum fora da janela nova"); t(!/§[0123458]/.test(f._title.slice(f._title.indexOf("§r")) + f._body + f.buttons.join()), "cor escura em fundo escuro");
 }
 rmSync(tmp, { recursive: true, force: true });
 console.log(`comandos: ${ok} verificações certas, ${bad} falhas · ${fns.length} funções · painel ${ra.telas} telas (${ra.caminhos} caminhos) como administrador, ${rb.telas} como jogador`); process.exit(bad ? 1 : 0);

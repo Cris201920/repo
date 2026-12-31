@@ -151,7 +151,7 @@ export function openSummonAltar(p, page = 0, onBack) {
   if (page > 0) btns.push({ text: "§l« Anterior", icon: "menu_prev", run: () => openSummonAltar(p, page - 1, onBack) });
   if (page < pages - 1) btns.push({ text: "§lPróxima »", icon: "menu_next", run: () => openSummonAltar(p, page + 1, onBack) });
   if (onBack) btns.push({ text: "§7« Voltar", icon: "back", run: onBack });
-  menu(p, "§l§cALTAR DE INVOCAÇÃO", `§7Pague moedas para invocar um chefe perto de você. A arena dele surge num terreno livre ao redor.\n§7Você tem §6${d.coins} moedas§7 · nível §e${lv}§7 · página ${page + 1}/${pages}`, btns);
+  menu(p, "§l§cALTAR DE INVOCAÇÃO", `§7Pague moedas e a construção do chefe surge num terreno livre perto de você, com ele dentro.\n\n§7Você tem §6${d.coins} moedas§7 · nível §e${lv}§7 · página ${page + 1}/${pages}`, btns);
 }
 function confirmSummon(p, b, page = 0, onBack) {
   const d = getData(p), need = reqLevel(b), cost = summonCost(b);

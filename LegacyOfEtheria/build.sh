@@ -19,6 +19,14 @@ SAGEUI=""
 if false && [ -d LegacyOfEtheria_SageUI ]; then   # 8.12: o visual do Sábio agora está DENTRO do pacote principal (RP/ui/server_form.json + textures/ui/etheria_sg); o pacote opcional não é mais gerado
   if python3 tools/gen_sage_ui.py --sync; then SAGEUI=LegacyOfEtheria_SageUI; else echo "AVISO: Sábio UI não passou na validação — fora do pacote."; fi
 fi
+# 8.32: covis de TODOS os chefes (structures/etheria_l, gerados por código e fora do git) + arenas do Altar (as 14 casas novas em escala). Antes dos ladrilhos.
+python3 tools/lairs.py >/dev/null && python3 tools/lairs.py --check >/dev/null || { echo "ERRO: tools/lairs.py falhou - o mundo ficaria sem os covis"; exit 1; }
+python3 tools/arena_void.py --check || { echo "ERRO: arenas com cratera (rode tools/arena_void.py)"; exit 1; }
+python3 tools/keep_event.py --check || { echo "ERRO: chefe sem etheria:keep (rode tools/keep_event.py)"; exit 1; }
+python3 tools/boss_home.py --check || { echo "ERRO: chefe sem construção própria ou nascendo solto (rode tools/boss_home.py)"; exit 1; }
+# 8.32: comandos (/function etheria/...), item de barra rápida de toda habilidade ativa, retrato de todo chefe e ícone de todo item
+node tools/gen_functions.mjs --check || { echo "ERRO: functions desatualizadas (rode tools/gen_functions.mjs)"; exit 1; }
+for t in skill_items_missing boss_icons item_icon_map; do python3 tools/$t.py --check || { echo "ERRO: tools/$t.py --check"; exit 1; }; done
 # 9.3: estruturas grandes em LADRILHOS (structures/etheria_t, gerados e fora do git; colocação sem pico de lag). As originais já ladrilhadas
 # ficam fora do pacote (o jogo usa os ladrilhos; mesmo resultado bloco a bloco). Se a geração/validação falhar, vão as originais (como antes).
 # KEEP_ORIG=1 bash build.sh mantém as originais também.
@@ -28,10 +36,6 @@ if python3 tools/wg_tiles.py >/dev/null && python3 tools/wg_tiles.py --check >/d
 else
   echo "AVISO: ladrilhos das estruturas grandes não validaram — pacote com as originais."; rm -rf LegacyOfEtheria_BP/structures/etheria_t
 fi
-# 8.32: covis dos 29 chefes (structures/etheria_l, gerados por código e fora do git) + contorno das arenas do Altar sem cratera + chefes que não somem
-python3 tools/lairs.py >/dev/null && python3 tools/lairs.py --check >/dev/null || { echo "ERRO: tools/lairs.py falhou - o mundo ficaria sem os covis"; exit 1; }
-python3 tools/arena_void.py --check || { echo "ERRO: arenas com cratera (rode tools/arena_void.py)"; exit 1; }
-python3 tools/keep_event.py --check || { echo "ERRO: chefe sem etheria:keep (rode tools/keep_event.py)"; exit 1; }
 for p in LegacyOfEtheria_BP LegacyOfEtheria_RP LegacyOfEtheria_Voz $SAGEUI; do
   X=""; [ "$p" = LegacyOfEtheria_BP ] && X="$EXCL"
   [ -d "$p" ] && (cd "$p" && zip -9 -qr -X "../dist/$p.mcpack" . ${X:+-x $X})
