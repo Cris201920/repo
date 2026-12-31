@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""8.32 - COVIS DOS CHEFES: uma fortaleza própria e GRANDE (97 a 129 blocos) para cada um dos 29 chefes que têm arena exclusiva.
+"""8.32 - COVIS DOS CHEFES: uma fortaleza própria e GRANDE (97 a 129 blocos) para cada chefe do addon
+(43 covis para 76 chefes: 29 com arena exclusiva + 14 casas novas, algumas divididas por um grupo que reveza no trono).
 O covil é gerado quando o mundo abre (systems/genesis.js) e o chefe vive nele (systems/lairs.js). A paleta de cada um sai da arena
 que ele já tinha (mesma identidade); as arenas de 41-61 continuam existindo para o Altar de Invocação.
 Gera (idempotente, determinístico):
@@ -88,7 +89,7 @@ class Lair:
         return m
     def pattern(s, r, main, alt, trim, spokes=8, rings=(0.35, 0.68, 1.0), swirl=0.0, cell=1):
         """piso da arena central: xadrez + anéis + raios (girando se swirl)"""
-        m = s.R <= r
+        s.pat = (r, main, alt, trim, spokes, rings, swirl, cell); m = s.R <= r
         ck = ((s.X // cell + s.Z // cell) & 1) == 0
         s.layer(m & ck, F, main); s.layer(m & ~ck, F, alt)
         for k in rings: s.layer(np.abs(s.R - r * k) < 1.0, F, trim)
@@ -278,10 +279,14 @@ def square(L, r, cut=8): return (np.maximum(np.abs(L.X), np.abs(L.Z)) <= r) & ((
 def petal(L, r, n=8, a=0.06): return L.R <= r * (1 - a + a * np.cos(n * L.A))
 def ringmask(L, m, k): return m & ~L.shrink(m, k)
 
-# ==================================================================================== os 29 covis
+# ==================================================================================== os covis
 D = {}
-def lair(key, W, H, name, lvl):
-    def w(fn): D[key] = (fn, W, H, name, lvl); return fn
+HOME = {}                             # 8.32: covil -> quem mora (só nos que não tinham arena própria; os outros usam a entidade da arena)
+def lair(key, W, H, name, lvl, bosses=None):
+    def w(fn):
+        D[key] = (fn, W, H, name, lvl)
+        if bosses: HOME[key] = bosses
+        return fn
     return w
 
 @lair("goblin_king", 97, 52, "Fortaleza do Rei Goblin", 20)
@@ -624,6 +629,292 @@ def _(s):
     s.lamps(8, 23, "iron_block", "shroomlight", 4, 0.39)
 
 
+# ------------------------------------------------------------------------------------ 8.32: as 14 casas dos 47 chefes que nasciam soltos
+# (bosses = quem mora; mais de um = revezam no trono: cai um, chega o próximo). Sem arena antiga: a do Altar é recortada daqui (arena()).
+SPIDERS = ["taratect_greater_kumo", "taratect_great_kumo", "taratect_great_poison_kumo", "taratect_arachne_kumo", "taratect_ede_saine", "taratect_arch_kumo", "taratect_ede_saine_kumo", "taratect_zoa_ele", "taratect_zana_horowa",
+           "taratect_zoa_ele_kumo", "taratect_zana_horowa_kumo", "taratect_queen", "taratect_orthocadinaht", "taratect_queen_kumo"]
+STARS = ["const_" + k for k in ("lightning_throne", "mass_production_maker", "most_ancient_liberator", "prisoner_of_the_golden_headband", "queen_of_the_darkest_spring", "secretive_plotter", "father_of_the_rich_night",
+                                "demon_like_judge_of_fire", "abyssal_black_flame_dragon", "scribe_of_heaven", "witch_who_consumed_half_the_world", "supreme_god_of_light")]
+
+@lair("taratect", 97, 62, "Castelo da Rainha Taratect", 22, SPIDERS)
+def _(s):
+    m = petal(s, 48, 11, 0.06); s.ar = 26; s.base(m, "packed_mud", ["packed_mud", "coarse_dirt", "mud_bricks", "white_wool"], "mud_bricks"); s.pattern(26, "mud_bricks", "packed_mud", "white_wool", 8, (0.22, 0.42, 0.62, 0.82, 1.0))
+    s.roads(3, ["packed_mud", "mud_bricks"], "white_wool"); s.crater(38, 44, 48.5, 14, ["packed_mud", "mud_bricks", "coarse_dirt"], "white_wool", 6, 2.0, 22)
+    for a, b in (((0, F + 17, -39), 11), ((0, F + 13, -28), 6.5)): s.ball(*a, b, ["black_concrete", "polished_blackstone", "black_concrete"], 0.86)     # a rainha: abdômen e tórax
+    s.ball(0, F + 11, -20.5, 4.2, "black_concrete", 0.9)
+    for k in range(5): s.disc(0, -39, 2.6 + 1.6 * math.sin(k * 1.7), F + 27 - k, "red_concrete")                                                      # ampulheta vermelha no dorso
+    for x, y in ((-1.6, 12.6), (1.6, 12.6), (-3, 13.8), (3, 13.8), (-1, 14.4), (1, 14.4)): s.box(round(x), F + round(y), -17, round(x), F + round(y), -16, "shroomlight")
+    for sd in (-1, 1): s.line((sd * 1.8, F + 9, -17), (sd * 2.6, F + 4, -14), "bone_block", 1.0, 0.5)
+    for sd in (-1, 1):
+        for k, (zx, zk, zt) in enumerate(((13, -20, -8), (18, -25, -20), (18, -32, -36), (13, -38, -46))):                                          # oito pernas articuladas
+            p0 = (sd * 5, F + 13, -27 - k * 1.2); p1 = (sd * zx, F + 27 - k, zk); p2 = (sd * (zx + 9), F + 1, zt)
+            s.line(p0, p1, "polished_blackstone", 1.7, 1.4); s.line(p1, p2, "black_concrete", 1.4, 0.7); s.blob(p1, 1.9, "red_nether_brick")
+    for k, x, z, a in s.around(18, 34, 0.17):                                                                                                        # sacos de ovos
+        if min(abs(x), abs(z)) > 5 and z > -14: s.ball(x, F + 2, z, 2.1 + 0.5 * (k % 3), ["white_wool", "bone_block", "white_wool"], 1.25)
+    P = []
+    for k, x, z, a in s.around(6, 38, 0.52):
+        if z > -10: s.fang(x, z, 2.4, 34, 13, ["packed_mud", "mud_bricks"], "white_wool"); P.append((x * 0.68, F + 31, z * 0.68))
+    for i in range(len(P)): s.line(P[i], P[(i + 1) % len(P)], "white_wool"); s.line(P[i], (0, F + 27, -39), "white_wool")
+    s.lamps(8, 24, "mud_bricks", "ochre_froglight", 3, 0.39); s.gate(44, 5, 10, "mud_bricks", "white_wool", "ochre_froglight")
+
+@lair("ifrit", 97, 64, "Santuário das Chamas de Ifrit", 25, ["tt_shizue", "tt_shizue_ifrit"])
+def _(s):
+    m = octo(s, 48); s.ar = 26; s.base(m, "polished_basalt", ["smooth_basalt", "polished_basalt", "netherrack"], "red_nether_brick"); s.pattern(26, "red_nether_brick", "smooth_basalt", "orange_concrete", 8, swirl=1.3)
+    s.pools(29, 36, 8, "lava", "polished_blackstone_bricks", math.pi / 8, 0.55); s.roads(3, "polished_blackstone_bricks", "orange_concrete")
+    s.wall(46, 3, 8, "polished_blackstone_bricks", "red_nether_brick", "polished_basalt", 6, (0,), ringmask(s, m, 3)); s.gate(45, 5, 10, "polished_blackstone_bricks", "orange_concrete", "shroomlight")
+    def flame(x, z, r, h, y0):
+        for q, (n, k) in enumerate((("red_concrete", 1.0), ("orange_concrete", 0.72), ("yellow_concrete", 0.46), ("shroomlight", 0.22))):
+            for j in range(3 if q < 2 else 1): a = j * 2.1 + q; s.fang(x + math.cos(a) * r * 0.45 * (q < 2), z + math.sin(a) * r * 0.45 * (q < 2), r * k, int(h * (1 - 0.12 * j) * (1 - 0.1 * q)), 0, n, y0=y0)
+    for k, x, z, a in s.around(8, 40, math.pi / 8):                                                                                                  # oito piras
+        x, z = round(x), round(z); s.disc(x, z, 3.2, F + 1, "polished_blackstone_bricks"); s.box(x - 1, F + 2, z - 1, x + 1, F + 8, z + 1, "polished_basalt"); s.disc(x, z, 2.6, F + 9, "polished_blackstone_bricks"); s.disc(x, z, 3.4, F + 10, "red_nether_brick"); flame(x, z, 2.4, 11, F + 11)
+    s.dais(-28, 9, 4, 3, "polished_blackstone_bricks", "red_nether_brick", "orange_concrete", "shroomlight", 4)
+    for y in range(1, 12): s.disc(0, -39, 5 + max(0, y - 5) * 0.75 + (3 - y if y < 3 else 0), F + y, "red_nether_brick" if y in (6, 11) else "polished_blackstone_bricks")
+    flame(0, -40, 6.2, 40, F + 12)
+    def mask(dx, dy, d, a):                                                                                                                          # a máscara branca da Shizu
+        k = math.hypot(dx / 7.2, dy / 9.4)
+        if k > 1: return None
+        if k > 0.9: return "light_gray_concrete"
+        if 2 <= abs(dx) <= 5 and 1 <= dy <= 2: return "black_concrete"
+        if abs(dx) <= 0.5 and dy > 3 or (abs(dx) in (3, 4) and -5 < dy < 0 and dy % 2 == 0): return "red_concrete"
+        return "white_concrete"
+    s.face(-29, F + 21, 10, mask); s.box(-1, F + 19, -33, 1, F + 23, -31, "polished_blackstone_bricks"); s.lamps(8, 24, "polished_blackstone_bricks", "shroomlight", 4, 0.39)
+
+@lair("constelacoes", 105, 74, "Observatório das Constelações", 28, STARS)
+def _(s):
+    m = circle(s, 52); s.ar = 28; s.base(m, "blue_concrete", ["blue_concrete", "black_concrete", "blue_terracotta"], "lapis_block"); s.pattern(28, "blue_concrete", "black_concrete", "lapis_block", 0, (0.5, 1.0), cell=3)
+    r2 = random.Random(12)                                                                                                                           # doze constelações riscadas no piso
+    for k in range(12):
+        a0 = k * math.pi / 6; pts = [(math.cos(a0 + r2.uniform(-0.2, 0.2)) * q, math.sin(a0 + r2.uniform(-0.2, 0.2)) * q) for q in (7, 12.5, 18, 24)]
+        for p, q in zip(pts, pts[1:]): s.line((p[0], F, p[1]), (q[0], F, q[1]), "light_blue_concrete")
+        for p in pts: s.set(p[0], F, p[1], "sea_lantern")
+    s.roads(3, "quartz_block", "lapis_block"); s.stands(33, 38, 2.4, "quartz_bricks", "lapis_block", 5)
+    for k, x, z, a in s.around(12, 44, math.pi / 12):                                                                                                # um pilar por constelação, com a estrela no alto
+        x, z = round(x), round(z); s.tower(x, z, 2, 18, "quartz_pillar", "lapis_block", "gold_block", "none", "sea_lantern"); y = F + 24
+        for q in range(8): a1 = q * math.pi / 4; L = 4.6 if q % 2 == 0 else 2.6; s.line((x, y, z), (x + math.cos(a1) * L * abs(math.sin(a)), y + math.sin(a1) * L, z + math.cos(a1) * L * abs(math.cos(a))), "gold_block")
+        s.blob((x, y, z), 1.5, "sea_lantern"); s.line((x, F + 19, z), (x, F + 22, z), "gold_block")
+    y0 = F + 1                                                                                                                                       # a cúpula do observatório
+    for y in range(12): s.disc(0, -38, 13.4 if y % 6 else 14.2, y0 + y, "quartz_bricks" if y % 6 else "lapis_block")
+    s.ball(0, y0 + 12, -38, 13, "quartz_block", 1.0); s.ball(0, y0 + 12, -38, 10.5, "black_concrete", 1.0); s.box(-3, y0 + 13, -24, 3, y0 + 26, -40, "black_concrete"); s.box(-2, y0 + 1, -25, 2, y0 + 8, -23, "blue_stained_glass")
+    for k in range(8): a = k * math.pi / 4; s.box(round(math.cos(a) * 14), y0, round(-38 + math.sin(a) * 14), round(math.cos(a) * 14), y0 + 13, round(-38 + math.sin(a) * 14), "gold_block")
+    s.line((0, y0 + 16, -36), (0, y0 + 31, -17), "copper_block", 2.6, 3.1); s.line((0, y0 + 30, -18.3), (0, y0 + 32, -15.7), "gold_block", 3.7, 3.9); s.line((0, y0 + 31.6, -16.2), (0, y0 + 32.4, -15.2), "light_blue_stained_glass", 2.8)   # luneta
+    s.ring(F + 40, 25, 1, "gold_block", tilt=9, gem="sea_lantern", ng=12); s.ring(F + 40, 20, 1, "copper_block", "gold_block", tilt=-11, gem="sea_lantern", ng=8); s.ring(F + 40, 15, 1, "lapis_block", "gold_block", gem="sea_lantern", ng=6)   # esfera armilar
+    s.ball(0, F + 41, 0, 4.4, "ochre_froglight"); s.lamps(12, 26, "quartz_pillar", "sea_lantern", 3, 0.26); s.gate(49, 5, 10, "quartz_bricks", "gold_block", "sea_lantern")
+
+@lair("espiritos", 105, 66, "Morada dos Espíritos", 30, ["tt_magic_steel_golem", "tt_spirit_colossus"])
+def _(s):
+    m = circle(s, 52); s.ar = 27; s.base(m, "tuff_bricks", ["moss_block", "tuff_bricks", "polished_tuff"], "chiseled_tuff"); s.pattern(27, "polished_tuff", "tuff_bricks", "verdant_froglight", 4, (0.3, 0.98)); s.roads(3, "polished_tuff", "moss_block")
+    for i, (r, off) in enumerate(((31, 0.6), (35, 2.1), (39, 0.2), (43, 1.4), (47, 2.8))):                                                          # labirinto: anéis com passagens desencontradas
+        gap = np.zeros_like(m)
+        for k in range(3): d = np.abs((s.A - off - k * 2 * math.pi / 3 + math.pi) % (2 * math.pi) - math.pi); gap |= d * r < 2.6
+        w = (np.abs(s.R - r) < 0.8) & ~gap & ~s.lanes(3) & ~((np.abs(s.X) < 13) & (s.Z < 0))
+        for y in range(1, 8 + i): s.layer(w, F + y, "chiseled_tuff" if y == 4 else ["tuff_bricks", "tuff_bricks", "moss_block"])
+        s.layer(w & s.lanes(99) & (s.nr.random(w.shape) < 0.5), F + 8 + i, "oak_leaves")
+        for k in range(6): d = np.abs((s.A - off - 0.5 - k * math.pi / 3 + math.pi) % (2 * math.pi) - math.pi); s.layer((np.abs(s.R - r - 2) < 1.6) & (d * r < 0.8) & m & ~s.lanes(3) & ~((np.abs(s.X) < 13) & (s.Z < 0)), F + 1, "tuff_bricks")
+    for (x, z), n, g in zip(((-28, -28), (28, -28), (-28, 28), (28, 28)), ("red_concrete", "blue_concrete", "lime_concrete", "brown_terracotta"), ("orange_stained_glass", "light_blue_stained_glass", "lime_stained_glass", "yellow_stained_glass")):   # fogo, água, vento, terra
+        s.tower(x, z, 4, 12, "polished_tuff", n, "chiseled_tuff", "crown", "verdant_froglight"); s.ball(x, F + 23, z, 4.6, g); s.ball(x, F + 23, z, 2.6, n); s.ball(x, F + 23, z, 1.2, "sea_lantern")
+        for k in range(6): a = k * math.pi / 3; s.blob((x + math.cos(a) * 7, F + 23 + 2 * math.sin(a * 2), z + math.sin(a) * 7), 0.9, n)
+    s.box(-12, F + 1, -48, 12, F + 30, -42, "tuff_bricks"); s.box(-13, F + 30, -49, 13, F + 32, -41, "chiseled_tuff")                                # o portão do labirinto de Ramiris
+    for y in range(1, 27):
+        w = 8 if y < 18 else int(8 * math.sqrt(max(0, 1 - ((y - 18) / 9) ** 2))); s.box(-w, F + y, -41, w, F + y, -41, "polished_deepslate"); s.box(-w + 1, F + y, -40, w - 1, F + y, -40, "dark_prismarine" if y % 6 else "gold_block"); s.box(0, F + y, -40, 0, F + y, -40, "sea_lantern")
+    for x in (-12, 12): s.box(x - 1, F + 1, -41, x + 1, F + 30, -39, "polished_tuff"); s.fang(x, -40, 2, 12, 0, "amethyst_block", "sea_lantern", y0=F + 33)
+    s.blob((0, F + 36, -45), 3.4, "verdant_froglight"); s.dais(-31, 8, 4, 2, "polished_tuff", "chiseled_tuff", "moss_block", "verdant_froglight", 3)
+    s.ring(F + 42, 17, 1, "verdant_froglight", "chiseled_tuff", gaps=4, tilt=5, gem="amethyst_block", ng=8); s.lamps(8, 25, "tuff_bricks", "verdant_froglight", 4, 0.39); s.gate(49, 5, 11, "polished_tuff", "chiseled_tuff", "verdant_froglight")
+
+@lair("crystal_tide", 105, 62, "Templo da Maré de Cristal", 34, ["crystal_tide"])
+def _(s):
+    m = petal(s, 52, 8, 0.05); s.ar = 24; s.base(m, "prismarine_bricks", ["prismarine", "prismarine_bricks"], "sea_lantern"); s.pattern(24, "prismarine_bricks", "light_blue_concrete", "sea_lantern", 8, (0.5, 1.0), swirl=1.8)
+    s.moat(27, 38, "water", "dark_prismarine", 4); s.roads(3, "smooth_quartz", "dark_prismarine")
+    for k, x, z, a in s.around(10, 44, math.pi / 10):                                                                                                # ondas que quebram para dentro
+        for q in range(-3, 4):
+            b = a + q * 0.055; X, Z = 44 * math.cos(b), 44 * math.sin(b)
+            if min(abs(X), abs(Z)) < 6 or (abs(X) < 15 and Z < 0): continue
+            h = 19 - abs(q) * 2.4 + 3 * (k % 2); prev = None
+            for i in range(14): t = i / 13; r = 45 - 17 * t ** 2.2; y = F + 1 + h * math.sin(min(1, t * 1.12) * math.pi * 0.62); p = (r * math.cos(b), y, r * math.sin(b)); prev and s.line(prev, p, "white_concrete" if t > 0.86 else "light_blue_stained_glass" if t > 0.5 else "light_blue_concrete" if t > 0.25 else "blue_ice", 0.8 if t < 0.7 else 0); prev = p
+    for k, x, z, a in s.around(8, 32.5, math.pi / 8): s.tower(round(x), round(z), 1.6, 15, "prismarine_bricks", "gold_block", "dark_prismarine", "dome", "sea_lantern")
+    s.dais(-29, 9, 5, 4, "prismarine_bricks", "smooth_quartz", "light_blue_concrete", "sea_lantern", 5)
+    for i, (x, z, r, h, l) in enumerate(((0, -42, 5.2, 46, 0), (-8, -41, 3.4, 30, -5), (8, -41, 3.4, 33, -5), (-14, -39, 2.6, 20, -6), (14, -39, 2.6, 22, -6), (-4, -36, 2.0, 17, 3), (5, -36, 2.0, 15, 3))): s.fang(x, z, r, h, l, ["blue_ice", "light_blue_stained_glass", "packed_ice"], "sea_lantern")   # o cristal da maré
+    s.ring(F + 33, 18, 1, "light_blue_stained_glass", "prismarine_bricks", gaps=5, tilt=4, gem="sea_lantern", ng=10); s.lamps(8, 22, "dark_prismarine", "sea_lantern", 3, 0.39); s.gate(48, 5, 10, "prismarine_bricks", "gold_block", "sea_lantern")
+
+@lair("angel_guardian", 97, 72, "Bastião do Anjo Guardião", 38, ["angel_guardian"])
+def _(s):
+    m = octo(s, 48); s.ar = 26; s.base(m, "stone_bricks", ["smooth_quartz", "polished_andesite"], "lapis_block"); s.pattern(26, "smooth_quartz", "light_blue_terracotta", "lapis_block", 8, (0.4, 0.7, 1.0)); s.roads(3, "smooth_quartz", "gold_block")
+    castle(s, 46, m, "stone_bricks", "smooth_quartz", "blue_concrete", "sea_lantern", "polished_andesite", 13, 24, 8, "crown", 6, 3, math.pi / 8, 4)
+    s.tower(0, -38, 9, 40, "smooth_quartz", "lapis_block", "blue_concrete", "cone", "sea_lantern")
+    def shield(dx, dy, d, a):                                                                                                                        # o escudo do guardião
+        if dy < -2 and abs(dx) > 9 * math.sqrt(max(0, 1 - ((-dy - 2) / 11) ** 2)) or abs(dx) > 9 or dy > 9: return None
+        if abs(dx) >= 8 or dy >= 8 or dy < -2 and abs(dx) > 9 * math.sqrt(max(0, 1 - ((-dy - 2) / 11) ** 2)) - 1.8: return "gold_block"
+        return "gold_block" if abs(dx) <= 1 or abs(dy - 2) <= 1 else "sea_lantern" if d < 3 else "blue_concrete"
+    s.face(-26, F + 24, 14, shield); s.box(-2, F + 13, -29, 2, F + 26, -28, "smooth_quartz")
+    for sx in (-1, 1):                                                                                                                               # duas estátuas aladas de sentinela
+        x = sx * 21; s.box(x - 3, F + 1, -31, x + 3, F + 4, -25, "stone_bricks"); s.fang(x, -28, 3.4, 14, 0, "white_concrete", y0=F + 5); s.box(x - 2, F + 11, -29, x + 2, F + 16, -27, "white_concrete"); s.ball(x, F + 19, -28, 2.1, "smooth_quartz")
+        for q in range(16): a = q * math.pi / 8; s.set(x + 2.6 * math.cos(a), F + 23, -28 + 2.6 * math.sin(a), "gold_block")
+        for q in range(6): t = q / 5; s.line((x, F + 15, -30), (x + sx * (11 - 4 * t), F + 25 - 14 * t, -31), "white_concrete" if q % 2 else "light_blue_concrete", 0.8, 0.3)
+        s.line((x - sx * 4, F + 5, -24), (x - sx * 4, F + 24, -24), "iron_block"); s.fang(x - sx * 4, -24, 1.2, 4, 0, "gold_block", y0=F + 24)
+    s.dais(-22, 8, 3, 3, "smooth_quartz", "gold_block", "blue_concrete", "sea_lantern", 4); s.lamps(8, 24, "quartz_pillar", "sea_lantern", 4, 0.39); s.ring(F + 50, 15, 1, "gold_block", "white_concrete", gem="sea_lantern", ng=8)
+
+@lair("tempest", 129, 46, "Coliseu de Tempest", 40, ["gobta", "souei", "shuna", "rimuru_tempest", "shion", "benimaru"])
+def _(s):
+    m = circle(s, 64); s.ar = 33; s.base(m, "stone_bricks", ["polished_andesite", "stone_bricks"], "light_blue_concrete"); s.pattern(33, "smooth_sandstone", "sandstone", "light_blue_concrete", 0, (0.36, 0.7, 1.0)); s.roads(4, "polished_andesite", "light_blue_concrete")
+    s.wall(35, 2, 4, "stone_bricks", "smooth_quartz", "stone_bricks", 5, (0, 1, 2, 3))
+    for i, r in enumerate(np.arange(37, 56, 1.6)):                                                                                                   # arquibancadas
+        s.layer(m & (s.R >= r) & (s.R <= 57) & ~s.lanes(5), F + 1 + i, "light_blue_terracotta" if i == 6 else ["stone_bricks", "polished_andesite"] if i % 2 else "smooth_quartz")
+        for k in range(8): d = np.abs((s.A - math.pi / 8 - k * math.pi / 4 + math.pi) % (2 * math.pi) - math.pi); s.layer((np.abs(s.R - r - 0.8) < 0.9) & (d * r < 1.4), F + 1 + i, "light_blue_concrete")
+    ring = m & (s.R > 57.5) & (s.R < 63); bay = (s.A + math.pi) * 60 / 7.854; fr = np.abs(bay - np.round(bay)) * 7.854                               # muralha externa: três andares de arcos
+    for y in range(1, 25):
+        q = (y - 1) % 8; arch = (fr < (2.4 if q < 5 else 1.6 if q == 5 else 0.7)) & (q < 7) & (s.R > 60 if y > 8 else s.R > 0); L = s.lanes(6) & (y <= 13)
+        s.layer(ring & ~arch & ~L, F + y, "smooth_quartz" if q == 7 else ["stone_bricks", "stone_bricks", "polished_andesite"])
+    s.layer(ring & (s.R > 61) & (np.floor(bay * 3).astype(int) % 2 == 0), F + 25, "stone_bricks")
+    for k, x, z, a in s.around(24, 60.3, math.pi / 24):                                                                                              # mastros com as cores da Federação Jura-Tempest
+        x, z = round(x), round(z); s.box(x, F + 25, z, x, F + 35, z, "stripped_dark_oak_log")
+        for q in range(1, 5): s.box(round(x - math.sin(a) * q), F + 30, round(z + math.cos(a) * q), round(x - math.sin(a) * q), F + 34, round(z + math.cos(a) * q), "light_blue_wool" if k % 2 else "black_wool")
+    for x, z in ((-45, -45), (45, -45), (-45, 45), (45, 45)): s.tower(x, z, 5, 30, "stone_bricks", "light_blue_concrete", "blue_concrete", "cone", "lantern")
+    s.box(-12, F + 1, -58, 12, F + 14, -44, "smooth_quartz"); s.box(-10, F + 15, -57, 10, F + 15, -45, "light_blue_concrete"); s.box(-12, F + 1, -43, 12, F + 3, -40, "smooth_quartz")                                                             # tribuna de honra
+    for x in (-10, -5, 5, 10): s.box(x, F + 15, -45, x, F + 24, -45, "quartz_pillar"); s.box(x, F + 15, -56, x, F + 24, -56, "quartz_pillar")
+    for k in range(4): s.box(-13 + k, F + 25 + k, -59 + k, 13 - k, F + 25 + k, -42 - k, "blue_concrete" if k % 2 == 0 else "light_blue_concrete")
+    s.box(-2, F + 16, -52, 2, F + 17, -49, "light_blue_wool"); s.box(-2, F + 16, -53, 2, F + 21, -53, "gold_block"); s.ball(0, F + 32, -51, 4.2, "light_blue_stained_glass", 0.8); s.ball(0, F + 32, -51, 2.6, "light_blue_concrete", 0.8); s.box(-2, F + 32, -47, -2, F + 32, -46, "black_concrete"); s.box(2, F + 32, -47, 2, F + 32, -46, "black_concrete")   # Rimuru em slime no alto
+    for k, x, z, a in s.around(16, 31, 0.2):
+        if min(abs(x), abs(z)) > 5: s.lamp(round(x), round(z), "polished_andesite", "lantern", 4)
+    s.gate(58, 6, 12, "smooth_quartz", "light_blue_concrete", "lantern")
+
+@lair("void_knight", 97, 66, "Fortaleza do Cavaleiro do Vazio", 42, ["void_knight"])
+def _(s):
+    m = square(s, 48, 10); s.ar = 25; s.base(m, "obsidian", ["polished_deepslate", "obsidian", "deepslate_tiles"], "purpur_block"); s.pattern(25, "polished_deepslate", "obsidian", "purple_concrete", 4, (0.5, 1.0), cell=2); s.roads(3, "purpur_block", "obsidian")
+    castle(s, 47, m, "deepslate_tiles", "purpur_block", "obsidian", "end_rod", "obsidian", 11, 24, 4, "shard", 6, 3, math.pi / 4, 5)
+    for x, z in ((-44, -4), (44, -4)): s.tower(x, z, 4, 19, "deepslate_tiles", "purple_concrete", "obsidian", "crown", "end_rod")
+    y = F + 21; s.box(-13, F + 1, -44, 13, F + 8, -32, "deepslate_tiles"); s.box(-14, F + 9, -45, 14, F + 9, -31, "purpur_block")                    # o elmo do cavaleiro, em cima da cripta
+    s.ball(0, y, -38, 11, "polished_deepslate", 1.08)
+    for dz in range(-11, 11): t = y + 11.9 * math.sqrt(max(0, 1 - (dz / 11.4) ** 2)); s.box(-1, t, -38 + dz, 1, t + 4 + 2 * math.cos(dz / 7), -38 + dz, "purple_concrete")   # penacho
+    def visor(dx, dy, d, a):
+        if abs(dx) > 9 - max(0, -dy - 3) * 0.75 or dy > 5 or dy < -10: return None
+        if 1 <= dy <= 3: return "obsidian" if abs(dx) < 1 else "magenta_concrete" if dy == 2 and 2 <= abs(dx) <= 6 else "black_concrete"
+        if dy < 0 and dx % 2 == 1 and -8 < dy < -1: return "black_concrete"
+        return "purpur_block" if abs(dx) < 1 or dy in (0, 4) or abs(dx) >= 8 - max(0, -dy - 3) * 0.75 else "deepslate_tiles"
+    s.face(-27, y, 14, visor); s.box(-7, y - 7, -30, 7, y + 4, -28, "polished_deepslate")
+    for sx in (-1, 1): s.line((sx * 9, y + 6, -38), (sx * 17, y + 12, -38), "purpur_block", 1.8, 1.4); s.line((sx * 17, y + 12, -38), (sx * 16, y + 23, -36), "purpur_block", 1.4, 0.4)
+    for sx in (-1, 1): s.sword(sx * 20, -28, 20, "obsidian", "purpur_block", "black_concrete", "end_rod"); s.sword(sx * 31, -20, 14, "polished_deepslate", "purpur_block", "black_concrete", "end_rod")
+    s.dais(-25, 8, 3, 2, "obsidian", "purpur_block", "purple_concrete", "end_rod", 3)
+    for k, x, z, a in s.around(8, 33, math.pi / 8):
+        if z > -8: s.fang(x, z, 1.8, 15 + 4 * (k % 2), 5, ["obsidian", "crying_obsidian"], "amethyst_block")
+    s.lamps(8, 23, "deepslate_tiles", "end_rod", 4, 0.39)
+
+@lair("dragoes", 105, 70, "Templo da Cidade Esquecida dos Dragões", 43, ["stella", "hermes", "middray"])
+def _(s):
+    m = square(s, 52, 12); s.ar = 26; s.base(m, "sandstone", ["cut_sandstone", "moss_block", "smooth_sandstone", "sandstone"], "orange_terracotta"); s.pattern(26, "smooth_sandstone", "cut_sandstone", "orange_terracotta", 8, (0.5, 0.75, 1.0)); s.roads(4, "smooth_sandstone", "orange_terracotta")
+    for k in range(6):                                                                                                                               # zigurate
+        w, d = 25 - k * 3, 12 - k * 1.6; s.box(-w, F + 1 + k * 4, -38 - d, w, F + 4 + k * 4, -38 + d, ["cut_sandstone", "smooth_sandstone", "cut_sandstone", "moss_block"]); s.box(-w, F + 4 + k * 4, -38 - d, w, F + 4 + k * 4, -38 + d, "orange_terracotta")
+    for i in range(24): s.box(-4, F + 1, -21 - round(i * 0.52), 4, F + 1 + i, -22 - round(i * 0.52), "smooth_sandstone"); s.box(-5, F + 1, -21 - round(i * 0.52), -5, F + 2 + i, -22 - round(i * 0.52), "gold_block"); s.box(5, F + 1, -21 - round(i * 0.52), 5, F + 2 + i, -22 - round(i * 0.52), "gold_block")
+    for x in (-8, -3, 3, 8): s.box(x, F + 25, -35, x, F + 33, -35, "chiseled_sandstone"); s.box(x, F + 25, -41, x, F + 33, -41, "chiseled_sandstone")
+    for k in range(4): s.box(-11 + k * 2, F + 34 + k, -44 + k, 11 - k * 2, F + 34 + k, -32 - k, "gold_block" if k % 2 else "oxidized_cut_copper")
+    s.blob((0, F + 28, -38), 2.2, "ochre_froglight")
+    def dragon(sx):                                                                                                                                  # dois dragões de cobre erguidos
+        P = [(sx * 33, F + 1, -30), (sx * 38, F + 9, -26), (sx * 33, F + 18, -21), (sx * 26, F + 25, -20), (sx * 24, F + 32, -17), (sx * 22, F + 35, -11)]
+        for a, b, r in zip(P, P[1:], (4.4, 4.0, 3.4, 2.9, 2.5)): s.line(a, b, "oxidized_cut_copper", r, r - 0.4)
+        for a, b in zip(P, P[1:]): s.line((a[0] + sx * 3.4, a[1] + 1.5, a[2] - 1), (b[0] + sx * 2.8, b[1] + 1.5, b[2] - 1), "gold_block", 0.8)
+        h = P[-1]; s.blob(h, 3.3, "oxidized_cut_copper"); s.line(h, (h[0] - sx * 1.5, h[1] - 1, h[2] + 7), "oxidized_cut_copper", 2.6, 1.6); s.line((h[0], h[1] - 3, h[2] + 1), (h[0] - sx, h[1] - 5, h[2] + 6), "oxidized_cut_copper", 1.4, 0.8)
+        for q in (-1, 1): s.line((h[0] + q * 2, h[1] + 2, h[2] - 1), (h[0] + q * 5, h[1] + 8, h[2] - 8), "gold_block", 1.0, 0.3); s.set(h[0] + q * 3, h[1] + 1, h[2] + 2, "shroomlight"); s.set(h[0] + q * 2, h[1] + 1, h[2] + 3, "shroomlight")
+        for q in range(5): t = q / 4; s.line((sx * 36, F + 17, -25), (sx * (50 - 3 * t), F + 32 - 22 * t, -34 + 10 * t), "weathered_cut_copper", 1.0, 0.4)
+    dragon(-1); dragon(1)
+    for x in (-1, 1):
+        for z in range(-6, 46, 10): s.tower(x * 42, z, 2, 13 + 3 * (z % 3), "cut_sandstone", "orange_terracotta", "gold_block", "crown", "ochre_froglight")
+    for k, x, z, a in s.around(10, 34, 0.31):
+        if min(abs(x), abs(z)) > 7 and z > 0: s.tree(round(x), round(z), 8, "jungle_log", "azalea_leaves", 3.6)
+    s.lamps(8, 24, "chiseled_sandstone", "ochre_froglight", 4, 0.39); s.gate(49, 6, 11, "cut_sandstone", "gold_block", "ochre_froglight")
+
+@lair("tt_hinata", 97, 76, "Basílica dos Cruzados de Luberios", 44, ["tt_hinata"])
+def _(s):
+    m = square(s, 48, 6); s.ar = 25; s.base(m, "quartz_bricks", ["smooth_quartz", "polished_andesite"], "blue_concrete"); s.pattern(25, "white_concrete", "smooth_quartz", "blue_concrete", 4, (0.45, 1.0), cell=3); s.roads(3, "blue_concrete", "gold_block")
+    s.wall(47, 2, 7, "quartz_bricks", "blue_concrete", "smooth_quartz", 6, (0,), ringmask(s, m, 2)); s.gate(46, 5, 10, "quartz_bricks", "gold_block", "sea_lantern")
+    s.keep(-32, 15, 13, 30, "quartz_bricks", "smooth_quartz", "blue_concrete", "sea_lantern", "light_blue_stained_glass", True, False)
+    for sx in (-1, 1): s.tower(sx * 20, -37, 5, 42, "quartz_bricks", "smooth_quartz", "blue_concrete", "cone", "sea_lantern", "gold_block"); s.box(sx * 20 - 2, F + 34, -32, sx * 20 + 2, F + 39, -31, "gold_block")   # campanários
+    s.box(-1, F + 38, -33, 1, F + 60, -32, "gold_block"); s.box(-6, F + 51, -33, 6, F + 53, -32, "gold_block"); s.blob((0, F + 52, -32), 2.0, "sea_lantern")            # a cruz
+    s.face(-29, F + 20, 6, lambda dx, dy, d, a: "gold_block" if d > 5 or (abs(math.sin(a * 4)) < 0.22 and d > 1.5) else "light_blue_stained_glass" if int((a + 3.2) * 4 / math.pi) % 2 else "blue_stained_glass")
+    for x in (-1, 1):
+        for z in range(-14, 44, 9):                                                                                                                  # alameda dos cruzados: colunas com estandarte
+            s.box(x * 34 - 1, F + 1, z - 1, x * 34 + 1, F + 1, z + 1, "smooth_quartz"); s.box(x * 34, F + 2, z, x * 34, F + 16, z, "quartz_pillar"); s.set(x * 34, F + 17, z, "gold_block"); s.box(x * 33, F + 9, z - 1, x * 33, F + 15, z + 1, "blue_wool"); s.box(x * 33, F + 12, z - 1, x * 33, F + 12, z + 1, "white_wool"); s.box(x * 33, F + 10, z, x * 33, F + 14, z, "white_wool")
+        for z in range(-10, 44, 9): s.tree(x * 41, z, 7, "oak_log", "oak_leaves", 2.8)
+    s.sword(0, -28, 13, "iron_block", "gold_block", "blue_concrete", "sea_lantern"); s.dais(-22, 8, 3, 2, "smooth_quartz", "gold_block", "blue_concrete", "sea_lantern", 3); s.lamps(8, 23, "quartz_pillar", "sea_lantern", 4, 0.39)
+
+@lair("fallen_angel", 97, 68, "Abadia do Anjo Caído", 46, ["fallen_angel"])
+def _(s):
+    m = octo(s, 48); s.ar = 26; s.base(m, "blackstone", ["polished_blackstone_bricks", "soul_soil", "blackstone"], "crimson_planks"); s.pattern(26, "polished_blackstone_bricks", "black_concrete", "red_nether_brick", 6, (0.4, 0.7, 1.0)); s.roads(3, ["polished_blackstone_bricks", "soul_soil"], "red_nether_brick")
+    castle(s, 46, m, ["polished_blackstone_bricks", "blackstone"], "red_nether_brick", "black_concrete", "soul_lantern", "blackstone", 12, 24, 8, "cone", 6, 3, math.pi / 8, 4)
+    s.keep(-34, 17, 9, 26, ["polished_blackstone_bricks", "blackstone"], "red_nether_brick", "black_concrete", "soul_lantern", "purple_stained_glass", True, False, False); s.ruin(F + 6, 0.6)
+    s.dais(-26, 9, 4, 4, "polished_blackstone_bricks", "red_nether_brick", "crimson_planks", "soul_lantern", 6); s.wings(-32, F + 22, 27, "black_concrete", "red_nether_brick", feathers=10)
+    s.V[s.c + 13:, F + 28:, s.c - 36:s.c - 29] = -1                                                                                                  # a asa direita está quebrada
+    for x, z, h in ((14, -22, 7), (19, -15, 5), (24, -19, 6), (17, -9, 4)): s.line((x, F + 1, z), (x + 5, F + h, z + 2), "black_concrete", 1.0, 0.3)  # penas caídas
+    for i in range(70):                                                                                                                              # auréola rachada, tombada
+        a = i * 2 * math.pi / 70
+        if 0.5 < a < 1.1: continue
+        s.line((11 * math.cos(a), F + 42 + 5 * math.sin(a), -30 + 7 * math.sin(a)), (11.8 * math.cos(a), F + 42.8 + 5 * math.sin(a), -30 + 7 * math.sin(a)), "gold_block" if i % 9 else "soul_lantern")
+    for k, x, z, a in s.around(9, 37, 0.2):
+        if min(abs(x), abs(z)) > 6 and z > -14: s.tree(round(x), round(z), 8, "crimson_stem", "black_concrete", 4, "dead")
+    for k, x, z, a in s.around(10, 31.5, 0.31):
+        if min(abs(x), abs(z)) > 5 and z > -14: x, z = round(x), round(z); s.box(x, F + 1, z, x, F + 6, z, "polished_blackstone"); s.box(x - 2, F + 4, z, x + 2, F + 4, z, "polished_blackstone")   # cruzes
+    s.lamps(8, 24, "polished_blackstone", "soul_lantern", 4, 0.39)
+
+@lair("void_queen", 105, 78, "Palácio da Rainha do Vazio", 52, ["void_queen"])
+def _(s):
+    m = petal(s, 52, 6, 0.08); s.ar = 27; s.base(m, "purpur_block", ["end_bricks", "purpur_block", "end_stone"], "magenta_concrete"); s.pattern(27, "end_bricks", "purpur_block", "magenta_concrete", 6, (0.33, 0.66, 1.0), swirl=0.7); s.roads(3, "purpur_block", "end_bricks")
+    for k, x, z, a in s.around(6, 45, 0):
+        if not (abs(x) < 9 and z > 0): s.tower(round(x), round(z), 4, 28 + 8 * (k % 2), "purpur_block", "end_bricks", "magenta_stained_glass", "dome", "end_rod", "end_rod")
+    for k, x, z, a in s.around(12, 35, math.pi / 12):                                                                                                # colunata em arco
+        s.tower(round(x), round(z), 1.4, 13, "purpur_pillar", "end_bricks", "purpur_block", "none", "end_rod"); b = a + math.pi / 6
+        if abs(math.sin((a + b) / 2)) < 0.9: s.line((x, F + 14, z), (35 * math.cos((a + b) / 2), F + 18, 35 * math.sin((a + b) / 2)), "end_bricks", 0.8); s.line((35 * math.cos((a + b) / 2), F + 18, 35 * math.sin((a + b) / 2)), (35 * math.cos(b), F + 14, 35 * math.sin(b)), "end_bricks", 0.8)
+    s.keep(-40, 14, 8, 24, "purpur_block", "end_bricks", "magenta_concrete", "end_rod", "magenta_stained_glass", True, True, False); s.tower(0, -44, 6, 44, "end_bricks", "purpur_block", "purple_stained_glass", "dome", "end_rod", "end_rod")
+    def eye(dx, dy, d, a):
+        k = abs(dx) / 11 + (dy / 6.5) ** 2
+        return None if k > 1 else "end_rod" if d < 1 else "black_concrete" if abs(dx) < 1.6 and d < 5 else "magenta_concrete" if d < 4 else "purple_concrete" if d < 5.2 else "end_bricks" if k < 0.8 else "obsidian"
+    s.face(-36, F + 17, 12, eye); s.dais(-31, 9, 5, 5, "end_bricks", "purpur_block", "magenta_concrete", "end_rod", 4)
+    s.ring(F + 38, 13, 1, "gold_block", "purpur_block", gem="amethyst_block", ng=6)                                                                    # a coroa suspensa
+    for k, x, z, a in s.around(12, 13, 0): s.fang(x, z, 1.1, 9 if k % 2 == 0 else 5, -2, "gold_block", "end_rod", y0=F + 40)
+    s.lamps(6, 25, "purpur_pillar", "end_rod", 4, 0.5); s.gate(47, 5, 11, "purpur_block", "end_bricks", "end_rod")
+
+@lair("void_dragon", 129, 74, "Ninho do Dragão do Vazio", 62, ["void_dragon"])
+def _(s):
+    m = circle(s, 64); s.ar = 35; s.base(m, "end_stone", ["end_stone", "obsidian", "end_stone", "end_bricks"], "obsidian"); s.pattern(35, "obsidian", "end_bricks", "purple_concrete", 0, (0.3, 0.65, 1.0), swirl=1.0, cell=2)
+    s.crater(48, 57, 64.5, 22, ["end_stone", "obsidian", "end_stone", "end_bricks"], "crying_obsidian", 7, 2.6, 18); s.roads(4, "end_bricks", "obsidian")
+    for i, z in enumerate(range(-24, 34, 8)):                                                                                                        # as costelas do dragão ancestral
+        k = 1 - abs(z - 2) / 60
+        for sx in (-1, 1): s.line((sx * 40, F + 1, z), (sx * 45 * k, F + 16, z), "bone_block", 2.0, 1.8); s.line((sx * 45 * k, F + 16, z), (sx * 34 * k, F + 32, z), "bone_block", 1.8, 1.4); s.line((sx * 34 * k, F + 32, z), (sx * 13, F + 43, z), "bone_block", 1.4, 0.6)
+    z0 = -46; y = F + 14                                                                                                                             # o crânio
+    s.ball(0, y + 4, z0, 11, "bone_block", 0.86); s.line((0, y, z0 + 6), (0, y - 3, z0 + 20), "bone_block", 6.4, 4.2); s.line((0, y - 8, z0 + 4), (0, y - 11, z0 + 18), "bone_block", 4.0, 2.6)
+    for sx in (-1, 1):
+        s.ball(sx * 6, y + 5, z0 + 8, 3.4, "black_concrete"); s.ball(sx * 6, y + 5, z0 + 9, 1.8, "magenta_concrete"); s.set(sx * 6, y + 5, z0 + 11, "end_rod"); s.set(sx * 2, y, z0 + 24, "black_concrete")
+        s.line((sx * 8, y + 10, z0 - 3), (sx * 19, y + 21, z0 - 8), "obsidian", 2.6, 2.0); s.line((sx * 19, y + 21, z0 - 8), (sx * 21, y + 37, z0 - 1), "obsidian", 2.0, 0.5)
+        for q in range(5): s.fang(sx * (4.6 - q * 0.2), z0 + 9 + q * 3, 0.9, 5, 0, "quartz_block", y0=y - 10); s.box(round(sx * (5 - q * 0.2)), round(y - 7), z0 + 9 + q * 3, round(sx * (5 - q * 0.2)), round(y - 4), z0 + 9 + q * 3, "quartz_block")
+    for k, x, z, a in s.around(16, 47, 0.2):
+        if min(abs(x), abs(z)) > 8 and z > -26: s.fang(x, z, 2.4, 13 + (k * 5) % 9, -5, ["amethyst_block", "purple_stained_glass"], "end_rod")
+    for k, x, z, a in s.around(9, 37.5, 0.35):
+        if z > -20 and min(abs(x), abs(z)) > 5: s.ball(x, F + 2, z, 2.6, ["obsidian", "crying_obsidian"], 1.3)                                          # ovos
+    s.lamps(12, 32, "obsidian", "end_rod", 4, 0.26); s.gate(57, 6, 13, "obsidian", "bone_block", "end_rod")
+
+@lair("yuuki_kagurazaka", 129, 72, "Sede da Guilda Livre de Yuuki", 75, ["yuuki_kagurazaka"])
+def _(s):
+    m = square(s, 64, 10); s.ar = 32; s.base(m, "stone_bricks", ["polished_andesite", "stone_bricks", "polished_andesite"], "smooth_stone"); s.pattern(32, "smooth_stone", "polished_andesite", "brick_block", 8, (0.34, 0.67, 1.0), cell=2); s.roads(4, "brick_block", "smooth_stone")
+    s.wall(62, 2, 6, "brick_block", "smooth_stone", "stone_bricks", 7, (0,), ringmask(s, m, 2)); s.gate(61, 7, 11, "brick_block", "smooth_stone", "lantern")
+    def hall(x1, z1, x2, z2, h, roof, ridge="x"):                                                                                                    # prédio de tijolos com janelas e telhado de duas águas
+        s.box(x1, F + 1, z1, x2, F + h, z2, "brick_block")
+        for y in range(6, h + 1, 6): s.box(x1 - 1, F + y, z1 - 1, x2 + 1, F + y, z2 + 1, "smooth_stone")
+        for y in range(3, h - 1, 6):
+            for x in range(x1 + 2, x2 - 1, 4): [s.box(x, F + y, z, x + 1, F + y + 1, z, "ochre_froglight" if (x + y) % 5 == 0 else "light_blue_stained_glass") for z in (z1, z2)]
+            for z in range(z1 + 2, z2 - 1, 4): [s.box(x, F + y, z, x, F + y + 1, z + 1, "ochre_froglight" if (z + y) % 5 == 0 else "light_blue_stained_glass") for x in (x1, x2)]
+        for k in range(min(x2 - x1, z2 - z1) // 2 + 2): s.box(*((x1 - 1, F + h + 1 + k, z1 - 1 + k, x2 + 1, F + h + 1 + k, z2 + 1 - k) if ridge == "x" else (x1 - 1 + k, F + h + 1 + k, z1 - 1, x2 + 1 - k, F + h + 1 + k, z2 + 1)), roof)
+    hall(-28, -60, 28, -46, 24, "dark_oak_planks"); hall(-58, -44, -46, 26, 15, "dark_oak_planks", "z"); hall(46, -44, 58, 26, 15, "dark_oak_planks", "z")
+    s.box(-7, F + 1, -58, 7, F + 44, -44, "brick_block")                                                                                               # torre central
+    for y in (6, 12, 18, 24, 34, 44): s.box(-8, F + y, -59, 8, F + y, -43, "smooth_stone")
+    for k in range(9): s.box(-8 + k, F + 45 + k * 2, -59 + k, 8 - k, F + 46 + k * 2, -43 - k, "dark_oak_planks")
+    for x in (-7, 7): s.box(x, F + 1, -44, x, F + 44, -43, "stone_bricks")
+    s.face(-42, F + 39, 4, lambda dx, dy, d, a: "gold_block" if d > 3.4 else "black_concrete" if (dx == 0 and dy >= 0) or (dy == 0 and dx >= 0) else "white_concrete")   # relógio
+    s.face(-42, F + 28, 6, lambda dx, dy, d, a: "gold_block" if d > 5 else "gold_block" if abs(dx) <= 0.5 or abs(abs(dx) - (dy + 1) * 0.7) < 0.7 and 0 <= dy < 4 else "green_concrete")   # brasão da guilda
+    s.box(-4, F + 1, -43, 4, F + 9, -43, "dark_oak_planks"); s.box(0, F + 1, -42, 0, F + 9, -42, "gold_block")
+    for x in (-10, -6, 6, 10): s.tower(x, -39, 1.4, 11, "quartz_pillar", "smooth_stone", "smooth_stone", "none", "lantern")
+    s.box(-12, F + 12, -43, 12, F + 13, -37, "smooth_stone"); s.box(-12, F + 14, -38, 12, F + 14, -38, "stone_bricks"); s.dais(-34, 9, 3, 2, "smooth_stone", "brick_block", "green_concrete", "lantern", 3)
+    for x in (-1, 1):
+        for z in range(30, 58, 8): s.tree(x * 20, z, 8, "oak_log", "oak_leaves", 3.4); s.tree(x * 40, z, 9, "oak_log", "oak_leaves", 4)
+        s.disc(x * 38, 0, 5, F + 1, "smooth_stone"); s.disc(x * 38, 0, 4, F + 1, "water"); s.box(x * 38, F + 1, 0, x * 38, F + 5, 0, "quartz_pillar"); s.blob((x * 38, F + 6, 0), 1.2, "sea_lantern")
+    s.lamps(12, 30, "polished_andesite", "lantern", 5, 0.26)
+
+
 # ==================================================================================== gravação
 def nbt_str(v): b = v.encode(); return struct.pack("<H", len(b)) + b
 def tile_nbt(sub, pal):
@@ -665,6 +956,34 @@ def build(key):
     return s, {"id": f"etheria:lair_{key}", "name": name, "boss": None, "lvl": lvl, "size": [W, top, W], "floor": F, "spawn": [c, F + 1, sp + c], "entry": [c, F + 1, en + c],
                "clear": clear, "clearH": CLEAR, "chests": s.chests, "mobs": [], "w": 0, "manual": True, "rare": True, "lair": key, "flat": 16, "sep": 60, "ground": GROUND}
 
+MINI, ATLAS = 61, os.path.join(BP, "structures", "etheria")
+def arena(key, s, d, who):
+    """8.32: arena do Altar = a própria construção do chefe em escala (61 blocos): mesmo portão, trono e monumento. Vale para as casas novas (HOME)"""
+    W = s.W; k = MINI / W; H = int(math.ceil((s.V.shape[1] - F) * k)) + F + 1; q = Lair(MINI, H, 1); q.pal, q.idx = s.pal, s.idx
+    chest = {i for i, (n, _) in enumerate(s.pal) if n == "minecraft:chest"}; V = np.where(np.isin(s.V, list(chest)), -1, s.V); near = np.clip(((np.arange(MINI) + 0.5) / k).astype(int), 0, W - 1)
+    for y in range(F + 1): q.V[:, y, :] = V[np.ix_(near, [y], near)][:, 0, :]
+    lo = lambda i: int(i / k); hi = lambda i: max(int(i / k) + 1, int(math.ceil((i + 1) / k)))
+    lamp = s.R < s.ar + 0.5; V[:, F + 1:F + 9, :][np.repeat(lamp[:, None, :], 8, 1)] = -1                                    # postes do meio: refeitos abaixo, no tamanho certo
+    occ = V >= 0
+    for y in range(F + 1, H):
+        y0, y1 = F + 1 + lo(y - F - 1), min(V.shape[1], F + 1 + hi(y - F - 1))
+        if y0 >= V.shape[1]: break
+        for x in range(MINI):
+            X = slice(lo(x), min(W, hi(x)))
+            if not occ[X, y0:y1].any(): continue
+            for z in range(MINI):
+                b = V[X, y0:y1, lo(z):min(W, hi(z))].ravel(); f = b[b >= 0]
+                if len(f) >= 0.9 * k * k * len(b): q.V[x, y, z] = np.bincount(f).argmax()
+    r, main, alt, trim, spokes, rings, swirl, cell = s.pat; q.pattern(int(r * k) + 1, main, alt, trim, min(spokes, 6), tuple(rings)[-2:], swirl, 1)
+    post = next(n for n in (trim, main)); light = next((n for n in ("sea_lantern", "shroomlight", "end_rod", "soul_lantern", "lantern", "ochre_froglight", "verdant_froglight") if any(p == "minecraft:" + n for p, _ in s.pal)), "glowstone")
+    q.lamps(8, int(r * k) + 1, post, light, 3, 0.39)
+    top = int(np.max(np.nonzero((q.V >= 0).any(axis=(0, 2)))[0])) + 1; q.V = q.V[:, :top, :]; c = MINI // 2
+    q.V[c - 2:c + 3, F + 1:F + 13, c + 5:c + 10] = -1                                                                          # nascimento livre (6 blocos de vão para o dragão)
+    assert q.V[c, F, c + 7] >= 0, key
+    air = B("air"); s.pal.append(air) if air not in s.pal else None; m = q.V[:, F, :] >= 0                                      # dentro do contorno o que sobra é AR de verdade: morro e árvore somem
+    for y in range(F + 1, top): L = q.V[:, y, :]; L[m & (L < 0)] = s.pal.index(air)
+    return q, {"id": f"etheria:arena_{key}", "entity": who[0], **({"also": who[1:]} if len(who) > 1 else {}), "name": d["name"], "size": [MINI, top, MINI], "floor": F, "spawn": [c, F + 1, c + 7], "blocks": int(((q.V >= 0) & (q.V != s.pal.index(air))).sum()), "pal": len(np.unique(q.V[q.V >= 0])), "mini": 1}
+
 def tiles(key, s):
     V = s.V; W = s.W; liq = {i for i, (n, _) in enumerate(s.pal) if n in ("minecraft:water", "minecraft:lava")}; dry, wet, files = [], [], {}
     for i in range((W + T - 1) // T):
@@ -677,12 +996,14 @@ def tiles(key, s):
 
 def main():
     a = sys.argv; only = a[a.index("--only") + 1].split(",") if "--only" in a else None; prev = a[a.index("--preview") + 1] if "--preview" in a else None
-    arenas = json.loads(open(os.path.join(BP, "scripts/data/arenas.gen.js"), encoding="utf8").read().split("export const ARENAS = ")[1].split(";\nexport")[0])
-    miss = sorted(set(arenas) - set(D)); extra = sorted(set(D) - set(arenas)); assert not miss and not extra, (miss, extra)
-    reg, tl, keep, ch, errs, tot = {}, {}, set(), 0, [], 0
+    arenas = {k: v for k, v in json.loads(open(os.path.join(BP, "scripts/data/arenas.gen.js"), encoding="utf8").read().split("export const ARENAS = ")[1].split(";\nexport")[0]).items() if k not in HOME}
+    miss = sorted(set(arenas) - set(D)); extra = sorted(set(D) - set(arenas) - set(HOME)); assert not miss and not extra, (miss, extra)
+    reg, tl, keep, ch, errs, tot, minis = {}, {}, set(), 0, [], 0, {}
     for key in D:
         if only and key not in only: continue
-        s, d = build(key); d["boss"] = "etheria:" + arenas[key]["entity"]; files, steps = tiles(key, s); reg["lair_" + key] = d; tl[d["id"]] = {"size": d["size"], "steps": steps}
+        s, d = build(key); who = HOME.get(key) or [arenas[key]["entity"]]; d["boss"] = "etheria:" + who[0]
+        if len(who) > 1: d["bosses"] = ["etheria:" + w for w in who]
+        files, steps = tiles(key, s); reg["lair_" + key] = d; tl[d["id"]] = {"size": d["size"], "steps": steps}
         for tid, b in files.items():
             fp = os.path.join(OUT, tid + ".mcstructure"); keep.add(tid + ".mcstructure"); tot += len(b)
             same = os.path.exists(fp) and open(fp, "rb").read() == b
@@ -690,7 +1011,17 @@ def main():
                 if not same: errs.append(tid)
             elif not same: os.makedirs(OUT, exist_ok=True); open(fp, "wb").write(b); ch += 1
         if prev: preview(key, s, prev)
+        if key in HOME:
+            q, a_ = arena(key, s, d, who); raw = tile_nbt(q.V, q.pal); minis[key] = a_; fp = os.path.join(ATLAS, f"arena_{key}.mcstructure"); same = os.path.exists(fp) and open(fp, "rb").read() == raw
+            if prev: preview("arena_" + key, q, prev)
+            if "--check" in a and not same: errs.append("arena_" + key)
+            elif not same and not only: open(fp, "wb").write(raw); ch += 1
     if only: print("prévia:", list(reg)); return 0
+    ap = os.path.join(BP, "scripts/data/arenas.gen.js"); at = open(ap, encoding="utf8").read(); h0, r0 = at.split("export const ARENAS = "); _, tail = r0.split(";\nexport", 1)
+    an = h0 + "export const ARENAS = " + json.dumps({**arenas, **minis}, ensure_ascii=False, separators=(",", ":")) + ";\nexport" + tail
+    if an != at:
+        if "--check" in a: errs.append("arenas.gen.js")
+        else: open(ap, "w", encoding="utf8").write(an); ch += 1
     if "--check" not in a:
         for f in os.listdir(OUT):
             if f not in keep: os.remove(os.path.join(OUT, f)); ch += 1
@@ -712,9 +1043,11 @@ COL = {"cobblestone": (122, 122, 122), "mossy_cobblestone": (105, 122, 92), "dir
        "weathered_cut_copper": (110, 146, 108), "oxidized_cut_copper": (80, 156, 128), "packed_ice": (142, 180, 250), "blue_ice": (116, 166, 252), "snow": (248, 254, 254), "slime": (112, 192, 92), "sandstone": (218, 206, 158), "cut_sandstone": (220, 208, 162),
        "smooth_sandstone": (222, 212, 168), "chiseled_sandstone": (214, 202, 154), "cherry_log": (54, 32, 42), "cherry_planks": (226, 180, 172), "cherry_leaves": (244, 172, 204), "spruce_leaves": (58, 96, 58), "jungle_leaves": (52, 142, 24),
        "dark_oak_leaves": (44, 88, 28), "pale_oak_leaves": (150, 160, 146), "pale_oak_log": (92, 84, 82), "dark_oak_log": (60, 46, 26), "dark_oak_planks": (66, 42, 20), "stripped_dark_oak_log": (72, 56, 36), "mangrove_log": (84, 60, 44),
+       "packed_mud": (142, 106, 80), "mud_bricks": (138, 104, 80), "tuff_bricks": (98, 102, 95), "polished_tuff": (96, 104, 98), "chiseled_tuff": (90, 95, 88), "polished_basalt": (90, 90, 94), "smooth_basalt": (72, 72, 78), "lapis_block": (32, 68, 142), "brick_block": (150, 98, 84),
+       "ochre_froglight": (250, 246, 206), "oak_leaves": (72, 140, 42), "azalea_leaves": (92, 116, 46), "oak_log": (110, 86, 52), "chiseled_stone_bricks": (120, 120, 120),
        "jungle_log": (86, 68, 26), "jungle_planks": (160, 114, 80), "stone": (126, 126, 126), "stone_bricks": (122, 122, 122), "mossy_stone_bricks": (114, 120, 104), "smooth_stone": (160, 160, 160), "polished_andesite": (132, 136, 134),
        "soul_soil": (76, 58, 46), "soul_sand": (82, 62, 50), "web": (236, 240, 242), "chest": (170, 112, 40), "white_terracotta": (210, 178, 162)}
-DYE = {"white": (234, 236, 236), "red": (164, 34, 34), "blue": (46, 48, 146), "light_blue": (44, 142, 204), "black": (16, 18, 22), "yellow": (240, 180, 30), "purple": (104, 34, 160), "magenta": (174, 52, 164), "pink": (218, 106, 148),
+DYE = {"lime": (112, 184, 26), "green": (84, 110, 28), "gray": (62, 68, 72), "white": (234, 236, 236), "red": (164, 34, 34), "blue": (46, 48, 146), "light_blue": (44, 142, 204), "black": (16, 18, 22), "yellow": (240, 180, 30), "purple": (104, 34, 160), "magenta": (174, 52, 164), "pink": (218, 106, 148),
        "orange": (226, 102, 8), "cyan": (24, 122, 140), "light_gray": (128, 128, 118), "brown": (98, 60, 34)}
 def colour(n):
     n = n.split(":")[1]
@@ -730,7 +1063,10 @@ def render(V, pal, px=7):
     from PIL import Image, ImageDraw
     W, H, Dp = V.shape; cw, chh = px * 0.866, px * 0.5
     im = Image.new("RGB", (int((W + Dp) * cw) + 8, int((W + Dp) * chh + H * px) + 8), (20, 24, 36)); dr = ImageDraw.Draw(im); ox, oy = Dp * cw + 4, H * px + 4
-    S = V >= 0; P3 = np.pad(S, ((0, 1), (0, 1), (0, 1))); vis = S & (~P3[1:, :-1, :-1] | ~P3[:-1, 1:, :-1] | ~P3[:-1, :-1, 1:])
+    S = V >= 0
+    for i, (n, _) in enumerate(pal):
+        if n == "minecraft:air": S &= V != i
+    P3 = np.pad(S, ((0, 1), (0, 1), (0, 1))); vis = S & (~P3[1:, :-1, :-1] | ~P3[:-1, 1:, :-1] | ~P3[:-1, :-1, 1:])
     # sombra suave: quanto mais fundo (vizinhança cheia acima), mais escuro
     occ = np.cumsum(S[:, ::-1, :], axis=1)[:, ::-1, :]; cols = [colour(n) for n, _ in pal]
     xs, ys, zs = np.nonzero(vis); order = np.lexsort((ys, xs + zs)); P = lambda x, y, z: (ox + (x - z) * cw, oy + (x + z) * chh - y * px)

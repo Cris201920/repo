@@ -1,5 +1,5 @@
-// systems/genesis.js - 8.32: GERAÇÃO AO ABRIR O MUNDO. Assim que o primeiro jogador entra (mundo novo ou antigo), ergue em segundo plano os 29 covis
-// dos chefes (tools/lairs.py, 97-129 blocos), a Cidade de Tempest, as 4 cidades e os reinos, sem esperar ninguém chegar perto.
+// systems/genesis.js - 8.32: GERAÇÃO AO ABRIR O MUNDO. Assim que o primeiro jogador entra (mundo novo ou antigo), ergue em segundo plano os 43 covis
+// de todos os chefes (tools/lairs.py, 97-129 blocos), a Cidade de Tempest, as 4 cidades e os reinos, sem esperar ninguém chegar perto.
 // Um trabalho por vez, só com a fila de colocação livre (o Altar passa na frente), com descanso quando o aparelho está lento. O estado fica salvo:
 // fechou o mundo no meio, continua de onde parou e nada é duplicado.
 // Covil: carrega 10x10 chunks (1 tickingarea), levanta o terreno de 4 em 4 blocos, escolhe a posição mais plana DENTRO da área (sem água nem construção),

@@ -3,9 +3,10 @@
 // executado de verdade (limite 32768); chunk fora do alcance do jogador ou de um tickingarea pronto não lê nem escreve.
 //   altar:   para cada terreno e chefe, invoca pelo caminho do jogo e mede: buraco em volta (chão natural arrancado fora do contorno), vão sob o
 //            piso, jogador dentro da pegada, construção de jogador sobrescrita, chefe preso em bloco ou fora da arena.
-//   genesis: abre um mundo novo (relevo com mar, morro, floresta e bases de jogador), deixa rodar com REINÍCIO no meio e confere os 29 covis.
+//   homes:   os 76 chefes, um a um, nascendo na própria construção (rodízio, prazo, espaço do corpo) e a arena do Altar das 14 casas novas.
+//   genesis: abre um mundo novo (relevo com mar, morro, floresta e bases de jogador), deixa rodar com REINÍCIO no meio e confere os 43 covis.
 // NÃO é o jogo: custo de place, tempo de gerar chunk e alcance do celular são estimativas (parâmetros).
-// Uso: node tools/sim/lairsim.mjs [altar|genesis|all] [--bp <pasta BP>] [--quick]
+// Uso: node tools/sim/lairsim.mjs [altar|genesis|homes|all] [--bp <pasta BP>] [--quick]
 import { register } from "node:module";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -18,6 +19,7 @@ import { spawn } from "node:child_process";
 const here = dirname(fileURLToPath(import.meta.url)), ROOT = join(here, "../..");
 const argv = process.argv.slice(2), arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const BPDIR = arg("--bp", join(ROOT, "LegacyOfEtheria_BP"));
+const LAIR0 = JSON.parse(readFileSync(join(BPDIR, "scripts/data/lairs.gen.js"), "utf8").split("export const LAIRS = ")[1].split(";\nexport")[0]), NLAIR = Object.keys(LAIR0).length;
 const ENT = new Set(readdirSync(join(BPDIR, "entities")).filter((f) => f.endsWith(".json")).map((f) => /"identifier"\s*:\s*"([^"]+)"/.exec(readFileSync(join(BPDIR, "entities", f), "utf8"))?.[1]));
 const BLOCKS = new Set(JSON.parse(readFileSync(join(ROOT, "tools/mojang-blocks-1.21.80.json"), "utf8")).data_items.map((b) => b.name));
 
@@ -162,12 +164,12 @@ export async function setup(sc) {
 async function altar(sc) {
   const g = await setup(sc), imp = (f) => import(pathToFileURL(join(sc.bp, "scripts", f)).href);
   const { getData } = await imp("core/db.js"), d = getData(g.P); d.level = 99; d.coins = 1e7;
-  const A = await imp("systems/arenas.js"), reg = A.ARENAS[A.keyOfBoss(sc.boss)], spawnY = g.pl.location.y;
+  const A = await imp("systems/arenas.js"), KEYB = A.keyOfBoss(sc.boss), reg = A.ARENAS[KEYB], spawnY = g.pl.location.y;
   const W0 = new World(g.W.T);   // terreno original, para comparar
   if (sc.via === "sigilo") { const { BOSSES } = await imp("data/bosses.js").catch(() => ({})); const b = Object.values(BOSSES).find((q) => q.key === sc.boss); (await imp("systems/bosses.js")).useSigil(g.P, b.sigil); }
   else { const m = await imp("systems/bossspawn.js"); if (m.summonBoss) m.summonBoss(g.P, sc.boss, (q) => { ret = q; }); else m.summonRoaming(g.P, reg.entity); }
   g.step(900);
-  const r = A.results.get(sc.boss) ?? {}, e = g.ents.find((q) => q.typeId.includes(reg.entity)), O = r.at, [sx, sy, sz] = reg.size, res = { ok: !!r.ok, reused: !!r.reused, boss: !!e, says: g.OUT.says.slice(-3), errs: g.OUT.errs, ret };
+  const r = A.results.get(KEYB) ?? {}, e = g.ents.find((q) => q.typeId.endsWith(reg.entity) || q.typeId === "etheria:" + sc.boss), O = r.at, [sx, sy, sz] = reg.size, res = { ok: !!r.ok, reused: !!r.reused, boss: !!e, says: g.OUT.says.slice(-3), errs: g.OUT.errs, ret };
   if (e) {
     const x = Math.floor(e.location.x), y = Math.floor(e.location.y), z = Math.floor(e.location.z); res.stuck = PAL[g.W.get(x, y, z)] !== "minecraft:air" || PAL[g.W.get(x, y + 1, z)] !== "minecraft:air"; res.dist = Math.round(Math.hypot(e.location.x - 0.5, e.location.z - 0.5));
     let g0 = y; while (g0 > -64 && PAL[g.W.get(x, g0 - 1, z)] === "minecraft:air") g0--; res.bossDrop = y - g0;
@@ -204,6 +206,35 @@ async function altarUi(sc) {
   const bosses = g.ents.filter((e) => e.isValid && /orc_disaster/.test(e.typeId)), b = bosses[0], paid = 1e6 - d.coins;
   return { n: bosses.length, paid, confirmed: conf, arena: !!A.results.get("tt_orc_disaster")?.ok, opened: g.SIM.forms.length, keep: b?.events?.includes("etheria:keep"), says: g.OUT.says, errs: [...g.OUT.errs, ...g.SIM.LOG.slice(0, 3)], dist: b && Math.round(Math.hypot(b.location.x, b.location.z)), y: b?.location.y };
 }
+
+// ------------------------------------------------------------------ cenário: CADA CHEFE NASCE NA CONSTRUÇÃO DELE (8.32)
+// Ergue o covil (ladrilhos reais), o jogador chega ao portão: o chefe certo tem de aparecer DENTRO, com espaço para o corpo; morre; antes do prazo o trono
+// fica vazio; depois do prazo chega o próximo do grupo (ou o mesmo). Fora dos covis, nada pode nascer sozinho em 40 min.
+async function homes(sc) {
+  const g = await setup({ ...sc, terrain: "plano", R: 6 }), DIE = [], AE = g.world.afterEvents; g.world.afterEvents = new Proxy({}, { get: (_, n) => (n === "entityDie" ? { subscribe: (cb) => { DIE.push(cb); return cb; } } : AE[n]) });
+  const imp = (f) => import(pathToFileURL(join(sc.bp, "scripts", f)).href);
+  const L = await imp("systems/lairs.js"), LS = await imp("systems/lairstore.js"), B = await imp("systems/bossspawn.js"), { LAIR_TILES } = await imp("data/lairs.gen.js"), bad = [], seen = []; L.startLairs(); B.startBossSpawn();
+  let slip = 0; const base = Date.now; Date.now = () => base() + slip;
+  if (sc.wild) { for (let i = 0; i < 480; i++) g.step(100); return { wild: g.ents.map((e) => e.typeId), n: 0, bad, seen, errs: g.OUT.errs }; }
+  for (const k of sc.keys) {
+    const def = LS.lairDef(k), o = { x: 0, y: 58, z: 0 }, who = def.bosses ?? [def.boss]; g.pl.location = { x: def.size[0] / 2, y: 65, z: def.size[2] / 2 };
+    for (const q of LS.lairSites().slice()) { for (const e of g.ents) e.isValid = false; } LS.lairSites().length = 0; g.W.ch.clear();
+    for (const st of LAIR_TILES[def.id].steps) for (const [tid, ox, oz] of st) g.world.structureManager.place(tid, g.dims["minecraft:overworld"], { x: o.x + ox, y: o.y, z: o.z + oz });
+    LS.addLair({ k, ...o, t: 0 }); g.pl.location = { x: o.x + def.entry[0] + 0.5, y: o.y + def.entry[1], z: o.z + def.entry[2] + 0.5 };
+    const live = () => g.ents.filter((e) => e.isValid && e.tags.has("etheria_lair_" + k));
+    for (let n = 0; n < who.length + 1; n++) {
+      const want = who[n % who.length]; g.step(260); const l = live(), e = l[0]; if (l.length !== 1 || e.typeId !== want) { bad.push(`${k}: esperava ${want}, veio ${l.map((q) => q.typeId)}`); break; }
+      seen.push(want); const box = BOX(sc.bp, want), hw = Math.ceil(box[0] / 2 - 0.5), x = Math.floor(e.location.x), y = Math.floor(e.location.y), z = Math.floor(e.location.z); let stuck = 0;
+      for (let a = -hw; a <= hw; a++) for (let c = -hw; c <= hw; c++) for (let b = 0; b < Math.ceil(box[1]); b++) if (PAL[g.W.get(x + a, y + b, z + c)] !== "minecraft:air") stuck++;
+      if (stuck) bad.push(`${k}: ${want} preso em ${stuck} blocos`); if (PAL[g.W.get(x, y - 1, z)] === "minecraft:air") bad.push(`${k}: ${want} no ar`);
+      if (!(x >= o.x && x < o.x + def.size[0] && z >= o.z && z < o.z + def.size[2])) bad.push(`${k}: ${want} fora`);
+      e.isValid = false; for (const cb of DIE) cb({ deadEntity: e, damageSource: {} });
+      const w = who.length > 1 ? 5 : 20; slip += (w - 1.5) * 60000; g.step(260); if (live().length) { bad.push(`${k}: voltou antes do prazo`); break; } slip += 1.5 * 60000;
+    }
+  }
+  return { n: sc.keys.length, bad, seen, errs: [...g.OUT.errs, ...g.SIM.LOG.slice(0, 3)] };
+}
+const BOX = (bp, t) => { const c = JSON.parse(readFileSync(join(bp, "entities", t.split(":")[1] + ".json"), "utf8"))["minecraft:entity"].components["minecraft:collision_box"] ?? {}; return [c.width ?? 0.7, c.height ?? 1.9]; };
 
 // ------------------------------------------------------------------ cenário: geração ao abrir o mundo
 async function genesis(sc) {
@@ -243,19 +274,22 @@ async function genesis(sc) {
 
 // ------------------------------------------------------------------ pai
 if (argv[0] === "--one") {
-  const sc = JSON.parse(argv[1]); let r; try { r = await ({ altar, ui: altarUi, genesis })[sc.kind](sc); } catch (e) { r = { crash: String(e?.stack ?? e).split("\n").slice(0, 4).join(" | ") }; }
+  const sc = JSON.parse(argv[1]); let r; try { r = await ({ altar, ui: altarUi, genesis, homes })[sc.kind](sc); } catch (e) { r = { crash: String(e?.stack ?? e).split("\n").slice(0, 4).join(" | ") }; }
   process.stdout.write("@@" + JSON.stringify({ sc, ...r }) + "\n", () => process.exit(0));
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const mode = argv[0] && !argv[0].startsWith("--") ? argv[0] : "all", quick = argv.includes("--quick"), jobs = [];
-  if (mode !== "genesis") for (const t of ["plano", "colinas", "morro", "lago", "floresta", "vila"]) for (const b of quick ? ["guy_crimson", "goblin_king"] : ["guy_crimson", "veldora", "goblin_king", "carrion", "beretta"]) jobs.push({ kind: "altar", terrain: t, boss: b, via: "altar", bp: BPDIR }, ...(b === "goblin_king" ? [{ kind: "altar", terrain: t, boss: b, via: "sigilo", bp: BPDIR }] : []));
-  if (mode !== "altar") jobs.push({ kind: "genesis", bp: BPDIR, restart: true, dump: arg("--dump") }, ...(quick ? [] : [{ kind: "genesis", bp: BPDIR, restart: false, R: 6, gen: 160, dump: arg("--dump") && arg("--dump") + "2" }]));
-  if (mode !== "genesis") jobs.push(...[{ terrain: "plano", want: "arena" }, { terrain: "plano", busy: true, want: "arena" }, { terrain: "plano", twice: true, want: "arena" }, { terrain: "mar", want: "arena" }, { terrain: "cidade", want: "solto" }, { terrain: "plano", under: true, want: "nada" }, { terrain: "plano", nether: true, want: "nada" }].map((q) => ({ kind: "ui", bp: BPDIR, ...q })));
+  if (mode !== "genesis" && mode !== "homes") for (const t of ["plano", "colinas", "morro", "lago", "floresta", "vila"]) for (const b of quick ? ["guy_crimson", "goblin_king"] : ["guy_crimson", "veldora", "goblin_king", "carrion", "beretta"]) jobs.push({ kind: "altar", terrain: t, boss: b, via: "altar", bp: BPDIR }, ...(b === "goblin_king" ? [{ kind: "altar", terrain: t, boss: b, via: "sigilo", bp: BPDIR }] : []));
+  if (mode !== "altar" && mode !== "homes") jobs.push({ kind: "genesis", bp: BPDIR, restart: true, dump: arg("--dump") }, ...(quick ? [] : [{ kind: "genesis", bp: BPDIR, restart: false, R: 6, gen: 160, dump: arg("--dump") && arg("--dump") + "2" }]));
+  if (mode !== "genesis" && mode !== "homes") jobs.push(...[{ terrain: "plano", want: "arena" }, { terrain: "plano", busy: true, want: "arena" }, { terrain: "plano", twice: true, want: "arena" }, { terrain: "mar", want: "arena" }, { terrain: "cidade", want: "solto" }, { terrain: "plano", under: true, want: "nada" }, { terrain: "plano", nether: true, want: "nada" }].map((q) => ({ kind: "ui", bp: BPDIR, ...q })));
+  if (mode === "homes" || mode === "all") { const K = Object.keys(LAIR0).map((k) => k.slice(5)), H = Object.values(LAIR0).filter((l) => l.lair); for (let i = 0; i < 4; i++) jobs.push({ kind: "homes", bp: BPDIR, keys: K.filter((_, j) => j % 4 === i) }); jobs.push({ kind: "homes", bp: BPDIR, keys: [], wild: true });
+    const A0 = JSON.parse(readFileSync(join(BPDIR, "scripts/data/arenas.gen.js"), "utf8").split("export const ARENAS = ")[1].split(";\nexport")[0]); for (const a of Object.values(A0)) if (a.mini) for (const b of [a.entity, ...(a.also ?? [])]) jobs.push({ kind: "altar", terrain: "colinas", boss: b, via: "altar", bp: BPDIR }); void H; }
   const res = new Array(jobs.length); let next = 0;
   const work = async () => { while (next < jobs.length) { const i = next++; res[i] = await new Promise((ok) => { const c = spawn(process.execPath, [fileURLToPath(import.meta.url), "--one", JSON.stringify(jobs[i])]); let o = "", e = ""; c.stdout.on("data", (q) => o += q); c.stderr.on("data", (q) => e += q); c.on("close", () => { const l = o.split("\n").find((q) => q.startsWith("@@")); ok(l ? JSON.parse(l.slice(2)) : { sc: jobs[i], crash: e.split("\n").filter(Boolean).slice(-4).join(" | ") }); }); }); } };
   await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, work));
-  let bad = 0; const chk = (n, c) => { if (!c) { bad++; return `✗${n}`; } return ""; };
+  const HOME = []; let bad = 0; const chk = (n, c) => { if (!c) { bad++; return `✗${n}`; } return ""; };
   for (const r of res) {
     const s = r.sc; if (r.crash) { bad++; console.log(`✗ ${s.kind} ${s.terrain ?? ""} ${s.boss ?? ""}: ${r.crash}`); continue; }
+    if (s.kind === "homes") { const f = [...r.bad, ...r.errs]; if (s.wild) { if (r.wild.length) f.push("nasceram soltos: " + r.wild); } else HOME.push(...r.seen); if (f.length) bad++; console.log(`${f.length ? "✗" : "ok"} ${s.wild ? "40 min longe de covis: nenhum chefe solto" : `${r.n} covis, ${r.seen.length} nascimentos no trono`} ${f.join("; ")}`); continue; }
     if (s.kind === "ui") {
       const none = s.want === "nada", f = [chk(`chefes ${r.n}`, r.n === (none ? 0 : 1)), chk(`cobrou ${r.paid}`, none ? r.paid === 0 : r.paid > 0), chk("arena", none || r.arena === (s.want === "arena")), chk("sem keep", none || r.keep), chk("erros " + r.errs, !r.errs.length), chk("menu não chegou a INVOCAR", s.nether || r.confirmed)].filter(Boolean);
       console.log(`${f.length ? "✗" : "ok"} menu do altar ${s.terrain}${s.busy ? " (fila ocupada)" : ""}${s.twice ? " (2 toques)" : ""}${s.under ? " (subsolo)" : ""}${s.nether ? " (Nether)" : ""}: ${s.want} · ${r.n} chefe, cobrado ${r.paid}, dist ${r.dist ?? "-"} ${f.join("; ")}${f.length ? " | " + r.says.join(" / ") : ""}`);
@@ -263,11 +297,12 @@ if (argv[0] === "--one") {
       const f = [chk("chefe não nasceu", r.boss), chk("chefe preso", !r.stuck), chk(`buracos em volta (${r.hole} colunas)`, !r.hole), chk(`vão sob o piso (${r.gap} colunas, até ${r.gapMax})`, !r.gap), chk("jogador dentro da pegada", !r.playerIn), chk(`construção destruída (${r.art} blocos)`, !r.art), chk(`terreno dentro da arena (${r.buried})`, !r.buried), chk("chefe fora da arena", !r.ok || r.inArena), chk(`chefe caindo (${r.bossDrop})`, !(r.bossDrop > 3)), chk("erros " + r.errs, !r.errs?.length)].filter(Boolean);
       console.log(`${f.length ? "✗" : "ok"} altar/${s.via} ${s.terrain} ${s.boss}: arena ${r.ok ? "sim" : "não"} dist ${r.dist} dy ${r.dy ?? "-"} ${f.join("; ")}`);
     } else {
-      const R = r.rows, f = [chk(`só ${R.length} covis`, R.length === 29), chk("não terminou", r.info.finished), chk(`sobreposição ${r.overlap}`, !r.overlap), chk(`base de jogador destruída (${r.art})`, !r.art), chk("blocos inválidos " + r.badBlock, !r.badBlock.length), chk("erros " + r.errs, !r.errs.length), chk("tickingarea esquecida", !r.left)].filter(Boolean);
+      const R = r.rows, f = [chk(`só ${R.length} covis`, R.length === NLAIR), chk("não terminou", r.info.finished), chk(`sobreposição ${r.overlap}`, !r.overlap), chk(`base de jogador destruída (${r.art})`, !r.art), chk("blocos inválidos " + r.badBlock, !r.badBlock.length), chk("erros " + r.errs, !r.errs.length), chk("tickingarea esquecida", !r.left)].filter(Boolean);
       for (const q of R) { const e = [chk("sem chefe", q.boss === 1), chk("chefe preso/caindo", q.bossOk), chk("sem keep", q.keep), chk(`vão ${q.gap}/${q.gapMax}`, !q.gap), chk(`buracos ${q.holes}`, !q.holes), chk(`terreno na arena ${q.buried}`, !q.buried), chk(`faltam ${q.miss} blocos`, q.miss < 40), chk(`baús ${q.chests}`, q.chests === 4)].filter(Boolean); f.push(...e.map((x) => `${q.k}: ${x}`)); }
       console.log(`${f.length ? "✗" : "ok"} mundo novo (R=${s.R ?? 4}, reinício ${r.restarted ? "sim" : "não"}): ${R.length} covis em ${(r.ticks / 1200).toFixed(1)} min de jogo (1º ${(r.first / 20).toFixed(0)} s, metade ${(r.half / 1200).toFixed(1)} min), pico ${r.maxMs?.toFixed(0)} ms/tick, ${r.fills} fills, ${r.places} ladrilhos, ${r.forcedMax} chunks forçados no máx.`);
       if (argv.includes("--rows")) console.table(R); if (argv.includes("--says")) console.log(r.says.join("\n")); for (const x of f) console.log("   " + x);
     }
   }
+  if (HOME.length) { const U = new Set(HOME); console.log(`chefes que nasceram na própria construção: ${U.size}`); if (U.size !== 76) bad++; }
   console.log(bad ? `\nFALHAS: ${bad}` : "\nTUDO OK"); process.exit(bad ? 1 : 0);
 }

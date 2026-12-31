@@ -1,6 +1,6 @@
 // systems/arenas.js - REGISTRO CENTRAL boss -> estrutura exclusiva + colocação INSTANTÂNEA (uma chamada de structureManager.place, sem animação de construção).
 // Dados: data/arenas.gen.js (gerado por tools/arenas.py): ARENAS[chave] = {id, entity, name, size, floor, spawn}; WORLD[id] = estruturas de mundo.
-// Fluxo: boss invocado (sigilo, !boss, aparição errante) -> placeArena() -> (1) reaproveita arena já colocada perto (anti-duplicação, salva no mundo) ou
+// Fluxo: boss invocado (altar, sigilo, comando) -> placeArena() -> (1) reaproveita arena já colocada perto (anti-duplicação, salva no mundo) ou
 // (2) garante os chunks carregados (tickingarea só se preciso) -> (3) place + verificação do piso -> (4) callback com o ponto de nascimento do boss.
 // Falha = erro registrado + aviso aos jogadores com o NOME do boss e da estrutura; o boss ainda nasce (sem arena) para a invocação não ser desperdiçada.
 import { world, system } from "@minecraft/server";
@@ -19,7 +19,7 @@ export const arenaKeys = () => Object.keys(ARENAS);
 export function keyOfBoss(idOrType) {
   const id = String(idOrType).replace(/^etheria:/, "");
   if (ARENAS[id]) return id;
-  return Object.keys(ARENAS).find((k) => ARENAS[k].entity === id);
+  return Object.keys(ARENAS).find((k) => ARENAS[k].entity === id || ARENAS[k].also?.includes(id));   // also (8.32): construção dividida por um grupo de chefes
 }
 // 8.32 (lag): o registro era lido do mundo e analisado (JSON) a CADA bloco consultado por isProtectedPos (Predador, super voo); agora fica em cache
 let cache = null;

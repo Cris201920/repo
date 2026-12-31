@@ -266,21 +266,15 @@ export const WORLDGEN = { script: false, large: true, scanEvery: 25, scanChunks:
   farEdge: [200, 168, 136], nearEdge: [104, 80], budgetMs: 3, heavyMs: 12, maxTickCells: 600000, nearAll: 64, fxDist: 96, tempestNear: 480, decideEvery: 200 };
 
 // 7.x: SPAWNS / LAG — poucos mobs do addon ativos ao mesmo tempo. Os mobs nascem pelas regras naturais (BP/spawn_rules, ajustadas por
-// tools/spawn_tune.py) e com as estruturas do mundo; o chefe "errante" por script ficou raro e sem arena instantânea.
+// tools/spawn_tune.py) e com as estruturas do mundo; chefe só nasce no covil dele
+// (systems/lairs.js), no Altar, por sigilo ou comando.
 export const SPAWN = {
-  roamFirst: [6000, 9600],     // 1º chefe errante: 5-8 min depois de entrar (antes 2-3,5 min)
-  roamEvery: [7200, 12000],    // depois, a cada 6-10 min por jogador (antes 2-4 min)
-  roamWorldMax: 3,             // chefes errantes vivos no mundo (antes 6)
-  roamNear: 150,               // 1 por jogador neste raio
-  roamSkipNear: 96,            // não chama outro se já houver chefe/lendário natural por perto
-  roamAbandon: 6000,           // some depois de 5 min sem ninguém perto (antes 20 min)
-  roamAbandonDist: 96,         // (antes 128)
-  roamArena: false,            // arena instantânea só no Altar de Invocação / !boss (colocar estrutura grande é o que mais trava)
+  roamAbandon: 6000,           // chefe invocado sem pagar some depois de 5 min sem ninguém perto (os pagos, 20 min)
+  roamAbandonDist: 96,
   capPerPlayer: 18,            // mobs comuns/incomuns/raros do addon num raio de 64 blocos de cada jogador
   capWorld: 48,                // total carregado no mundo
   capKeepDist: 40,             // nunca remove o que está a menos disto de algum jogador (sem sumir na sua frente)
   capEvery: 200,               // verificação a cada 10 s
-  regionEveryMult: 1.5,        // 8.7: no Vazio/Inferno/Oceano o chefe errante da região vem a cada 9-15 min (mais raro)
   barEvery: 5,                 // 8.7: barra de vida do alvo atualizada a cada 5 ticks (só com alvo em combate/mirado)
   barRange: 24,                // alcance da mira para mostrar a barra
   barHold: 160,                // depois do último golpe, a barra fica 8 s

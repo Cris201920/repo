@@ -34,7 +34,7 @@
     },
     "minecraft:biome_filter": {
      "test": "has_biome_tag",
-     "value": "nether"
+     "value": "etheria_no_natural_spawn"
     }
    },
    {
@@ -65,7 +65,7 @@
     },
     "minecraft:biome_filter": {
      "test": "has_biome_tag",
-     "value": "nether"
+     "value": "etheria_no_natural_spawn"
     }
    }
   ]
