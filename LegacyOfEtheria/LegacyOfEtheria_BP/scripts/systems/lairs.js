@@ -75,21 +75,31 @@ function trackLine(p) {
 export function trackLair(p, k) { if (k) track.set(p.id, k); else track.delete(p.id); }
 
 const lvCol = (p, lv) => { const l = getData(p).level ?? 1; return l >= lv ? "§a" : l >= lv - 10 ? "§6" : "§c"; };
-function openLair(p, k) {
+function openLair(p, k, onBack) {
   const s = lairOf(k), d = lairDef(k), c = lairCenter(s), dx = c.x - p.location.x, dz = c.z - p.location.z, w = waitMs(s), on = track.get(p.id) === k;
   const body = `§7Chefe: §f${bossName(k)}\n§7Nível indicado: ${lvCol(p, d.lvl)}${d.lvl}§7 (você: §f${getData(p).level ?? 1}§7)\n§7Local: §e${c.x}, ${c.y}, ${c.z}\n§7Distância: §f${Math.round(Math.hypot(dx, dz))} blocos§7 ao §f${compass(dx, dz)}\n§7Situação: ${w ? `§cderrotado§7, volta em §f${Math.ceil(w / 60000)} min` : "§ano covil"}\n§7Baús de tesouro: §f${d.chests.length}`;
   menu(p, `§l§4${d.name.toUpperCase()}`, body, [
-    { text: on ? "§lParar de rastrear" : "§lRastrear no caminho\n§r§8Seta e distância na tela", icon: "menu_ranking", run: () => { trackLair(p, on ? null : k); say(p, on ? "§7Rastreamento desligado." : `§6[Covis] §fSiga a seta até §e${d.name}§f.`); } },
-    { text: "§8« Voltar", run: () => openLairs(p) }]);
+    { text: on ? "§lParar de rastrear" : "§lRastrear no caminho\n§r§8Seta e distância na tela", icon: on ? "menu_no" : "menu_now", run: () => { trackLair(p, on ? null : k); say(p, on ? "§7Rastreamento desligado." : `§6[Covis] §fSiga a seta até §e${d.name}§f.`); } },
+    { text: "§7« Voltar", icon: "back", run: () => openLairs(p, onBack) }]);
 }
 /** menu "Covis dos Chefes" */
-export function openLairs(p) {
+export function openLairs(p, onBack) {
   const i = genesisInfo(), sites = lairSites(), l = p.location;
   const list = sites.map((s) => { const c = lairCenter(s); return { s, d: Math.hypot(c.x - l.x, c.z - l.z), lv: lairDef(s.k).lvl }; }).sort((a, b) => a.lv - b.lv);
   const left = lairKeys().filter((k) => !lairOf(k)).length;
   const head = i.finished ? `§7Os §f${sites.length}§7 covis estão de pé. O número colorido é o nível indicado.` : `§6Erguendo o mundo: §f${i.done}/${i.total}§7${i.paused ? " §c(pausado)" : i.now ? `\n§7Agora: §f${jobName(i.now)}` : ""}${left ? `\n§7Faltam §f${left}§7 covis.` : ""}`;
-  menu(p, "§l§4COVIS DOS CHEFES", head, list.map(({ s, d, lv }) => ({ text: `§l${lairDef(s.k).name}\n§r${lvCol(p, lv)}Nv ${lv} §8· ${Math.round(d)} blocos${waitMs(s) ? " · §4derrotado" : ""}`, run: () => openLair(p, s.k) })));
+  const open = list.map(({ s, d, lv }) => ({ text: `§l${lairDef(s.k).name}\n§r${lvCol(p, lv)}Nv ${lv} §7· ${Math.round(d)} blocos${waitMs(s) ? " · §cderrotado" : ""}`, icon: "lair_" + s.k, run: () => openLair(p, s.k, onBack) }));
+  if (onBack) open.push({ text: "§7« Voltar", icon: "back", run: onBack });
+  if (!open.length) open.push({ text: "§lAtualizar", icon: "menu_now", run: () => openLairs(p, onBack) });   // logo ao abrir o mundo ainda não há nenhum
+  menu(p, "§l§4COVIS DOS CHEFES", head, open);
 }
+/** 8.32: covil recomendado ao jogador: o mais forte dentro do nível dele que ainda está vivo (o mais perto em caso de empate) */
+export function lairFor(p) {
+  const lv = getData(p).level ?? 1, l = p.location; let best = null;
+  for (const s of lairSites()) { const f = lairDef(s.k); if (f.lvl > lv + 2 || waitMs(s)) continue; const c = lairCenter(s), d = Math.hypot(c.x - l.x, c.z - l.z); if (!best || f.lvl > best.lvl || (f.lvl === best.lvl && d < best.dist)) best = { name: f.name, lvl: f.lvl, dist: d, icon: "lair_" + s.k }; }
+  return best && { ...best, dist: Math.round(best.dist) };
+}
+export const lairCount = () => `${lairSites().length}/${lairKeys().length}`;
 /** covis em texto (comando) */
 export function lairsText(p) {
   for (const s of lairSites().slice().sort((a, b) => lairDef(a.k).lvl - lairDef(b.k).lvl)) { const c = lairCenter(s); say(p, `§4${lairDef(s.k).name} §7Nv ${lairDef(s.k).lvl}: §e${c.x}, ${c.y}, ${c.z} §7(${Math.round(Math.hypot(c.x - p.location.x, c.z - p.location.z))} blocos)`); }

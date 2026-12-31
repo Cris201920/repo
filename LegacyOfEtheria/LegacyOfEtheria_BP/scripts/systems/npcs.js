@@ -32,7 +32,7 @@ export function openNpc(player, role) {
       return menu(player, "§l§dMESTRE DE CLASSE", `${head}\n§f"O poder exige um caminho. Escolha o seu."`, [
         { text: "§lEscolher / trocar classe", icon: "menu_class", run: () => openClass(player) },
         { text: "§lRaça e evolução", icon: "menu_race", run: () => (d.raceChosen ? openRace(player) : openRacePick(player)) },
-        { text: "§lHabilidades: aprender e trocar\n§r§7Equipar, guardar e mudar de slot", icon: "menu_skills", run: () => openSkills(player) },
+        { text: "§lHabilidades: aprender e trocar\n§r§7Equipar, guardar e mudar de slot", icon: "menu_learn", run: () => openSkills(player) },
         { text: "Fechar" },
       ]);
     case "merchant": return openMerchant(player);
@@ -41,7 +41,7 @@ export function openNpc(player, role) {
       return menu(player, "§l§cTREINADOR", `${head}\n§f"Força vem do treino!"`, [
         { text: `§lRedistribuir atributos\n§r§7Custa ${resetCost(d)} moedas`, icon: "menu_status", run: () => { msg(player, resetAttributes(player)); } },
         { text: `§lTreino de combate\n§r§7Custa ${d.level * 30} moedas (+${d.level * 20} XP)`, icon: "menu_skills", run: () => { msg(player, trainXp(player)); openNpc(player, "trainer"); } },
-        { text: "§lTrocar habilidades equipadas\n§r§7Muda quais habilidades ficam na hotbar", icon: "menu_skills", run: () => openEquip(player) },
+        { text: "§lTrocar habilidades equipadas\n§r§7Muda quais habilidades ficam na hotbar", icon: "menu_hotbar", run: () => openEquip(player) },
         { text: "Fechar" },
       ]);
     case "guild": return openGuild(player);
@@ -55,13 +55,13 @@ export function openNpc(player, role) {
 function openChronoa(player, head) {
   const d = getData(player), line = chronoaLine(player) || "§d\"O tempo é um rio, viajante. Eu apenas escolho onde ele corre mais depressa.\"";
   menu(player, "§l§5CHRONOA", `${head}\n${line}`, [
-    { text: "§lConversar\n§r§7Lições sobre o tempo", icon: "menu_skills", run: () => { say(player, "§5[Chronoa] §7Percepção temporal vence força bruta: quem prevê o golpe, não o sofre. Treine esquivas e reflexos."); openNpc(player, "chronoa"); } },
-      { text: "§lBênção do Tempo\n§r§7Custa 400 moedas (Velocidade e Regeneração, 2 min)", icon: "menu_status", run: () => {
+    { text: "§lConversar\n§r§7Lições sobre o tempo", icon: "menu_world_npc", run: () => { say(player, "§5[Chronoa] §7Percepção temporal vence força bruta: quem prevê o golpe, não o sofre. Treine esquivas e reflexos."); openNpc(player, "chronoa"); } },
+      { text: "§lBênção do Tempo\n§r§7Custa 400 moedas (Velocidade e Regeneração, 2 min)", icon: "menu_agility", run: () => {
         if ((d.coins || 0) < 400) { say(player, "§cMoedas insuficientes."); return; }
         d.coins -= 400;
         try { player.addEffect("speed", 2400, { amplifier: 1, showParticles: false }); player.addEffect("regeneration", 2400, { amplifier: 0, showParticles: false }); } catch { /* ignore */ }
         say(player, "§5[Chronoa] §7O tempo corre a seu favor. Por pouco."); } },
-    { text: "§lDesafiar Chronoa\n§r§7Invoca a Senhora do Tempo (boss)", icon: "menu_skills", run: () => { summonBoss(player, "chronoa", (r) => { if (!r.ok) say(player, "§c" + r.why); }); } },
+    { text: "§lDesafiar Chronoa\n§r§7Invoca a Senhora do Tempo (boss)", icon: "boss_chronoa", run: () => { summonBoss(player, "chronoa", (r) => { if (!r.ok) say(player, "§c" + r.why); }); } },
     { text: "Fechar" },
   ]);
 }
@@ -73,7 +73,7 @@ function openMerchant(player) {
     { text: "§lComprar armas", icon: "textures/items/etheria_flame_sword", run: () => openBuy(player, ["weapon"], 0) },
     { text: "§lComprar armaduras", icon: "textures/items/etheria_knight_chest", run: () => openBuy(player, ["armor"], 0) },
     { text: "§lAcessórios e consumíveis", icon: "textures/items/etheria_hp_potion_l", run: () => openBuy(player, ["accessory", "consumable", "artifact"], 0) },
-    { text: "§lVender itens", icon: "menu_inventory", run: () => openSell(player) },
+    { text: "§lVender itens", icon: "menu_shop", run: () => openSell(player) },
     { text: "Depositar Moedas de Etheria", run: () => { msg(player, depositCoinItems(player)); openMerchant(player); } },
     { text: "Fechar" },
   ]);

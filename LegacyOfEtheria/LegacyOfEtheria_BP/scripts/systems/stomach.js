@@ -166,9 +166,9 @@ export function openStomachUI(player, back) {
     { text: `§lCriaturas §8(${Object.keys(s.mobs).length})`, icon: "menu_inventory", run: () => openList(player, "mobs", self) },
     { text: `§lItens §8(${Object.keys(s.items).length})`, icon: "menu_inventory", run: () => openList(player, "items", self) },
     { text: `§lMateriais §8(${Object.keys(s.blocks).length})`, icon: "menu_inventory", run: () => openList(player, "blocks", self) },
-    { text: s.digest ? "§lDigestão: §aLIGADA\n§r§7toque para pausar" : "§lDigestão: §cPAUSADA\n§r§7toque para retomar", icon: "menu_skills", run: () => { s.digest = !s.digest; markDirty(player); self(); } },
+    { text: s.digest ? "§lDigestão: §aLIGADA\n§r§7toque para pausar" : "§lDigestão: §cPAUSADA\n§r§7toque para retomar", icon: "menu_perf", run: () => { s.digest = !s.digest; markDirty(player); self(); } },
     { text: "§lHabilidades obtidas", icon: "menu_skills", run: () => openSkills(player, self) },
-    { text: "§lHistórico de absorções", icon: "menu_quests", run: () => openLog(player, self) },
+    { text: "§lHistórico de absorções", icon: "menu_learn", run: () => openLog(player, self) },
     ...(back ? [{ text: "Voltar", run: back }] : []),
   ]);
 }

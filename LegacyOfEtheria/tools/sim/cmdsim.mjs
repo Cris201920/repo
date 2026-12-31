@@ -116,13 +116,26 @@ async function crawl(p, open, who) {
     const key = last._title + "|" + (last._body ?? "").slice(0, 60) + "|" + last.buttons.join("~").slice(0, 200); if (seen.has(key)) continue; seen.add(key);
     t(last.buttons.length > 0 && last.buttons.length <= 60, `${who}: tela com botões (${last._title})`); longest = Math.max(longest, last.buttons.length); for (const ic of last.ic ?? []) if (ic) t(icons.has(ic), `ícone inexistente ${ic} em ${last._title.replace(/§./g, "")}`);
     t(!/undefined|NaN|\[object/.test(last._title + last._body + last.buttons.join()), `${who}: texto quebrado em ${last._title}: ${last.buttons.find((b) => /undefined|NaN|\[object/.test(b)) ?? last._body}`);
-    if (!/COMANDOS|MUNDO|ABRIR|COMBATE|DESEMPENHO|PERSONAGEM|MAGIAS|ITENS|CHEFES|ADMINIST|AMIGO|TROCAR|RECEBER|INVOCAR|IR A|APRENDER|ESQUECER|USAR|DAR|TIRAR|CRIAR|GERAR|ZERAR|LINHAGEM|COMEÇAR/.test(last._title)) continue;   // saiu do painel: as outras telas têm os seus testes
+    if (!/COMANDOS|MUNDO|ABRIR|COMBATE|DESEMPENHO|PERSONAGEM|MAGIAS|ITENS|CHEFES|ADMINIST|AMIGO|TROCAR|RECEBER|INVOCAR|IR A|APRENDER|ESQUECER|USAR|DAR|TIRAR|CRIAR|GERAR|ZERAR|LINHAGEM|COMEÇAR|LEGACY|COVIS|ALTAR|COVIL|FORTALEZA|INVENTÁRIO|MATERIAIS|TÍTULOS|RANKING/.test(last._title)) continue;   // saiu do painel: as outras telas têm os seus testes
     const n = last.buttons.length; for (let b = 0; b < n; b++) if (!/Voltar|Início/.test(last.buttons[b]) && (n <= 14 || b < 14 || b >= n - 3)) queue.push([...path, b]);
   }
   return { telas: seen.size, caminhos: shown, longest };
 }
 for (const x of [D(), getData(B)]) x.settings.classicUi = true; A.gm = "creative"; await send(A, "aprender fireball");
 const ra = await crawl(A, (p) => cm.openCommands(p), "admin"), rb = await crawl(B, (p) => cm.openCommands(p), "jogador");
+{   // menu principal: próximo passo, selos do que está pendente, chefes, covis, altar, fama, inventário
+  const mm = await imp("systems/ui/menus.js"), dA = D(); for (const k of store.lairKeys()) if (!store.lairOf(k)) store.addLair({ k, x: 900, y: 60, z: 40, t: 0 });
+  await send(A, "kit materiais"); await send(A, "kit pocoes"); await send(A, "kit tomos"); await send(A, "kit guerreiro");
+  const top = async () => { SIM.answer = () => undefined; SIM.forms.length = 0; mm.openMain(A); await flush(); return SIM.forms.at(-1).form.buttons.map((b) => b.replace(/§./g, "")); };
+  await send(A, "reset"); t(/Escolher sua raça/.test((await top())[0]), "agora: escolher raça"); await send(A, "raca human"); t(/Distribuir atributos|Escolher sua classe|Evoluir/.test((await top())[0]), "agora: atributos/classe");
+  dA.attributePoints = 0; D().attributePoints = 0; D().skillPoints = 0; D().class = "mage"; t(!/Distribuir|classe/.test((await top())[0]), "agora: some quando não há pendência"); D().quests.active = {}; D().guild.joined = false; D().level = 40; D().coins = 0; let b0 = (await top())[0]; t(/chefe nível \d+ · \d+ blocos/.test(b0) || /Evoluir/.test(b0), "agora: covil do nível (" + b0.replace("\n", " | ") + ")");
+  D().skillPoints = 9; D().attributePoints = 3; b0 = await top(); t(b0.some((x) => /3 pontos para distribuir/.test(x)) && b0.some((x) => /liberadas? para aprender/.test(x)), "selos de pendência"); D().coins = 999999;
+  const r1 = await crawl(A, (p) => mm.openMain(p), "principal"); t(r1.telas > 20, `menu principal: ${r1.telas} telas`); console.log(`menu principal: ${r1.telas} telas, ${r1.caminhos} caminhos`);
+  // configurações: modo leve e efeitos automáticos vão e voltam
+  const st = () => D().settings, form = (light, auto) => (f) => ({ formValues: f.parts.map(([k, l]) => (/Modo leve/.test(l) ? light : /engasgar/.test(l) ? auto : k === "dropdown" ? 2 : true)) });
+  await send(A, "leve off"); SIM.answer = form(false, false); mm.openSettings(A); await flush(); t(st().autoFx === false && !st().light && st().fx !== "low", "configurações: efeitos automáticos desligados"); const f0 = st().fx, a0 = st().aura;
+  SIM.answer = form(true, false); mm.openSettings(A); await flush(); t(!!st().light && st().fx === "low" && st().aura === "off", "configurações: modo leve liga"); SIM.answer = (f) => ({ formValues: f.parts.map(([k, l, o]) => (/Modo leve/.test(l) ? false : k === "dropdown" ? 0 : true)) }); mm.openSettings(A); await flush(); t(!st().light && st().fx === f0 && st().aura === a0, "configurações: modo leve desliga e devolve o que era"); SIM.answer = () => undefined;
+}
 t(ra.telas > 25, `painel do administrador: ${ra.telas} telas`); t(rb.telas >= 4 && rb.telas < ra.telas, `painel do jogador: ${rb.telas} telas`);
 for (const c of CMDS) t(!!CATS[c.cat] && c.name && (!c.pick || cm.PICKS[c.pick]), `catálogo: ${c.name}`);
 rmSync(tmp, { recursive: true, force: true });

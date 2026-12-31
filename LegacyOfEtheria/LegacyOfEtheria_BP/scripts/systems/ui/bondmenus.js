@@ -20,11 +20,11 @@ export function openBonds(player, back) {
     "", "§8Regras provisórias (config.js NAMING/SOUL/DEMONS).",
   ].filter(Boolean).join("\n");
   menu(player, "§l§dNOMEAÇÃO E PACTOS", body, [
-    { text: "§lNomear jogador\n§r§7o amigo aceita ou recusa", icon: "menu_race", run: () => pickPlayer(player, () => openBonds(player, back)) },
-    { text: "§lNomear criatura\n§r§7pet, mob dócil ou monstro submisso", icon: "menu_race", run: () => pickMob(player, () => openBonds(player, back)) },
-    { text: "§lCorredor da Alma\n§r§7teleporte, sussurro, vínculos", icon: "menu_quests", run: () => openSoul(player, () => openBonds(player, back)) },
-    { text: "§l§4Ritual de Invocação\n§r§7demônios, contratos e Primordiais", icon: "menu_class", run: () => openRitual(player, () => openBonds(player, back)) },
-    { text: "§lRegras da Nomeação", icon: "menu_status", run: () => rules(player, () => openBonds(player, back)) },
+    { text: "§lNomear jogador\n§r§7o amigo aceita ou recusa", icon: "menu_friend", run: () => pickPlayer(player, () => openBonds(player, back)) },
+    { text: "§lNomear criatura\n§r§7pet, mob dócil ou monstro submisso", icon: "menu_mob", run: () => pickMob(player, () => openBonds(player, back)) },
+    { text: "§lCorredor da Alma\n§r§7teleporte, sussurro, vínculos", icon: "menu_bonds", run: () => openSoul(player, () => openBonds(player, back)) },
+    { text: "§l§4Ritual de Invocação\n§r§7demônios, contratos e Primordiais", icon: "menu_altar", run: () => openRitual(player, () => openBonds(player, back)) },
+    { text: "§lRegras da Nomeação", icon: "menu_learn", run: () => rules(player, () => openBonds(player, back)) },
     ...(back ? [{ text: "§7« Voltar", icon: "back", run: back }] : []),
   ], "world");
 }

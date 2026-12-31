@@ -44,32 +44,80 @@ import { openWorld } from "../worldnpc.js";
 import { canBuild, canSpawnStructures } from "../../core/perm.js";
 import { openRaceV2, openRacePickV2, openRaceIntro, openLevelV2, openLordV2, sheetHead, sheetStats } from "./racemenus.js";
 import { openStructMenu } from "../structcmd.js";
+import { openLairs, lairFor, lairCount } from "../lairs.js";   // 8.32
+import { genesisInfo } from "../genesis.js";
+import { openCommands } from "./cmdmenu.js";
+import { cmdLight } from "../cmdimpl.js";
 
 const R = (k) => RARITY[k];
 const back = (fn) => ({ text: "§7« Voltar", icon: "back", run: fn });
 const msg = (player, r) => say(player, `${r.ok ? "§a" : "§c"}${r.msg}`);
 
 // ---------------------------------------------------------------- principal
-export function openMain(player) {
+// 8.32: o botão do topo diz O QUE FAZER AGORA (só o que está pronto de verdade, conferido pelas mesmas regras de cada tela) e cada opção mostra o que tem pendente.
+/** o que está pendente para o jogador: { evo, attr, sp, learn, guild, quests } */
+export function pending(player) {
+  const d = getData(player), P = { evo: null, attr: d.attributePoints, sp: d.skillPoints, learn: 0, guild: 0, quests: Object.keys(d.quests.active).length };
+  try { P.evo = (nextStages(d) ?? []).find((n) => !evolveCheck(player, n)) ?? null; } catch { /* raça sem próximo estágio */ }
+  try { P.learn = SKILL_LIST.filter((k) => k.sp > 0 && !canLearn(d, k)).length; } catch { /* ignore */ }
+  try { P.guild = d.guild.joined ? claimable(d).length : 0; } catch { /* ignore */ }
+  return P;
+}
+const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+/** próximo passo recomendado: { text, sub, icon, run } */
+export function nextStep(player, P = pending(player)) {
   const d = getData(player);
+  if (!d.raceChosen) return { text: "Escolher sua raça", sub: "é o começo de tudo", icon: "menu_race", run: () => openRace(player) };
+  if (P.evo) return { text: `Evoluir: ${P.evo.name}`, sub: "requisitos completos", icon: "race_" + d.race, run: () => openRace(player) };
+  if (P.attr > 0) return { text: "Distribuir atributos", sub: pl(P.attr, "ponto livre", "pontos livres"), icon: "attr_strength", run: () => openAttributes(player) };
+  if (!d.class) return { text: "Escolher sua classe", sub: "é grátis e dá para trocar", icon: "menu_class", run: () => openClass(player) };
+  if (P.guild) return { text: "Receber prêmios da Guilda", sub: pl(P.guild, "recompensa", "recompensas"), icon: "menu_guild", run: () => openGuild(player) };
+  if (P.learn) return { text: "Aprender habilidade", sub: `${pl(P.learn, "liberada", "liberadas")} · ${pl(P.sp, "ponto", "pontos")}`, icon: "menu_learn", run: () => openLearnHub(player) };
+  const q = Object.keys(d.quests.active)[0];
+  if (q && QUESTS[q]) return { text: `Missão: ${QUESTS[q].name}`, sub: "em andamento", icon: "menu_quests", run: () => openQuests(player) };
+  const L = lairFor(player);
+  if (L) return { text: L.name, sub: `chefe nível ${L.lvl} · ${L.dist} blocos`, icon: L.icon, run: () => openLairs(player, () => openMain(player)) };
+  return { text: "Pegar uma missão", sub: "XP, moedas e itens", icon: "menu_quests", run: () => openQuests(player) };
+}
+export function openMain(player) {
+  const d = getData(player), P = pending(player), n = nextStep(player, P), G = genesisInfo(), hot = (c, t, normal) => `\n§r${c ? "§e" + t : "§7" + normal}`;
   // 8.24: o painel direito vira a FICHA do Sábio (nome, raça/classe, nível/XP, Vida/Mana/Stamina com números)
-  const body = (compact) => [...sheetHead(player, d, compact), "", `§6${fmt(d.coins)} moedas`, `§aAtributos: §f${d.attributePoints} §7· §bHabilidades: §f${d.skillPoints}`].join("\n");
+  const body = (compact) => [...sheetHead(player, d, compact), "", `§6${fmt(d.coins)} moedas`, `§aAtributos: §f${d.attributePoints} §7· §bHabilidades: §f${d.skillPoints}`, ...(G.finished ? [] : ["", `§7Mundo sendo erguido: §f${G.done}/${G.total}`])].join("\n");
   menu(player, "§l§6LEGACY OF ETHERIA", body, [
-    { text: "§lStatus e Nível\n§r§7marcos e atributos", icon: "menu_status", run: () => openStatus(player) },
-    { text: "§lHabilidades", icon: "menu_skills", run: () => openSkills(player) },
-    { text: "§lInventário", icon: "menu_inventory", run: () => openInventory(player) },
-    { text: "§lMissões", icon: "menu_quests", run: () => openQuests(player) },
-    { text: "§lRaça e Evolução\n§r§7árvore, requisitos e Lord Demônio", icon: "menu_race", run: () => openRace(player) },
-    { text: "§lClasse", icon: "menu_class", run: () => openClass(player) },
-    { text: "§lGuilda", icon: "menu_guild", run: () => openGuild(player) },
-    { text: "§lMundo e Facções\n§r§7Reputação, diplomacia e territórios", icon: "menu_ranking", run: () => openWorld(player) },
-    { text: "§lAltar de Invocação\n§r§7invoque chefes liberados pelo nível", icon: "menu_ranking", run: () => openSummonAltar(player) },
-    { text: "§lNomeação e Pactos\n§r§7nomear amigos, Corredor da Alma, demônios", icon: "menu_race", run: () => openBonds(player, () => openMain(player)) },
-    { text: "§lConquistas e Títulos", icon: "menu_ranking", run: () => openAchievements(player) },
-    { text: "§lRanking", icon: "menu_ranking", run: () => openRanking(player) },
-    { text: "§lConfigurações", icon: "menu_settings", run: () => openSettings(player) },
-    ...(canSpawnStructures(player) ? [{ text: "§lGerar Estrutura\n§r§7Tempest, Guy Crimson, reinos, arenas", icon: "menu_ranking", run: () => openStructMenu(player) }] : []),
+    { text: `§l§e${n.text}\n§r§7agora: ${n.sub}`, icon: n.icon, run: n.run },
+    { text: `§lStatus e Nível${hot(P.attr > 0, pl(P.attr, "ponto para distribuir", "pontos para distribuir"), "marcos e atributos")}`, icon: "menu_status", run: () => openStatus(player) },
+    { text: `§lHabilidades${hot(P.learn > 0, pl(P.learn, "liberada para aprender", "liberadas para aprender"), "magias, barra rápida, equipamento")}`, icon: "menu_skills", run: () => openSkills(player) },
+    { text: `§lRaça e Evolução${hot(!!P.evo, "evolução pronta", "árvore, requisitos e Lord Demônio")}`, icon: d.raceChosen ? "race_" + d.race : "menu_race", run: () => openRace(player) },
+    { text: `§lClasse${hot(!d.class, "escolha a sua", CLASSES[d.class]?.name ?? "")}`, icon: d.class ? "class_" + d.class : "menu_class", run: () => openClass(player) },
+    { text: "§lChefes e Covis\n§r§7onde moram, Altar de Invocação", icon: "menu_lairs", run: () => openBosses(player) },
+    { text: `§lMissões${hot(false, "", P.quests ? pl(P.quests, "em andamento", "em andamento") : "nenhuma em andamento")}`, icon: "menu_quests", run: () => openQuests(player) },
+    { text: `§lGuilda${hot(P.guild > 0, "prêmios para receber", d.guild.joined ? GUILD_RANKS[d.guild.rank]?.name ?? "contratos e postos" : "contratos e postos")}`, icon: "menu_guild", run: () => openGuild(player) },
+    { text: "§lInventário\n§r§7consumíveis e materiais", icon: "menu_inventory", run: () => openInventory(player) },
+    { text: "§lMundo e Facções\n§r§7reputação, diplomacia e viagem", icon: "menu_world", run: () => openWorld(player) },
+    { text: "§lNomeação e Pactos\n§r§7nomear amigos, Corredor da Alma, demônios", icon: "menu_bonds", run: () => openBonds(player, () => openMain(player)) },
+    { text: "§lConquistas e Ranking\n§r§7medalhas, títulos e os melhores", icon: "menu_achieve", run: () => openFame(player) },
+    { text: "§lComandos\n§r§7tudo por botão, sem digitar", icon: "menu_commands", run: () => openCommands(player) },
+    { text: "§lConfigurações\n§r§7HUD, efeitos e modo leve", icon: "menu_settings", run: () => openSettings(player) },
   ], sageTh(d), { stats: sheetStats(player, d) });   // 8.25: cartão de status (barras gráficas) na janela do Sábio
+}
+/** 8.32: tudo de chefe num lugar só */
+export function openBosses(player) {
+  const d = getData(player), G = genesisInfo(), home = () => openMain(player), again = () => openBosses(player);
+  menu(player, "§l§4CHEFES E COVIS", `§7Cada chefe tem um covil próprio no mundo e volta a nascer nele depois de derrotado. O Altar traz um chefe até você por moedas.\n\n§7Chefes derrotados: §f${fmt(Object.values(d.bossKills ?? {}).reduce((a, b) => a + b, 0))}\n§7Covis de pé: §f${lairCount()}${G.finished ? "" : `\n§7Mundo sendo erguido: §f${G.done}/${G.total}`}\n§7Moedas: §6${fmt(d.coins)}`, [
+    { text: "§lCovis dos Chefes\n§r§7lista, distância e rota", icon: "menu_lairs", run: () => openLairs(player, again) },
+    { text: "§lAltar de Invocação\n§r§7chame um chefe do seu nível", icon: "menu_altar", run: () => openSummonAltar(player, 0, again) },
+    ...(canSpawnStructures(player) ? [{ text: "§lGerar Estrutura\n§r§7Tempest, Guy Crimson, reinos, arenas", icon: "menu_struct", run: () => openStructMenu(player) }] : []),
+    back(home),
+  ], sageTh(d));
+}
+function openFame(player) {
+  const d = getData(player);
+  menu(player, "§l§6CONQUISTAS E RANKING", `§7Título atual: §f${d.title}\n§7Títulos: §f${d.titles.length}\n§7Abates: §c${fmt(d.kills)}`, [
+    { text: "§lConquistas\n§r§7por categoria, com progresso", icon: "menu_achieve", run: () => openAchievements(player) },
+    { text: "§lTítulos\n§r§7troque o que aparece no seu nome", icon: "menu_title", run: () => openTitles(player) },
+    { text: "§lRanking\n§r§7os melhores deste mundo", icon: "menu_ranking", run: () => openRanking(player) },
+    back(() => openMain(player)),
+  ], sageTh(d));
 }
 
 // ---------------------------------------------------------------- status / atributos
@@ -83,8 +131,8 @@ export function openStatus(player) {
     `§eNível ${d.level} §7(${d.level >= MAX_LEVEL ? "MAX" : `${fmt(d.xp)}/${fmt(need)} XP`})\n§7Título: §f${d.title}\n§7Raça: ${r.color}${st.name}  §7Classe: §f${d.class ? CLASSES[d.class].name : "—"}\n§7Moedas: §6${fmt(d.coins)}  §7Abates: §c${fmt(d.kills)}\n\n${attrs}\n\n` +
     `§7Ataque §f${s.atk.toFixed(1)} §7| Crítico §f${s.crit.toFixed(0)}% §7(x${(s.critDmg / 100).toFixed(2)})\n§7Redução de dano §f${(s.reduction * 100).toFixed(0)}% §7| Roubo de vida §f${s.lifesteal.toFixed(0)}%\n§7Recarga §f-${s.cdr.toFixed(0)}% §7| Custo de mana §f-${s.manaCost.toFixed(0)}%\n\n§aPontos de atributo: ${d.attributePoints}\n§bPontos de habilidade: ${d.skillPoints}`;
   menu(player, "§l§6STATUS", body, [
-    { text: "§l+ Distribuir atributos", icon: "menu_status", run: () => openAttributes(player) },
-    { text: "Trocar título", icon: "menu_ranking", run: () => openTitles(player) },
+    { text: "§l+ Distribuir atributos", icon: "attr_strength", run: () => openAttributes(player) },
+    { text: "Trocar título", icon: "menu_title", run: () => openTitles(player) },
     back(() => openMain(player)),
   ]);
 }
@@ -114,17 +162,17 @@ const sageTh = (d) => sageThemeOf(sageStage(d));
 export function openSkills(player) {
   const d = getData(player);
   menu(player, "§l§bHABILIDADES", `§a§l[Grande Sábio]§r §f${d.unlockedSkills.length} habilidade(s) registrada(s).\n${tierCount(d.unlockedSkills) || "§7Nenhuma ainda."}\n§bPontos de habilidade: ${d.skillPoints} §7· Equipadas: §f${d.equippedSkills.length}/${MAX_SLOTS}\n\n${hotbarSummary(player)}`, [
-    { text: "§l§aRegistro do Sábio\n§r§7suas habilidades: raridade, tipo e números", icon: "menu_skills", run: () => openOwnedSkills(player, 0) },
-    { text: "§lHotbar de habilidades", icon: "menu_skills", run: () => openHotbar(player, () => openSkills(player)) },
-    { text: "§lLançar (toque rápido)", icon: "skill_fireball", run: () => openQuickCast(player) },
-    { text: "§lAprender habilidades", icon: "skill_fireball", run: () => openLearnHub(player) },
-    { text: "§lEquipar / guardar", icon: "menu_class", run: () => openEquip(player) },
-    { text: "Passivas e raciais", icon: "skill_regeneration", run: () => openPassives(player) },
-    { text: "§l§5Árvore de Poderes\n§r§7evoluções, requisitos e efeitos", icon: "menu_skills", run: () => openPowers(player, () => openSkills(player)) },
-    { text: "§l§bAgilidades Supremas\n§r§7a linha de mobilidade da sua raça", icon: "menu_skills", run: () => openAgility(player, () => openSkills(player)) },
-    { text: "§l§6Equipamento e Gravações\n§r§7grau, EP e as 34 gravações do que você usa", icon: "menu_class", run: () => openGear(player, () => openSkills(player)) },
-    { text: "§l§4Resistências e Anulações\n§r§7aprendidas apanhando", icon: "menu_status", run: () => openResist(player, () => openSkills(player)) },
-    { text: "§l§5Infusão da Espada\n§r§7grave uma habilidade na espada da mão", icon: "menu_skills", run: () => openInfusion(player, () => openSkills(player)) },
+    { text: "§l§aRegistro do Sábio\n§r§7suas habilidades: raridade, tipo e números", icon: "menu_learn", run: () => openOwnedSkills(player, 0) },
+    { text: "§lHotbar de habilidades", icon: "menu_hotbar", run: () => openHotbar(player, () => openSkills(player)) },
+    { text: "§lLançar (toque rápido)", icon: "menu_quick", run: () => openQuickCast(player) },
+    { text: "§lAprender habilidades", icon: "menu_skills", run: () => openLearnHub(player) },
+    { text: "§lEquipar / guardar", icon: "menu_items", run: () => openEquip(player) },
+    { text: "Passivas e raciais", icon: "menu_passive", run: () => openPassives(player) },
+    { text: "§l§5Árvore de Poderes\n§r§7evoluções, requisitos e efeitos", icon: "menu_tree", run: () => openPowers(player, () => openSkills(player)) },
+    { text: "§l§bAgilidades Supremas\n§r§7a linha de mobilidade da sua raça", icon: "menu_agility", run: () => openAgility(player, () => openSkills(player)) },
+    { text: "§l§6Equipamento e Gravações\n§r§7grau, EP e as 34 gravações do que você usa", icon: "menu_gear", run: () => openGear(player, () => openSkills(player)) },
+    { text: "§l§4Resistências e Anulações\n§r§7aprendidas apanhando", icon: "menu_resist", run: () => openResist(player, () => openSkills(player)) },
+    { text: "§l§5Infusão da Espada\n§r§7grave uma habilidade na espada da mão", icon: "menu_infuse", run: () => openInfusion(player, () => openSkills(player)) },
     back(() => openMain(player)),
   ], sageTh(d));
 }
@@ -173,7 +221,7 @@ export function openLearnHub(player) {
     const l = learnList(d, id), free = id === "now" ? l.length : l.filter((k) => !canLearn(d, k)).length, got = l.filter((k) => hasSkill(d, k.id)).length;
     return { n: l.length, text: `§l${name}§r\n${id === "now" ? `§2${free} habilidade${free === 1 ? "" : "s"}` : `§8${got}/${l.length} aprendidas${free ? ` §8· §2${free} disponíve${free === 1 ? "l" : "is"}` : ""}`}`, icon, run: () => openLearn(player, 0, id) };
   }).filter((x) => x.n > 0);
-  b.push({ text: "§lVer tudo por nível§r\n§8lista completa", icon: "menu_skills", run: () => openLearn(player, 0, "") });
+  b.push({ text: "§lVer tudo por nível§r\n§8lista completa", icon: "menu_learn", run: () => openLearn(player, 0, "") });
   b.push(back(() => openSkills(player)));
   menu(player, "§l§bAPRENDER", `§a§l[Grande Sábio]§r §fEscolha um elemento ou tipo.\n§bPontos: ${d.skillPoints}   §7Aprendidas: ${own}/${all.length}\n§7Tomos Mágicos e o Manual de Espírito de Luta também ensinam, sem gastar pontos.`, b, "sage");
 }
@@ -235,8 +283,8 @@ export function openInventory(player) {
   const names = { Mainhand: "Mão", Offhand: "Acessório", Head: "Cabeça", Chest: "Peito", Legs: "Pernas", Feet: "Pés" };
   const eq = s.eq.length ? s.eq.map((e) => `§7${names[e.slot]}: ${nameOf(e.info.id)}${e.forge ? ` §8+${e.forge}` : ""}`).join("\n") : "§7Nenhum equipamento Etheria equipado.";
   menu(player, "§l§6INVENTÁRIO", `${eq}\n\n§7Ataque §f${s.atk.toFixed(1)} §7| Def §f${(s.reduction * 100).toFixed(0)}% §7| Crít §f${s.crit.toFixed(0)}%`, [
-    { text: "§lConsumíveis", icon: "menu_inventory", run: () => openConsumables(player) },
-    { text: "Itens e materiais", icon: "menu_inventory", run: () => openMaterials(player) },
+    { text: "§lConsumíveis", icon: "menu_heal", run: () => openConsumables(player) },
+    { text: "Itens e materiais", icon: "menu_items", run: () => openMaterials(player) },
     back(() => openMain(player)),
   ]);
 }
@@ -253,8 +301,11 @@ function openConsumables(player) {
 }
 function openMaterials(player) {
   const list = collect(player, ["material", "artifact", "quest"]);
-  const body = list.length ? list.map(([id, n]) => `${nameOf(id)} §7x${n}`).join("\n") : "§7Nada por aqui.";
-  menu(player, "§l§6MATERIAIS", body, [back(() => openInventory(player))]);
+  const b = list.map(([id, n]) => ({ text: `${nameOf(id)} §7x${n}`, icon: "textures/items/" + id.replace("etheria:", "etheria_"), run: () => {   // 8.32: com o ícone; tocar mostra para que serve
+    const I = ITEMS[id]; menu(player, nameOf(id), [`${R(I.rarity).color}${R(I.rarity).name} §7· você tem §f${n}`, "", I.desc ? `§f${I.desc}` : "§7Usado em forja, evolução e encomendas.", I.sell ? `\n§7Vale §6${I.sell} moedas§7 no comerciante.` : ""].join("\n"), [back(() => openMaterials(player))]);
+  } }));
+  b.push(back(() => openInventory(player)));
+  menu(player, "§l§6MATERIAIS", list.length ? "§7Toque para ver o que é." : "§7Nada por aqui.", b);
 }
 
 // ---------------------------------------------------------------- missões
@@ -289,7 +340,7 @@ function openQuestOffer(player, id, giver) {
   const d = getData(player), q = QUESTS[id], why = canAccept(d, q), r = q.reward ?? {};
   const rw = [r.xp && `${r.xp} XP`, r.coins && `${r.coins} moedas`, r.sp && `${r.sp} pt. habilidade`, r.rep && `${r.rep} reputação`, ...(r.items ?? []).map(([i, n]) => `${n}x ${nameOf(i)}`)].filter(Boolean).join("§7, §e");
   const b = [];
-  if (!why) b.push({ text: "§a§lAceitar missão", icon: "menu_quests", run: () => { msg(player, acceptQuest(player, id)); openQuestBoard(player, giver); } });
+  if (!why) b.push({ text: "§a§lAceitar missão", icon: "menu_yes", run: () => { msg(player, acceptQuest(player, id)); openQuestBoard(player, giver); } });
   b.push(back(() => openQuestBoard(player, giver)));
   menu(player, `§l${q.name}`, `§7${q.desc}\n\n${q.objectives.map((o) => `§f• ${o.label ?? o.type} ×${o.n ?? 1}`).join("\n")}\n\n§7Recompensa: §e${rw}${why ? `\n\n§c${why}` : ""}`, b, sageTh(d));
 }
@@ -359,7 +410,7 @@ export function openRace(player) {
   const b = info.map(({ n, prog, ready }) => ({ text: ready ? `§a§l★ Evoluir: ${n.name}\n§r§aPronto! Toque para confirmar` : `§8§l${n.name}\n§r§c[BLOQUEADA] §7${Math.floor(prog * 100)}% - ver o que falta`, icon: "race_" + r.id, run: () => (ready ? pressFx(player, true, () => openEvolveConfirm(player, n.id)) : openEvolveConfirm(player, n.id)) }));
   b.push(lordButton(player, d));
   if (isDragonFolk(d)) { const L = lineageOf(d); b.push({ text: L ? `§l${L.color}Linhagem: ${L.name}\n§r§7${LINEAGE_FORMS[formOfPlayer(d)].name} - árvore, formas e trocar` : "§l§6ESCOLHA SUA LINHAGEM DRACÔNICA\n§r§eVeldora, Velzard, Velgrynd, Veldanava", icon: L ? `lin_${L.id}` : "race_dragonoid", run: () => openLineage(player) }); }
-  b.push({ text: "§l§bFichas e comparação de raças\n§r§7Outras raças e seus traços", icon: "menu_race", run: () => openRaceList(player, true) });
+  b.push({ text: "§l§bFichas e comparação de raças\n§r§7Outras raças e seus traços", icon: "menu_friend", run: () => openRaceList(player, true) });
   b.push(back(() => openMain(player)));
   menu(player, anyReady ? `§a§l★ ${st.name}` : `${r.color}§l${st.name}`, L.join("\n"), b);
   if (anyReady) { try { player.playSound("random.levelup", { volume: 0.4, pitch: 1.4 }); fx(player.dimension, player.location, "transform", player, 1); } catch { /* ignore */ } }
@@ -475,9 +526,9 @@ export function openAchievements(player) {
     const list = ACHIEVEMENTS.filter((a) => a.cat === c), n = list.filter(got).length;
     return { text: `§l${c}\n§r${n === list.length ? "§a" : "§7"}${n}/${list.length} concluídas`, icon, run: () => openAchCat(player, c) };
   });
-  b.unshift({ text: "§l§6Recentes\n§r§7ordem de desbloqueio", icon: "menu_ranking", run: () => openAchRecent(player) });
+  b.unshift({ text: "§l§6Recentes\n§r§7ordem de desbloqueio", icon: "menu_now", run: () => openAchRecent(player) });
   if (st >= 2) b.unshift({ text: `§l§bRecomendações do ${st >= 4 ? "Ciel" : st >= 3 ? "Raphael" : "Grande Sábio"}\n§r§7objetivos mais próximos`, icon: "menu_skills", run: () => openAchAdvice(player) });
-  b.push({ text: "Trocar título", icon: "menu_ranking", run: () => openTitles(player) }, back(() => openMain(player)));
+  b.push({ text: "Trocar título", icon: "menu_title", run: () => openTitles(player) }, back(() => openMain(player)));
   const total = ACHIEVEMENTS.length, n = ACHIEVEMENTS.filter(got).length, f = Math.round((n / total) * 20);
   const byR = Object.entries(ACH_RARITY).map(([k, R]) => { const l = ACHIEVEMENTS.filter((a) => a.rarity === k); return `${R.col}${R.name} ${l.filter(got).length}/${l.length}`; }).join("§8 · ");
   menu(player, "§l§6CONQUISTAS", `§7Progresso geral: §f${n}/${total}\n§a${"█".repeat(f)}§8${"█".repeat(20 - f)}\n${byR}\n\n§7Cada conquista registra um feito real, fica salva no seu personagem e dá moedas, XP e título.`, b);
@@ -514,13 +565,15 @@ function openAchAdvice(player) {
 export function openRanking(player) {
   const list = getRanking();
   const body = list.length ? list.map((e, i) => `§6${i + 1}. §f${e.n} §7- Nv.${e.l} §8(${e.r}) §c${e.k} abates §5${e.b} bosses`).join("\n") : "§7Ainda sem registros.";
-  menu(player, "§l§6RANKING", body, [back(() => openMain(player))]);
+  menu(player, "§l§6RANKING", body, [back(() => openFame(player))]);
 }
 export function openSettings(player) {
   const d = getData(player), st = d.settings, sb = st.skillbar;
   const f = new ModalFormData().title("§lCONFIGURAÇÕES")
     .toggle("HUD na tela", st.hud).toggle("HUD compacta (1 linha)", st.compact).toggle("Mostrar missão na HUD", st.tracker)
     .dropdown("Efeitos visuais (partículas)", FX_LEVELS.map((k) => FX_LABELS[k]), Math.max(0, FX_LEVELS.indexOf(st.fx)))
+    .toggle("Modo leve (celular fraco: poucos efeitos, sem aura e sem cutscene)", !!st.light)
+    .toggle("Diminuir os efeitos sozinho quando o jogo engasgar", st.autoFx !== false)
     .toggle("Habilidades: anunciar o uso por voz", sb.announce).toggle("Habilidades: som ao selecionar o slot", sb.selectSound)
     .toggle("Habilidades: mostrar custo ao selecionar", sb.selectInfo).toggle("Habilidades: faixa na HUD", sb.strip)
     .toggle("Habilidade na mão lança em vez de abrir baús (agache para abrir)", sb.blockInteract)
@@ -532,7 +585,7 @@ export function openSettings(player) {
     .dropdown("Cutscene de magias (câmera + espetáculo; agache 2x para pular)", ["Só Ultimate (tier máximo)", "Única e Ultimate", "Desligada"], Math.max(0, ["max", "all", "off"].indexOf(st.cine ?? "max")))
     .dropdown("Modelo dos dragões e das feras (se ficarem invisíveis, use Cubos)", ["Malha 3D (novo)", "Cubos (reserva)"], dragonCubes() ? 1 : 0);
   show(player, f, (r) => {
-    const [hud, compact, tracker, fx, announce, selSound, selInfo, strip, blockInteract, staged, themedUi, cine, en, aura, scine, dmodel] = r.formValues;
+    const [hud, compact, tracker, fx, light, autoFx, announce, selSound, selInfo, strip, blockInteract, staged, themedUi, cine, en, aura, scine, dmodel] = r.formValues;
     if (typeof dmodel === "number" && (dmodel === 1) !== dragonCubes()) say(player, setDragonModel(player, dmodel === 1));
     st.cine = ["max", "all", "off"][scine] ?? "max";
     st.aura = ["auto", "silver", "off"][aura] ?? "auto";
@@ -540,6 +593,8 @@ export function openSettings(player) {
     st.classicUi = themedUi === false; st.cinematic = cine !== false; st.voiceLang = en ? "en" : "pt";
     st.hud = !!hud; st.compact = !!compact; st.tracker = !!tracker; st.fx = FX_LEVELS[fx] ?? "high";
     sb.announce = !!announce; sb.selectSound = !!selSound; sb.selectInfo = !!selInfo; sb.strip = !!strip; sb.blockInteract = !!blockInteract; sb.staged = staged !== false;
+    st.autoFx = autoFx !== false;
+    if (typeof light === "boolean" && light !== !!st.light) cmdLight(player, light ? "on" : "off");   // por último: guarda/devolve efeitos, aura e cutscene
     markDirty(player); saveNow(player); say(player, "§aConfigurações salvas.");
   });
 }
@@ -613,7 +668,7 @@ export function openBeastForms(player, backFn) {
     lines.push(`${R(f.rarity)?.color ?? "§f"}§l${f.name}§r ${cur === id ? "§a(ATIVA)" : have ? "§a[x]" : "§8[ ]"}`, `§7${f.desc}`, `§e${SP.short}: §f${SP.forms[id]}`, `§9Mana ${f.mana} §a· Stamina ${f.stamina} §7· Duração ${f.sec}s · Recarga ${f.cd}s`, why && !have ? `§c${why}` : "", "");
   }
   menu(player, "§l§6TRANSFORMAÇÕES", lines.filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n"), [
-    { text: "§lEquipar na hotbar", icon: "menu_class", run: () => openEquip(player) },
+    { text: "§lEquipar na hotbar", icon: "menu_hotbar", run: () => openEquip(player) },
     ...SPECIES_IDS.filter((x) => x !== spId).map((x) => ({ text: `§lTrocar para ${BEAST_SPECIES[x].short}\n§r§7${BEAST_SPECIES[x].forms.royal_beast.split(":")[0]}`, icon: "race_beastkin", run: () => { chooseBeastSpecies(player, x); openBeastForms(player, backFn); } })),
     ...(cur ? [{ text: "§lDesfazer transformação\n§r§7voltar à forma humana", icon: "race_beastkin", run: () => cancelBeastForm(player) }] : []),
     back(backFn ?? (() => openRace(player))),

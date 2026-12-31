@@ -50,13 +50,13 @@ export function openCharacter(player, e) {
   const F = C.faction && FACTIONS[C.faction];
   const status = [F ? `${F.color}${F.short}: §f${repOf(d, C.faction)}` : "", wd(d).master === id ? "§a[seu mestre]" : "", (r.wins ?? 0) > 0 ? `§e${r.wins} vitória(s) em duelo` : ""].filter(Boolean).join(" §8| ");
   const body = `${C.color}${C.title}${status ? `\n${status}` : ""}\n\n${quoted(C, line)}`;
-  const b = [{ text: "§lConversar\n§r§7Assuntos de " + C.name.split(" ")[0], icon: "menu_skills", run: () => openTalk(player, e) }];
+  const b = [{ text: "§lConversar\n§r§7Assuntos de " + C.name.split(" ")[0], icon: "menu_world_npc", run: () => openTalk(player, e) }];
   if (C.quests?.length) b.push({ text: "§l§eSolicitar uma missão\n§r§7Pedidos e provas", icon: "menu_quests", run: () => openQuests(player, e) });
   if (C.disciple) b.push(wd(d).master === id
-    ? { text: "§l§aTreinamento de discípulo\n§r§7Técnicas do seu mestre", icon: "menu_class", run: () => openTraining(player, e) }
-    : { text: "§l§bTornar-me seu discípulo", icon: "menu_class", run: () => openDisciple(player, e) });
+    ? { text: "§l§aTreinamento de discípulo\n§r§7Técnicas do seu mestre", icon: "menu_combat", run: () => openTraining(player, e) }
+    : { text: "§l§bTornar-me seu discípulo", icon: "menu_learn", run: () => openDisciple(player, e) });
   if (C.duel) b.push({ text: `§l§cDesafiar\n§r§7Nível mínimo ${C.duel.lvl}`, icon: "menu_status", run: () => openChallenge(player, e) });
-  if (C.shop) b.push({ text: "§l§6Comércio\n§r§7Itens da nação", icon: "menu_inventory", run: () => openFacShop(player, C.shop, 0) });
+  if (C.shop) b.push({ text: "§l§6Comércio\n§r§7Itens da nação", icon: "menu_shop", run: () => openFacShop(player, C.shop, 0) });
   b.push({ text: "Despedir-se", run: () => say(player, quoted(C, pick(["Até mais.", "Cuide-se.", "Volte quando quiser."]))) });
   menu(player, `${C.color}§l${C.name}`, body, b);
 }
@@ -84,7 +84,7 @@ function openQuest(player, e, id) {
   const rew = [r.xp ? `${r.xp} XP` : "", r.coins ? `${r.coins} moedas` : "", ...Object.entries(r.frep ?? {}).map(([f, n]) => `+${n} rep. ${FACTIONS[f]?.short ?? f}`)].filter(Boolean).join("§7, §e");
   const body = [`§f${q.desc}`, "", "§e§lObjetivos", ...(act ? describe(player, id) : q.objectives.map((o) => `§7• §f${o.label ?? o.type} §7(${o.n ?? 1})`)), "", `§7Nível mínimo: §f${q.minLevel ?? 1}`, `§7Recompensa: §e${rew || "—"}`].join("\n");
   const b = [];
-  if (!act && !why && !isDone(d, id)) b.push({ text: "§a§lAceitar missão", icon: "menu_quests", run: () => { ok(player, acceptQuest(player, id)); openQuests(player, e); } });
+  if (!act && !why && !isDone(d, id)) b.push({ text: "§a§lAceitar missão", icon: "menu_yes", run: () => { ok(player, acceptQuest(player, id)); openQuests(player, e); } });
   if (why && !act) b.push({ text: `§c${why}` });
   b.push(back(() => openQuests(player, e)));
   menu(player, `§e${q.name}`, body, b);

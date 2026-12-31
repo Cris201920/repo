@@ -137,7 +137,7 @@ export function openStage(player, lineId, stageId, back) {
   if (st.evolvesTo) L.push(SEP, `§7Próximo estágio: §b${st.evolvesTo}`);
   if (S.line.rules) L.push(SEP, "§l§fREGRAS", ...S.line.rules.map((r) => `§7• ${r}`));
   menu(player, `§l${CLS_COL[st.cls]}${st.name.toUpperCase()}`, L.join("\n"), [...(st.id === "creator" && st.owned ? [{ text: "§l§5Abrir a forja do Criador", icon: "skill_creator", run: () => openCreator(player, () => openStage(player, lineId, stageId, back)) }] : []),
-    ...(lineId === "sage" ? [{ text: "§l§bLivro do Sábio\n§r§7evolução e requisitos completos", icon: "menu_skills", run: () => openSageBook(player) }] : []),
+    ...(lineId === "sage" ? [{ text: "§l§bLivro do Sábio\n§r§7evolução e requisitos completos", icon: "menu_learn", run: () => openSageBook(player) }] : []),
     { text: "§7« Voltar à linha", icon: "back", run: () => openLine(player, lineId, back) }], themeOfLine(player, lineId));
 }
 export function openLine(player, lineId, back) {
@@ -214,9 +214,9 @@ export function openPowers(player, back) {
   menu(player, "§l§5ÁRVORE DE PODERES", body, [
     { text: `§l§dLinhas de Poder\n§r§7Sábio, Predador, Veldora, Anti-Skill, Voo · ${owned}/${total}`, icon: "skill_beelzebuth", run: () => openLines(player, back) },
     { text: `§l§bAgilidades Supremas\n§r§7uma linha por raça · sua: ${agOwn}/3`, icon: AGILITY_LINES[d.race] ? "skill_" + AGILITY_LINES[d.race].stages[0].id : "menu_skills", run: () => openAgility(player, back) },
-    { text: "§l§6Linhagens Dracônicas\n§r§7Veldora, Velzard, Velgrynd, Veldanava", icon: "menu_race", run: () => openLineages(player, back) },
+    { text: "§l§6Linhagens Dracônicas\n§r§7Veldora, Velzard, Velgrynd, Veldanava", icon: "lin_veldora", run: () => openLineages(player, back) },
     { text: "§l§fEvolução da Raça\n§r§7estágios, requisitos e Lord Demônio", icon: "menu_race", run: () => openRaceMenu(player) },
-    { text: "§l§bGrande Sábio\n§r§7análise, conhecimento e evolução", icon: "menu_skills", run: () => openSageBook(player) },
+    { text: "§l§bGrande Sábio\n§r§7análise, conhecimento e evolução", icon: "skill_ult_raphael", run: () => openSageBook(player) },
     { text: "§7« Voltar", icon: "back", run: () => back?.() },
   ]);
 }

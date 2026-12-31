@@ -101,8 +101,8 @@ export function openSoul(player, back) {
   lines.push(`§8Fluxo: ${Math.round(SOUL.shareMana * 100)}% da regeneração de mana do parceiro e ${SOUL.hpFlow} de vida a cada ${SOUL.every / 20}s (até ${SOUL.maxDist || "∞"} blocos).`);
   menu(player, "§l§dCORREDOR DA ALMA", lines.join("\n"), [
     { text: "§lTeleportar ao parceiro\n§r§7" + `${SOUL.tpMana} de mana · recarga ${Math.round(SOUL.tpCooldownSec / 60)} min`, icon: "menu_race", run: () => soulTeleport(player) },
-    { text: "§lSussurrar\n§r§7mensagem só para os vinculados", icon: "menu_quests", run: () => askWhisper(player) },
-    { text: "§c§lRomper vínculo", icon: "menu_class", run: () => breakBond(player, "") },
+    { text: "§lSussurrar\n§r§7mensagem só para os vinculados", icon: "menu_world_npc", run: () => askWhisper(player) },
+    { text: "§c§lRomper vínculo", icon: "menu_no", run: () => breakBond(player, "") },
     ...(back ? [{ text: "§7« Voltar", icon: "back", run: back }] : []),
   ]);
 }

@@ -93,9 +93,9 @@ export function openRaceV2(player, back) {
   if (d.race === "beastkin") B.push({ text: "§l§6Transformações de Carrion\n§r§7Forma Fera · Rei Besta · Besta Real", icon: "race_beastkin", run: () => openBeastForms(player, () => openRaceV2(player, back)) });   // 7.x
   B.push({ text: "§l§5Lord Demônio\n§r§7caminho do Verdadeiro Lorde Demônio", icon: "race_" + r.id, run: () => openLordV2(player, back) });
   if (isDragonFolk(d)) { const Lg = lineageOf(d); B.push({ text: Lg ? `§l${Lg.color}Linhagem: ${Lg.name}\n§r§7${LINEAGE_FORMS[formOfPlayer(d)].name} · árvore e formas` : "§l§6Escolher linhagem dracônica\n§r§7Veldora, Velzard, Velgrynd, Veldanava", icon: Lg ? `lin_${Lg.id}` : "race_dragonoid", run: () => openLineage(player) }); }
-  B.push({ text: "§l§6Skills Ultimate e Magias Gigantes\n§r§7como despertar cada uma", icon: "menu_status", run: () => openUltimates(player, () => openRaceV2(player, back)) });
+  B.push({ text: "§l§6Skills Ultimate e Magias Gigantes\n§r§7como despertar cada uma", icon: "menu_skills", run: () => openUltimates(player, () => openRaceV2(player, back)) });
   B.push({ text: "§l§eNível e evolução de nível\n§r§7o que cada nível libera", icon: "menu_status", run: () => openLevelV2(player, () => openRaceV2(player, back)) });
-  B.push({ text: "§l§bComparar raças\n§r§7fichas e árvores de todas as raças", icon: "menu_race", run: () => openRaceListV2(player, true, back) });
+  B.push({ text: "§l§bComparar raças\n§r§7fichas e árvores de todas as raças", icon: "menu_friend", run: () => openRaceListV2(player, true, back) });
   B.push({ text: "§7« Voltar", icon: "back", run: () => back?.() });
   menu(player, `${r.color}§l${st.name.toUpperCase()}`, body, B, sgTheme(themeOf(r.id)));
   if (ready.length) { try { player.playSound("random.levelup", { volume: 0.35, pitch: 1.4 }); } catch { /* ignore */ } }
@@ -319,8 +319,8 @@ export function openLevelV2(player, back) {
   menu(player, `§e§lNÍVEL ${d.level}`, body, [
     { text: `§a§lAtributos\n§r§8${d.attributePoints} ponto(s) livre(s)`, icon: "menu_status", run: () => openAttributes(player) },
     { text: "§l§dEvolução\n§r§8raça e Lord Demônio", icon: "race_" + d.race, run: () => openRaceV2(player, () => openLevelV2(player, back)) },
-    { text: "§l§5Poderes\n§r§8linhas e linhagens", icon: "menu_skills", run: () => openPowers(player, () => openLevelV2(player, back)) },
-    { text: "§lTítulos\n§r§8trocar o título", icon: "menu_ranking", run: () => openTitles(player) },
+    { text: "§l§5Poderes\n§r§8linhas e linhagens", icon: "menu_tree", run: () => openPowers(player, () => openLevelV2(player, back)) },
+    { text: "§lTítulos\n§r§8trocar o título", icon: "menu_title", run: () => openTitles(player) },
     { text: "§7« Voltar", icon: "back", run: () => back?.() },
   ], sgTheme(themeOf(d.race)), { stats: sheetStats(player, d) });   // 8.25: janela do Sábio com o cartão de status
 }

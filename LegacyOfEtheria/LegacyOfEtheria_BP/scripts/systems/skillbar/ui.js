@@ -122,7 +122,7 @@ export function openHotbar(player, backFn) {
     text: slotLine(player, e, d), icon: e.skill ? "skill_" + e.skill : undefined,
     run: () => openSlotActions(player, e.slot, backFn),
   }));
-  b.push({ text: "§aOrganizar automaticamente", icon: "menu_skills", run: () => {
+  b.push({ text: "§aOrganizar automaticamente", icon: "menu_clean", run: () => {
     const r = EquippedSkillManager.autoArrange(player);
     say(player, r.moved ? `§a${r.moved} habilidade(s) movida(s) para a hotbar.` : "§7Nada para organizar (sem slots livres ou já organizado).");
     openHotbar(player, backFn);
@@ -137,8 +137,8 @@ function openSlotActions(player, slot, backFn) {
   if (e.skill) {
     const sk = SKILLS[e.skill];
     menu(player, `§l${sk.name}`, `${R(e.skill).color}${R(e.skill).name} §7• ${categoryLabel(e.skill)}\n\n§f${sk.desc}\n\n§9Mana ${sk.mana}  §7Recarga ${sk.cd}s`, [
-      { text: "Mover para outro slot", icon: "menu_skills", run: () => openSlotPick(player, e.skill, again, `Escolha o novo slot de ${sk.name}.`) },
-      { text: "§cGuardar (desequipar)", icon: "menu_class", run: () => { const r = EquippedSkillManager.unequip(player, e.skill); say(player, r.ok ? `§7${r.msg}` : `§c${r.msg}`); again(); } },
+      { text: "Mover para outro slot", icon: "menu_hotbar", run: () => openSlotPick(player, e.skill, again, `Escolha o novo slot de ${sk.name}.`) },
+      { text: "§cGuardar (desequipar)", icon: "menu_items", run: () => { const r = EquippedSkillManager.unequip(player, e.skill); say(player, r.ok ? `§7${r.msg}` : `§c${r.msg}`); again(); } },
       back(again),
     ]);
     return;

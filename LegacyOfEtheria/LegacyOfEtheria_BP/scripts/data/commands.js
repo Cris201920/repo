@@ -5,14 +5,14 @@
 // ask: [rótulo, exemplo] pede um texto · ok: pergunta antes · each: gera uma função por item da lista (raças, classes, kits, chefes)
 export const CATS = {
   menu: { name: "Abrir telas", sub: "atalhos para todos os menus", icon: "menu_status" },
-  world: { name: "Mundo e viagem", sub: "covis, cidades, dimensões e a geração", icon: "menu_ranking" },
-  play: { name: "Combate e grupo", sub: "voo, PvP, equipe, sussurro", icon: "menu_class" },
-  perf: { name: "Desempenho", sub: "tirar lag, modo leve, modelos", icon: "menu_settings" },
+  world: { name: "Mundo e viagem", sub: "covis, cidades, dimensões e a geração", icon: "menu_world" },
+  play: { name: "Combate e grupo", sub: "voo, PvP, equipe, sussurro", icon: "menu_combat" },
+  perf: { name: "Desempenho", sub: "tirar lag, modo leve, modelos", icon: "menu_perf" },
   me: { name: "Personagem", sub: "nível, raça, evolução, vida e mana", icon: "menu_race", admin: true },
   skill: { name: "Magias e resistências", sub: "aprender, usar, sem custo", icon: "menu_skills", admin: true },
-  item: { name: "Itens e kits", sub: "armas, armaduras, tomos, poções", icon: "menu_inventory", admin: true },
-  boss: { name: "Chefes e estruturas", sub: "invocar, arenas, guerra, limpar", icon: "menu_ranking", admin: true },
-  adm: { name: "Administração", sub: "permissões e outros jogadores", icon: "menu_settings", admin: true },
+  item: { name: "Itens e kits", sub: "armas, armaduras, tomos, poções", icon: "menu_items", admin: true },
+  boss: { name: "Chefes e estruturas", sub: "invocar, arenas, guerra, limpar", icon: "menu_boss", admin: true },
+  adm: { name: "Administração", sub: "permissões e outros jogadores", icon: "menu_admin", admin: true },
 };
 const C = (cat, fn, run, name, desc, o = {}) => ({ cat, fn, run, name, desc, ...o });
 export const CMDS = [

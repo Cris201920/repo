@@ -369,12 +369,12 @@ export function openSage(player) {
 }
 function openObservations(player) {
   menu(player, "§l§aOBSERVAÇÕES", "§7O que o Sábio observou e mantém em processamento.", [
-    { text: "§lCRIATURAS", icon: "menu_quests", run: () => openCategory(player, "creatures") },
-    { text: "§lITENS\n§r§8arma na mão · estômago do Predador", icon: "menu_inventory", run: () => openItems(player) },
-    { text: "§lEQUIPAMENTO", icon: "menu_inventory", run: () => analyzeGear(player) },
-    { text: "§lPROCESSOS", icon: "menu_status", run: () => openProcesses(player) },
-    { text: "§lMEMÓRIA", icon: "menu_quests", run: () => openMemory(player) },
-    { text: "§lSUGESTÕES", icon: "menu_status", run: () => openTips(player) },
+    { text: "§lCRIATURAS", icon: "menu_mob", run: () => openCategory(player, "creatures") },
+    { text: "§lITENS\n§r§8arma na mão · estômago do Predador", icon: "menu_items", run: () => openItems(player) },
+    { text: "§lEQUIPAMENTO", icon: "menu_gear", run: () => analyzeGear(player) },
+    { text: "§lPROCESSOS", icon: "menu_perf", run: () => openProcesses(player) },
+    { text: "§lMEMÓRIA", icon: "menu_learn", run: () => openMemory(player) },
+    { text: "§lSUGESTÕES", icon: "menu_now", run: () => openTips(player) },
     back(() => openSage(player))]);
 }
 function openBattleMode(player) {
@@ -388,34 +388,34 @@ export function openSageFull(player) {
   const d = getData(player), sg = sageData(d), s = st(player);
   const t = `${COL[s]}§l${["SÁBIO", "SÁBIO", "GRANDE SÁBIO", "RAPHAEL, REI DA SABEDORIA", "CIEL"][s]}`;
   const B = [
-    { text: "§lANÁLISE\n§r§8criaturas · itens · blocos · habilidades · magias", icon: "menu_skills", run: () => openAnalysis(player) },
-    { text: "§lCONHECIMENTO\n§r§8Enciclopédia do Grande Sábio", icon: "menu_quests", run: () => openEncyclopedia(player) },
+    { text: "§lANÁLISE\n§r§8criaturas · itens · blocos · habilidades · magias", icon: "menu_search", run: () => openAnalysis(player) },
+    { text: "§lCONHECIMENTO\n§r§8Enciclopédia do Grande Sábio", icon: "menu_learn", run: () => openEncyclopedia(player) },
     { text: "§lHABILIDADES", icon: "menu_skills", run: () => openSkillsMenu(player, false) },
     { text: "§lMAGIAS", icon: "menu_skills", run: () => openSkillsMenu(player, true) },
-    { text: "§lCRIATURAS", icon: "menu_quests", run: () => openCategory(player, "creatures") },
-    { text: "§lITENS\n§r§8arma na mão · estômago do Predador", icon: "menu_inventory", run: () => openItems(player) },
-    { text: "§lEQUIPAMENTO\n§r§8arma, armadura e bônus de conjunto", icon: "menu_inventory", run: () => analyzeGear(player) },
-    { text: "§lCRESCIMENTO DO SÁBIO\n§r§8Sábio → Grande Sábio → Raphael → Ciel", icon: "menu_race", run: () => openEvolution(player) },
+    { text: "§lCRIATURAS", icon: "menu_mob", run: () => openCategory(player, "creatures") },
+    { text: "§lITENS\n§r§8arma na mão · estômago do Predador", icon: "menu_items", run: () => openItems(player) },
+    { text: "§lEQUIPAMENTO\n§r§8arma, armadura e bônus de conjunto", icon: "menu_gear", run: () => analyzeGear(player) },
+    { text: "§lCRESCIMENTO DO SÁBIO\n§r§8Sábio → Grande Sábio → Raphael → Ciel", icon: "menu_tree", run: () => openEvolution(player) },
     { text: "§lOBSERVAÇÕES", icon: "menu_quests", run: () => openObservations(player) },
     { text: `§lMODO ASSESS\n§r§8${assessActive(player) ? `§a${assessLabel(assessState(player))}§8 · toque para sair` : "percepção ampliada · auras · filtro"}`, icon: "menu_skills", run: () => assessToggle(player) },
     { text: `§lALVO\n§r§8${isLocked(player) ? `travado: §f${lockInfo(player)?.name ?? "?"}§8 · toque para soltar` : "travar o alvo da mira"}`, icon: "menu_skills", run: () => { if (isLocked(player)) releaseTarget(player); else lockTarget(player); } },
-    { text: "§lPROCESSOS", icon: "menu_status", run: () => openProcesses(player) },
-    { text: "§lMEMÓRIA", icon: "menu_quests", run: () => openMemory(player) },
-    { text: "§lSUGESTÕES", icon: "menu_status", run: () => openTips(player) },
+    { text: "§lPROCESSOS", icon: "menu_perf", run: () => openProcesses(player) },
+    { text: "§lMEMÓRIA", icon: "menu_learn", run: () => openMemory(player) },
+    { text: "§lSUGESTÕES", icon: "menu_now", run: () => openTips(player) },
     { text: "§lNÚCLEO\n§r§8interface viva · animações · partículas · demonstrações", icon: "menu_settings", run: () => openCoreSettings(player, () => openSage(player)) },
     { text: `§lCONFIGURAÇÕES\n§r§8voz ${sg.voice === false ? "desligada" : "ligada"} · ${sg.volume}%`, icon: "menu_settings", run: () => openVoice(player) },
   ];
-  if (s >= 3) B.push({ text: "§lOTIMIZAÇÃO", icon: "menu_skills", run: () => openOptimize(player) }, { text: "§lSÍNTESE", icon: "menu_skills", run: () => openCombine(player) }, { text: "§lPREVISÃO", icon: "menu_status", run: () => openPredict(player) },
-    { text: "§lGERENCIAMENTO\n§r§8conjunto recomendado de habilidades", icon: "menu_skills", run: () => openManage(player) }, { text: "§lANÁLISE AVANÇADA", icon: "menu_skills", run: () => openAdvanced(player) });
-  if (s >= 4) B.push({ text: "§lCONVERSAÇÃO", icon: "menu_quests", run: () => openTalk(player) }, { text: "§lPERSONALIDADE", icon: "menu_race", run: () => openPersonality(player) }, { text: "§lMEMÓRIA AVANÇADA", icon: "menu_quests", run: () => openMemory(player, true) },
-    { text: "§lDECISÕES", icon: "menu_status", run: () => openDecisions(player) }, { text: "§lPREFERÊNCIAS", icon: "menu_settings", run: () => openPrefs(player) }, { text: "§lCOOPERAÇÃO", icon: "menu_settings", run: () => openAuto(player) });
+  if (s >= 3) B.push({ text: "§lOTIMIZAÇÃO", icon: "menu_perf", run: () => openOptimize(player) }, { text: "§lSÍNTESE", icon: "menu_infuse", run: () => openCombine(player) }, { text: "§lPREVISÃO", icon: "menu_now", run: () => openPredict(player) },
+    { text: "§lGERENCIAMENTO\n§r§8conjunto recomendado de habilidades", icon: "menu_hotbar", run: () => openManage(player) }, { text: "§lANÁLISE AVANÇADA", icon: "menu_search", run: () => openAdvanced(player) });
+  if (s >= 4) B.push({ text: "§lCONVERSAÇÃO", icon: "menu_world_npc", run: () => openTalk(player) }, { text: "§lPERSONALIDADE", icon: "menu_friend", run: () => openPersonality(player) }, { text: "§lMEMÓRIA AVANÇADA", icon: "menu_learn", run: () => openMemory(player, true) },
+    { text: "§lDECISÕES", icon: "menu_yes", run: () => openDecisions(player) }, { text: "§lPREFERÊNCIAS", icon: "menu_settings", run: () => openPrefs(player) }, { text: "§lCOOPERAÇÃO", icon: "menu_bonds", run: () => openAuto(player) });
   B.push(back(() => openSage(player)));
   menu(player, t, `${bars(player)}\n\n§7Análises: §f${sg.analyses}  §7Registros: §f${kcount(d)}`, B);
 }
 function openAnalysis(player) {
   const B = [
-    { text: "§lAlvo na mira\n§r§8(8 mana; gratuito se já arquivado)", icon: "menu_skills", run: () => analyze(player, lookTarget(player)) },
-    { text: "§lItem na mão / bloco na mira", icon: "menu_inventory", run: () => analyzeItem(player) },
+    { text: "§lAlvo na mira\n§r§8(8 mana; gratuito se já arquivado)", icon: "menu_search", run: () => analyze(player, lookTarget(player)) },
+    { text: "§lItem na mão / bloco na mira", icon: "menu_items", run: () => analyzeItem(player) },
     { text: "§lHabilidade…", icon: "menu_skills", run: () => openSkillsMenu(player, false) },
     { text: "§lMagia…", icon: "menu_skills", run: () => openSkillsMenu(player, true) },
     back(() => openSage(player))];
@@ -454,8 +454,8 @@ function openSkillsMenu(player, magic) {
 }
 function analyzeSpellKnown(player, id) { const sg = sageCfg(getData(player)); sg.obs ??= {}; sg.obs["sp." + id] = Math.max(sg.obs["sp." + id] ?? 0, 1); onSpell(player, id, player); }
 function openItems(player) {
-  menu(player, "§l§bITENS", "§7Analise o item da sua mão ou o bloco na mira.", [{ text: "§lAnalisar item/bloco", icon: "menu_inventory", run: () => analyzeItem(player) }, { text: "§lArmas registradas", run: () => openCategory(player, "weapons") },
-    { text: "§lMateriais registrados", run: () => openCategory(player, "materials") }, { text: "§lItens registrados", run: () => openCategory(player, "items") }, { text: "§lEstômago (Predador)", icon: "menu_inventory", run: () => openStomach(player) }, back(() => openSage(player))]);
+  menu(player, "§l§bITENS", "§7Analise o item da sua mão ou o bloco na mira.", [{ text: "§lAnalisar item/bloco", icon: "menu_search", run: () => analyzeItem(player) }, { text: "§lArmas registradas", run: () => openCategory(player, "weapons") },
+    { text: "§lMateriais registrados", run: () => openCategory(player, "materials") }, { text: "§lItens registrados", run: () => openCategory(player, "items") }, { text: "§lEstômago (Predador)", icon: "menu_boss", run: () => openStomach(player) }, back(() => openSage(player))]);
 }
 function openMastery(player) {
   const d = getData(player), ids = Object.keys(d.mastery ?? {});
@@ -546,7 +546,7 @@ function openVoice(player) {
     { text: `§lModo desempenho: ${onoff(!!sg.perf)}\n§r§8menos varreduras, auras e filtro desligados`, icon: "menu_settings", run: () => flip("perf", false) },
     { text: `§lLegendas: ${sg.subs === false ? "§cDESATIVADAS" : "§aATIVADAS"}`, icon: "menu_settings", run: () => { setVoiceOpt(player, "subs", sg.subs === false); again(); } },
     { text: `§8Modo debug (técnico): ${onoff(!!sg.debug)}`, icon: "menu_settings", run: () => { sg.debug = !sg.debug; markDirty(player); again(); } },
-    ...(sg.debug ? [{ text: "§8Relatório de debug (chat)", icon: "menu_status", run: () => { for (const l of debugReport(player)) say(player, l); } }, { text: "§8Testes automáticos do Sábio (chat)", icon: "menu_status", run: () => { reportSelfTests(player); } }] : []),
+    ...(sg.debug ? [{ text: "§8Relatório de debug (chat)", icon: "menu_commands", run: () => { for (const l of debugReport(player)) say(player, l); } }, { text: "§8Testes automáticos do Sábio (chat)", icon: "menu_yes", run: () => { reportSelfTests(player); } }] : []),
     { text: "§8Testar voz e círculo", icon: "menu_skills", run: () => { sageSay(player, "boot", { cd: 0, force: true }); const f = frontOf(player, 3, 0); playCircle(player, { x: player.location.x, y: player.location.y, z: player.location.z }, { kind: "idle", dur: 50, power: 1, size: 3 }); again(); } },
     back(() => openSage(player))]);
 }

@@ -6,6 +6,7 @@ import { system } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import * as ServerUI from "@minecraft/server-ui";   // 8.9: uiManager (fecha a cena sozinha) só se a versão do jogo tiver; sem ela, o jogador toca em "Pular »"
 import { getData } from "../../core/db.js";
+import { itemIcon } from "../../data/itemicons.gen.js";
 
 export const ICON = (name) => `textures/ui/${name.startsWith("etheria/") || name.startsWith("modskills/") ? name : "etheria/" + name}`;
 export const UI_BASE = "§e§t§h";
@@ -63,6 +64,11 @@ export function statBlock(stats) {
   });
   return [marks, lines];
 }
+// 8.32: botão de navegação sem ícone ganha o dele (a lista ficava com linhas vazias à esquerda). Menos no "Ability Archive", que é só texto.
+const AUTO = [[/^« ?(Voltar|Início)/, "back"], [/^(« |<)/, "menu_prev"], [/( »|>)$/, "menu_next"], [/^(Fechar|Abandonar|Recusar|Desistir|Romper|Não\b|Deixar de)/, "menu_no"], [/^(Voltar)/, "back"], [/^(Aceitar|Confirmar|Sim\b|APLICAR|Encomendar|Gravar agora|Iniciar)/, "menu_yes"], [/^(Remover)/, "menu_clean"], [/^Viajar/, "menu_portal"]];
+export const autoIcon = (text) => { const t = String(text).replace(/§./g, "").split("\n")[0].trim(); return AUTO.find(([r]) => r.test(t))?.[1]; };
+// 8.32: 159 itens (armaduras do mod, tomos...) têm o arquivo do ícone com outro nome; nas lojas e listas o botão saía com o quadrado de textura faltando
+const texOf = (ic) => (ic.startsWith("textures/items/etheria_") ? itemIcon(ic.slice(23)) ?? ic : ic.startsWith("textures/") ? ic : ICON(ic));
 /** Menu de botões. buttons: [{ text, icon?, run }]. theme opcional (padrão: o de withTheme ou "tree").
  *  8.25: body pode ser função (compacto) => texto: compacto = true quando o cartão de status (opts.stats) vai aparecer. */
 export function menu(player, title, body, buttons, theme, opts = {}) {
@@ -79,7 +85,8 @@ export function menu(player, title, body, buttons, theme, opts = {}) {
     .replace(/§a/g, "§2").replace(/§b/g, "§3").replace(/§e/g, "§6").replace(/§d/g, "§5").replace(/§f/g, "§0");
   // 8.25: no botão escuro do Sábio o contrário: tons escuros clareados (§0 preto, §1 azul, §2 verde, §4 vermelho, §5 roxo, §8 cinza)
   const bright = (t) => String(t).replace(/§0/g, "§f").replace(/§1/g, "§9").replace(/§2/g, "§a").replace(/§3/g, "§b").replace(/§4/g, "§c").replace(/§5/g, "§d").replace(/§8/g, "§7");
-  for (const b of buttons) { const tx = dark ? bright(b.text) : legible(b.text); if (b.icon) f.button(tx, b.icon.startsWith("textures/") ? b.icon : ICON(b.icon)); else f.button(tx); }
+  const arch = tt.includes(THEME.arch);
+  for (const b of buttons) { const tx = dark ? bright(b.text) : legible(b.text), ic = b.icon ?? (arch ? undefined : autoIcon(b.text)); if (ic) f.button(tx, texOf(ic)); else f.button(tx); }
   show(player, f, (r) => { try { buttons[r.selection]?.run?.(); } catch (e) { console.warn(`[Etheria] Erro no menu "${title}": ${e}`); } });
 }
 

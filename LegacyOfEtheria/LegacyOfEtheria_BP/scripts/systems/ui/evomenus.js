@@ -22,7 +22,7 @@ export function openResist(p, onBack) {
     "§8Inimigos de classe S ou maior reduzem as suas defesas.", "§8Magia e habilidade de outro jogador não são cortadas: só barreira segura.", ""];
   for (const lv of ["easy", "mid", "hard"]) { L.push(`§e§l${RES_LEVELS[lv].name}`); for (const r of rows) if (r.def.lv === lv) L.push(r.line); L.push(""); }
   menu(p, "§l§6RESISTÊNCIAS", L.join("\n"), [
-    { text: "§lComo aprender cada uma", icon: "menu_skills", run: () => menu(p, "§l§6COMO APRENDER", rows.map((r) => `${r.def.col}${RESIST[r.id].name}\n §7${r.def.src} §8· ${RES_LEVELS[r.def.lv].pts} pontos, depois ${RES_LEVELS[r.def.lv].pts * NULL_MULT} para anular`).join("\n"), [back(() => openResist(p, onBack))]) },
+    { text: "§lComo aprender cada uma", icon: "menu_learn", run: () => menu(p, "§l§6COMO APRENDER", rows.map((r) => `${r.def.col}${RESIST[r.id].name}\n §7${r.def.src} §8· ${RES_LEVELS[r.def.lv].pts} pontos, depois ${RES_LEVELS[r.def.lv].pts * NULL_MULT} para anular`).join("\n"), [back(() => openResist(p, onBack))]) },
     back(onBack ?? (() => {})),
   ]);
 }
@@ -54,9 +54,9 @@ export function openPiece(p, slot, id, onBack) {
   const b = [];
   if (evo.g.sealing) L.push("", "§cMaldição do Selamento: nada pode ser posto ou tirado.");
   else {
-    if (n < cap || Object.keys(GRAVINGS).some((k) => evo.g[k] && evo.g[k] < GRAVINGS[k].max)) b.push({ text: "§l§2Gravar\n§r§8escolha a gravação", icon: "menu_skills", run: () => openInscribe(p, slot, id, onBack) });
+    if (n < cap || Object.keys(GRAVINGS).some((k) => evo.g[k] && evo.g[k] < GRAVINGS[k].max)) b.push({ text: "§l§2Gravar\n§r§8escolha a gravação", icon: "menu_infuse", run: () => openInscribe(p, slot, id, onBack) });
     if (evo.g.slotting && evo.c.length < evo.g.slotting) b.push({ text: "§l§1Inserir núcleo elemental", icon: "textures/items/etheria_storm_core", run: () => openCores(p, slot, id, onBack) });
-    if (n) b.push({ text: "§l§4Remover gravação", icon: "menu_status", run: () => openRemove(p, slot, id, onBack) });
+    if (n) b.push({ text: "§l§4Remover gravação", icon: "menu_no", run: () => openRemove(p, slot, id, onBack) });
   }
   b.push(back(() => openGear(p, onBack)));
   menu(p, "§l§6" + inf.name.toUpperCase(), L.join("\n"), b);

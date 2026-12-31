@@ -58,18 +58,18 @@ export function openWorldNpc(player, role) {
   const body = `${head}\n${greeting(d, role)}`;
   if (refused(d, meta.faction)) return menu(player, `${F.color}§l${meta.name}`, `${body}\n\n§cEste NPC se recusa a atendê-lo. Melhore a reputação com ${F.short} (missões, abater inimigos da nação).`, [
     { text: "§lReputação e relações", run: () => openWorld(player) }, { text: "Fechar" }]);
-  const b = [{ text: "§l§fConversar\n§r§7Informações, a cidade e quem tem trabalho", icon: "menu_skills", run: () => openChat(player, role) }];
+  const b = [{ text: "§l§fConversar\n§r§7Informações, a cidade e quem tem trabalho", icon: "menu_world_npc", run: () => openChat(player, role) }];
   if (def.quests?.length) b.push({ text: "§l§eMissões\n§r§7Pedidos desta pessoa", icon: "menu_quests", run: () => openNpcQuests(player, role) });
-  if (def.teaches?.length) b.push({ text: "§l§bAprender técnicas\n§r§7Ensina habilidades (com requisitos)", icon: "menu_skills", run: () => openTeacher(player, role) });
-  if (def.shop) b.push({ text: "§l§6Loja\n§r§7Itens e preços da nação", icon: "menu_inventory", run: () => openFacShop(player, role, 0) });
+  if (def.teaches?.length) b.push({ text: "§l§bAprender técnicas\n§r§7Ensina habilidades (com requisitos)", icon: "menu_learn", run: () => openTeacher(player, role) });
+  if (def.shop) b.push({ text: "§l§6Loja\n§r§7Itens e preços da nação", icon: "menu_shop", run: () => openFacShop(player, role, 0) });
   if (def.heal) b.push({ text: `§l§aCuração\n§r§7${healCost(d, meta.faction)} moedas`, icon: "menu_status", run: () => { msg(player, heal(player, meta.faction)); openWorldNpc(player, role); } });
   if (def.cook) b.push({ text: `§l§6Refeição da casa\n§r§7${mealCost(d, meta.faction)} moedas (3 min de bônus)`, icon: "menu_status", run: () => { msg(player, meal(player, meta.faction)); openWorldNpc(player, role); } });
   if (def.forge) b.push({ text: "§l§6Forjar item (+1)\n§r§7Com desconto da reputação", icon: "textures/items/etheria_berserker_axe", run: () => openDwarfForge(player, role) });
   if (def.recipes) b.push({ text: "§l§6Encomendas da Forja Anã\n§r§7Equipamentos raros", icon: "textures/items/etheria_dragotite_sword", run: () => openRecipes(player, role) });
   if (def.oath) b.push({ text: `§l§bAliança com ${F.short}\n§r§7${isAlly(d, meta.faction) ? "Você é aliado" : "Juramento e benefícios"}`, icon: "menu_guild", run: () => openOath(player, role) });
-  if (def.escort) b.push({ text: "§l§aChamar escolta\n§r§7Dois guardas o acompanham (aliados)", icon: "menu_class", run: () => { msg(player, callEscort(player, meta.faction)); } });
-  if (def.news) b.push({ text: "§l§dNotícias e diplomacia\n§r§7Relações entre as nações", icon: "menu_ranking", run: () => openNews(player, role) });
-  b.push({ text: "§l§7Mundo, reputação e história", icon: "menu_race", run: () => openWorld(player) });
+  if (def.escort) b.push({ text: "§l§aChamar escolta\n§r§7Dois guardas o acompanham (aliados)", icon: "menu_combat", run: () => { msg(player, callEscort(player, meta.faction)); } });
+  if (def.news) b.push({ text: "§l§dNotícias e diplomacia\n§r§7Relações entre as nações", icon: "menu_world", run: () => openNews(player, role) });
+  b.push({ text: "§l§7Mundo, reputação e história", icon: "menu_world", run: () => openWorld(player) });
   b.push({ text: "Fechar" });
   menu(player, `${F.color}§l${meta.name}`, body, b);
 }
@@ -136,7 +136,7 @@ function openQuestDetail(player, role, id) {
   const rew = [r.xp ? `${r.xp} XP` : "", r.coins ? `${r.coins} moedas` : "", ...Object.entries(r.frep ?? {}).map(([f, n]) => `${n > 0 ? "+" : ""}${n} rep. ${FACTIONS[f]?.short ?? f}`), ...(r.items ?? []).map(([i, n]) => `${n}x ${nameOf(i)}`)].filter(Boolean).join("§7, §e");
   const body = [`§f${q.desc}`, "", "§e§lObjetivos", ...(act ? describe(player, id) : q.objectives.map((o) => `§7• §f${o.label ?? o.type} §7(${o.n ?? 1})`)), "", `§7Nível mínimo: §f${q.minLevel ?? 1}`, `§7Recompensa: §e${rew}`].join("\n");
   const b = [];
-  if (!act && !why && !isDone(d, id)) b.push({ text: "§a§lAceitar missão", icon: "menu_quests", run: () => { msg(player, acceptQuest(player, id)); openNpcQuests(player, role); } });
+  if (!act && !why && !isDone(d, id)) b.push({ text: "§a§lAceitar missão", icon: "menu_yes", run: () => { msg(player, acceptQuest(player, id)); openNpcQuests(player, role); } });
   if (act) b.push({ text: "§cAbandonar missão", run: () => { abandonQuest(player, id); openNpcQuests(player, role); } });
   if (why && !act) b.push({ text: `§c${why}` });
   b.push(back(() => openNpcQuests(player, role)));
@@ -185,7 +185,7 @@ function openLesson(player, role, id) {
     "§e§lRequisitos", ...reqs.map((r) => r.text), L.cost ? `§8Preço com a sua reputação: ${Math.round(L.cost * priceMult(d, meta.faction))} moedas` : ""].filter(Boolean).join("\n");
   const b = [];
   if (d.unlockedSkills.includes(id)) b.push({ text: "§a[Já aprendida]" });
-  else if (ready) b.push({ text: "§a§lAprender agora", icon: "menu_skills", run: () => { msg(player, learnLesson(player, id, role)); openTeacher(player, role); } });
+  else if (ready) b.push({ text: "§a§lAprender agora", icon: "menu_yes", run: () => { msg(player, learnLesson(player, id, role)); openTeacher(player, role); } });
   b.push(back(() => openTeacher(player, role)));
   menu(player, `§b${sk.name}`, body, b);
 }
@@ -318,9 +318,9 @@ export function openWorld(player) {
   const d = getData(player);
   const lines = PLAYER_FACTIONS.map((f) => { const F = FACTIONS[f], r = repOf(d, f), t = tierOf(r); return `${F.color}${F.short} ${repBar(r)} ${t.color}${t.name} §8(${r})${isAlly(d, f) ? " §b[ALIADO]" : ""}`; });
   menu(player, "§l§dMUNDO VIVO", ["§e§lReputação", ...lines, "", "§7Faixas: Inimigo < Hostil < Desconfiado < Neutro < Amigável < Aliado (300) < Campeão (650)"].join("\n"), [
-    { text: "§l§dDiplomacia\n§r§7Relações entre as nações", icon: "menu_ranking", run: () => openDiplomacy(player) },
-    { text: "§l§bTerritórios\n§r§7Onde ficam as nações", icon: "menu_race", run: () => openPlaces(player) },
-    { text: "§l§6História\n§r§7Sua jornada pelo mundo", icon: "menu_quests", run: () => openStory(player) },
+    { text: "§l§dDiplomacia\n§r§7Relações entre as nações", icon: "menu_bonds", run: () => openDiplomacy(player) },
+    { text: "§l§bTerritórios\n§r§7Onde ficam as nações", icon: "menu_world", run: () => openPlaces(player) },
+    { text: "§l§6História\n§r§7Sua jornada pelo mundo", icon: "menu_learn", run: () => openStory(player) },
     { text: "§l§7Detalhes de uma facção", icon: "menu_guild", run: () => openFactionList(player) },
     back(() => import("./ui/menus.js").then((m) => m.openMain(player))),
   ]);

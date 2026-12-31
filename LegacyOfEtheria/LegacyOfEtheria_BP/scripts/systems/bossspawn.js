@@ -203,18 +203,19 @@ export const bossPool = () => [...Object.values(BOSS_BY_TYPE).map((b) => ({ id: 
 // Paga moedas para chamar qualquer chefe já liberado pelo seu nível; ele nasce por perto (com a arena dele, se tiver).
 export const summonCost = (b) => Math.max(200, Math.round((b.hp ?? 1000) / 8 / 50) * 50);
 const lastSummon = new Map();
-export function openSummonAltar(p, page = 0) {
+export function openSummonAltar(p, page = 0, onBack) {
   const d = getData(p), lv = d.level ?? 1, list = [...POOL].sort((a, b) => reqLevel(a) - reqLevel(b) || a.hp - b.hp);
   const per = 12, pages = Math.ceil(list.length / per), cur = list.slice(page * per, page * per + per);
   const btns = cur.map((b) => {
     const need = reqLevel(b), cost = summonCost(b), ok = lv >= need;
-    return { text: `${ok ? (RAR_COLOR[b.rar] ?? "§c") : "§8"}§l${b.name}\n§r${ok ? `§6${cost} moedas` : `§8nível ${need}`}`, icon: "menu_ranking", run: () => confirmSummon(p, b) };
+    return { text: `${ok ? (RAR_COLOR[b.rar] ?? "§c") : "§8"}§l${b.name}\n§r${ok ? `${(d.coins ?? 0) >= cost ? "§6" : "§c"}${cost} moedas §7· Nv ${need}` : `§8libera no nível ${need}`}`, icon: "boss_" + b.id, run: () => confirmSummon(p, b, page, onBack) };
   });
-  if (page > 0) btns.push({ text: "§l« Anterior", icon: "menu_ranking", run: () => openSummonAltar(p, page - 1) });
-  if (page < pages - 1) btns.push({ text: "§lPróxima »", icon: "menu_ranking", run: () => openSummonAltar(p, page + 1) });
+  if (page > 0) btns.push({ text: "§l« Anterior", icon: "menu_prev", run: () => openSummonAltar(p, page - 1, onBack) });
+  if (page < pages - 1) btns.push({ text: "§lPróxima »", icon: "menu_next", run: () => openSummonAltar(p, page + 1, onBack) });
+  if (onBack) btns.push({ text: "§7« Voltar", icon: "back", run: onBack });
   menu(p, "§l§cALTAR DE INVOCAÇÃO", `§7Pague moedas para invocar um chefe perto de você. A arena dele surge num terreno livre ao redor.\n§7Você tem §6${d.coins} moedas§7 · nível §e${lv}§7 · página ${page + 1}/${pages}`, btns);
 }
-function confirmSummon(p, b) {
+function confirmSummon(p, b, page = 0, onBack) {
   const d = getData(p), need = reqLevel(b), cost = summonCost(b);
   if ((d.level ?? 1) < need) return say(p, `§c${b.name} só pode ser invocado a partir do nível ${need}.`);
   if (p.dimension.id !== "minecraft:overworld") return say(p, "§cO altar só funciona no mundo normal (Overworld).");
@@ -222,7 +223,7 @@ function confirmSummon(p, b) {
   if (roaming().filter((e) => { try { const dx = e.location.x - p.location.x, dz = e.location.z - p.location.z; return dx * dx + dz * dz < 150 * 150; } catch { return false; } }).length >= 2) return say(p, "§cJá há chefes demais por perto. Derrote-os primeiro.");
   if ((d.coins ?? 0) < cost) return say(p, `§cMoedas insuficientes: ${b.name} custa §6${cost}§c.`);
   menu(p, `§l§c${b.name}`, `§7Invocar §f${b.name}§7 por §6${cost} moedas§7?\n§7Vida: §c${b.hp}§7 · Raridade: §f${b.rar}`, [
-    { text: "§l§aINVOCAR", icon: "menu_ranking", run: () => {
+    { text: "§l§aINVOCAR", icon: "boss_" + b.id, run: () => {
       const dd = getData(p); if ((dd.coins ?? 0) < cost) return say(p, "§cMoedas insuficientes.");
       const why = summonBlock(p); if (why) return say(p, "§c" + why);
       dd.coins -= cost; markDirty(p); say(p, `§7O altar procura um terreno para §f${b.name}§7...`);
@@ -231,6 +232,6 @@ function confirmSummon(p, b) {
         try { getData(p).coins += cost; markDirty(p); say(p, `§c${r.why} §7(§6${cost} moedas§7 devolvidas)`); } catch { /* jogador saiu */ }
       });
     } },
-    { text: "§lVoltar", icon: "menu_ranking", run: () => openSummonAltar(p) },
+    { text: "§7« Voltar", icon: "back", run: () => openSummonAltar(p, page, onBack) },
   ]);
 }
