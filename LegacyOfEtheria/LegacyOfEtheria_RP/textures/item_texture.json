@@ -2329,6 +2329,36 @@
   },
   "etheria_sk_uq_godly_craftsman": {
    "textures": "textures/items/etheria_sk_uq_godly_craftsman"
+  },
+  "etheria_sk_absolute_barrier": {
+   "textures": "textures/items/etheria_sk_absolute_barrier"
+  },
+  "etheria_sk_swift_thunder": {
+   "textures": "textures/items/etheria_sk_swift_thunder"
+  },
+  "etheria_sk_vortex": {
+   "textures": "textures/items/etheria_sk_vortex"
+  },
+  "etheria_sk_gsm_flare_circle": {
+   "textures": "textures/items/etheria_sk_gsm_flare_circle"
+  },
+  "etheria_sk_gsm_judgment": {
+   "textures": "textures/items/etheria_sk_gsm_judgment"
+  },
+  "etheria_sk_gsm_thunder_storm": {
+   "textures": "textures/items/etheria_sk_gsm_thunder_storm"
+  },
+  "etheria_sk_gsm_absolute_zero": {
+   "textures": "textures/items/etheria_sk_gsm_absolute_zero"
+  },
+  "etheria_sk_gsm_gaia_quake": {
+   "textures": "textures/items/etheria_sk_gsm_gaia_quake"
+  },
+  "etheria_sk_gsm_wind_storm": {
+   "textures": "textures/items/etheria_sk_gsm_wind_storm"
+  },
+  "etheria_sk_gsm_nuclear_flare": {
+   "textures": "textures/items/etheria_sk_gsm_nuclear_flare"
   }
  }
 }

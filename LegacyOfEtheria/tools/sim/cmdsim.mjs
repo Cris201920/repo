@@ -64,11 +64,12 @@ t(fns.length > 200, `há ${fns.length} funções`); let silent = [];
 for (const f of fns) {
   t(f.lines.length === 1 && /^scriptevent etheria:cmd \S/.test(f.lines[0]), `${f.name}: uma linha de scriptevent`);
   const r = await send(A, f.lines[0].replace("scriptevent etheria:cmd ", "")); t(!r.errs.length, `${f.name}: ${r.errs[0]}`); t(!/não existe|Não achei|falhou|Sem permissão|Só administradores/.test(r.said), `${f.name}: ${r.said.slice(0, 160)}`);
-  if (!r.said && !r.forms.length) silent.push(f.name); SIM.step(2);
+  if (!r.said && !r.forms.length) { for (let n = 0; n < 60 && !A.log.length && !ents.length; n++) { SIM.step(20); await flush(); } if (!A.log.length && !ents.length) silent.push(f.name); } SIM.step(2); if (f.name.startsWith('chefe/')) { if (/^chefe\//.test(f.name) && !ents.length && !A.log.length) t(false, f.name + ': nada nasceu'); ents.length = 0; }
 }
 t(!silent.length, `sem resposta nenhuma: ${silent.join(", ")}`);
 
 // ---------------- 2) o que cada comando muda
+gen.pauseGenesis(true); SIM.step(900); store.lairSites().length = 0;
 const D = () => getData(A); await send(A, "raca slime"); t(D().race === "slime" && D().raceStage === RACES.slime.root, "raça"); await send(A, "reset"); t(D().level === 1 && !D().unlockedSkills.length && !D().raceChosen && D().settings.classicUi === true, "zerar apaga o personagem e guarda as configurações");
 await send(A, "raca Demônio"); t(D().race === "demon", "raça com acento"); await send(A, "level 37"); t(D().level === 37, "nível livre"); await send(A, "level 5000"); t(D().level === 100, "nível limitado a 100"); await send(A, "level -3"); t(D().level === 100, "nível negativo recusado");
 const st0 = D().raceStage; await send(A, "evoluir"); SIM.step(400); t(D().raceStage !== st0, `evoluir sem requisitos (${D().raceStage})`); await send(A, "evoluir maximo"); t(!RACES.demon.stages[D().raceStage].next?.length, "evoluir até o fim"); t(D().unlockedSkills.length > 3, "ganha as habilidades do caminho");
