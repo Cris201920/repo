@@ -79,7 +79,7 @@ function candidate(idx, tr, r, w) {
 function scan(dim, x0, z0, cb) {
   const n = NP * NP, y = new Int16Array(n), top = new Int16Array(n), wet = new Uint8Array(n), art = new Uint8Array(n); let i = 0, miss = 0;
   const h = system.runInterval(() => {
-    for (let k = 0; k < 160 && i < n; k++, i++) {
+    for (let k = 0; k < 110 && i < n; k++, i++) {
       const c = column(dim, x0 + Math.floor(i / NP) * STEP, z0 + (i % NP) * STEP);
       if (!c) { if (++miss > 60) { system.clearRun(h); return cb(null); } i--; break; }
       y[i] = c.y; top[i] = c.top; wet[i] = c.wet ? 1 : 0; art[i] = c.art ? 1 : 0;
@@ -109,10 +109,12 @@ function fit(g, sx, sz, cb) {
 // ------------------------------------------------------------ obra do covil (área já carregada)
 function raise(dim, k, o, g, gx, gz, done) {
   const def = lairDef(k), [sx, , sz] = def.size, F = o.y + def.floor, strips = def.clear.slice(); let i = 0;
+  // só calça onde o terreno levantado (vizinhas de 4 em 4 blocos) desce abaixo da fundação
+  const need = !g ? null : (x, z) => { const a = Math.floor((x - gx) / STEP), b = Math.floor((z - gz) / STEP); for (let p = Math.max(0, a - 1); p <= Math.min(NP - 1, a + 2); p++) for (let q = Math.max(0, b - 1); q <= Math.min(NP - 1, b + 2); q++) if (g.y[p * NP + q] < o.y + 2 || g.wet[p * NP + q]) return true; return false; };
   const finish = () => {
     const base = (() => { try { const b = dim.getBlock({ x: o.x + (sx >> 1), y: o.y, z: o.z + (sz >> 1) }); return b && !b.isAir && !b.isLiquid ? b.typeId : null; } catch { return null; } })();
     try { fillChests(dim, "lair_" + k, o); } catch (e) { console.warn(`[Etheria] baús do covil ${k}: ${e}`); }
-    underpinBox(dim, o.x, o.y, o.z, sx, sz, base ?? "minecraft:stone_bricks", () => done(null), { depth: 60 });
+    underpinBox(dim, o.x, o.y, o.z, sx, sz, base ?? "minecraft:stone_bricks", () => done(null), { depth: 60, need });
   };
   const h = system.runInterval(() => {
     // limpeza: 1 faixa por tick; alta só onde há morro/árvore acima do piso (retomada sem levantamento: limpa tudo)

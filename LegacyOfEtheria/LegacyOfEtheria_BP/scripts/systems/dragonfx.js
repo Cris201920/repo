@@ -13,6 +13,7 @@ import { ctx, emitMany, PAL, T } from "./fxlib.js";
 import { liveBudget } from "./particlewings.js";
 import { isValid } from "../core/utils.js";
 import { DFX_ANCHOR, DFX_LEN, DFX_TYPE, DFX_PLAYER_K } from "../data/dragonfx.gen.js";
+import { nearFamily } from "../core/nearq.js";
 
 const FXD = { extreme: 1, ultra: 1, high: 1, medium: 0.55, low: 0.25, off: 0 };
 // elemento por base/variante: [cor 1, cor 2, sprite 1, sprite 2]
@@ -173,7 +174,7 @@ export function startDragonFx() {
     const t = system.currentTick, seen = new Set();
     for (const pl of world.getAllPlayers()) {
       const list = [pl];
-      try { list.push(...pl.dimension.getEntities({ location: pl.location, maxDistance: 64, families: ["etheria_flyer"] })); } catch { /* ignore */ }
+      try { list.push(...nearFamily(pl, "etheria_flyer", 64)); } catch { /* ignore */ }
       for (const e of list) {
         if (seen.has(e.id)) continue; seen.add(e.id);
         const d = dragonInfo(e);

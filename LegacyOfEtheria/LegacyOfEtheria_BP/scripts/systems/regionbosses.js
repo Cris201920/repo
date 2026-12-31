@@ -7,6 +7,7 @@ import { world, system } from "@minecraft/server";
 import { GUARDIAN, ESCORT } from "../data/regionbosses.js";
 import { isValid, say, dist, rand } from "../core/utils.js";
 import { ctx, ringFlat, column, burst, T } from "./fxlib.js";
+import { nearFamily } from "../core/nearq.js";
 
 const GA = "etheria:angel_guardian", GK = "etheria:boss_goblin_king";
 const MIN_TAG = "etheria_guard_minion", ESC_TAG = "etheria_escort";
@@ -115,7 +116,7 @@ export function startRegionBosses() {
     for (const { dim, ps } of by.values()) {
       const seen = new Set();
       for (const p of ps) {
-        let list = []; try { list = dim.getEntities({ location: p.location, maxDistance: 96, families: ["etheria_boss"] }); } catch { continue; }
+        let list = []; try { list = nearFamily(p, "etheria_boss"); } catch { continue; }
         for (const e of list) {
           if (seen.has(e.id) || !isValid(e)) continue; seen.add(e.id);
           try { if (e.typeId === GA) guardianStep(e); else if (e.typeId === GK) kingStep(e); } catch (err) { console.warn(`[Etheria] chefe ${e.typeId}: ${err}`); }

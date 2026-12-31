@@ -318,12 +318,13 @@ const SOLIDLESS = (b) => !b || b.isAir || b.isLiquid;
  * A área tem de continuar carregada até o cb({cols, filled}).
  */
 export function underpinBox(dim, x0, y0, z0, sx, sz, blk = "minecraft:stone_bricks", cb = null, opts = {}) {
-  const depth = opts.depth ?? 48, perTick = opts.perTick ?? 320, lo = heightRange(dim).min, total = sx * sz;
+  const depth = opts.depth ?? 48, perTick = opts.perTick ?? 160, lo = heightRange(dim).min, total = sx * sz;
   let i = 0, filled = 0, run = null;   // run: {x, z0, z1, y (mais fundo)}
   const flush = () => { if (!run) return; if (cmd(dim, `fill ${run.x} ${run.y} ${run.z0} ${run.x} ${y0 - 1} ${run.z1} ${blk}`)) filled += run.z1 - run.z0 + 1; run = null; };
   const h = system.runInterval(() => {
     for (let n = 0; n < perTick && i < total; n++, i++) {
       const x = x0 + Math.floor(i / sz), z = z0 + (i % sz);
+      if (opts.need && !opts.need(x, z)) { flush(); n -= 0.9; continue; }   // 8.32: levantamento já mostrou chão firme aqui: não lê bloco
       let base, below; try { below = dim.getBlock({ x, y: y0 - 1, z }); base = SOLIDLESS(below) ? dim.getBlock({ x, y: y0, z }) : null; } catch { below = undefined; }
       if (!below || !base || SOLIDLESS(base)) { flush(); continue; }
       let y = y0 - 1, k = 0, b = below;

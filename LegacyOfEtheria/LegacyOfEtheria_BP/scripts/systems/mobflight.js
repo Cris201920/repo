@@ -2,6 +2,7 @@
 // Escreve a propriedade NUMÉRICA etheria:fly (0 chão · 1 pairando · 2 subindo · 3 planando · 4 mergulho/ataque), lida pelas animações do RP
 // (tools/mob_flight.py). Roda a cada 4 ticks; só toca na propriedade quando o estado muda.
 import { world, system } from "@minecraft/server";
+import { nearFamily } from "../core/nearq.js";
 
 const FAM = "etheria_flyer", PROP = "etheria:fly", NEAR = 128;   // 9.2: raio (blocos) além da distância de renderização usual
 const FLYERS = new Set(["etheria:feldway_angel", "etheria:zalario", "etheria:dino", "etheria:pico", "etheria:garasha",
@@ -47,8 +48,7 @@ export function startMobFlight() {
     // 3 dimensões inteiras a cada 4 ticks. Longe de todos ninguém vê a animação; ao chegar perto o estado é corrigido em até 4 ticks.
     const seen = new Set();
     for (const p of world.getAllPlayers()) {
-      let list = [];
-      try { list = p.dimension.getEntities({ location: p.location, maxDistance: NEAR, families: [FAM] }); } catch { continue; }
+      let list; try { list = nearFamily(p, FAM); } catch { continue; }
       let best = null, bd = PW_R * PW_R;
       for (const e of list) {
         if (PW_MOBS.has(e.typeId)) {   // 9.5: asas de partículas: o mob com asas demoníacas mais perto deste jogador (sem consulta extra)

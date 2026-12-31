@@ -7,6 +7,7 @@
 import { world, system } from "@minecraft/server";
 import { TAME_DRAGONS } from "../data/tamedragons.gen.js";
 import { isValid, say } from "../core/utils.js";
+import { nearFamily } from "../core/nearq.js";
 
 const SPEED = 0.62, CLIMB = 0.55, GRAV = 0.08;
 const flying = new Map();   // id do dragão -> tick em que decolou
@@ -47,7 +48,7 @@ const tamed = (e) => { try { return !!e.getComponent("minecraft:is_tamed"); } ca
 function companions() {
   const seen = new Set();
   for (const p of world.getAllPlayers()) {
-    let list = []; try { list = p.dimension.getEntities({ location: p.location, maxDistance: 48, families: ["etheria_tame_dragon"] }); } catch { continue; }
+    let list = []; try { list = nearFamily(p, "etheria_tame_dragon", 48, 40); } catch { continue; }
     for (const e of list) {
       if (seen.has(e.id) || !isValid(e)) continue; seen.add(e.id);
       try {

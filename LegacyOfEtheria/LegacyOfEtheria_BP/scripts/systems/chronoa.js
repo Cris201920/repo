@@ -12,6 +12,7 @@ import { isValid, dist, norm, rand, say, titleGuard, holdTitle } from "../core/u
 import { ctx, burst, implode, ringFlat, column, bolt, streak, after, T } from "./fxlib.js";
 import { setAct } from "./truedragon.js";
 import { hintHurt, mobTypes } from "./resistances.js";   // 8.31: tipo do golpe para as resistências do jogador
+import { nearFamily } from "../core/nearq.js";
 
 export const CHR = "etheria:chronoa", ECHO = "etheria:chronoa_echo";
 export const SKILL_NAME = "Cronos, Senhora do Tempo";
@@ -191,7 +192,7 @@ export function startChronoa() {
   system.runInterval(() => {
     const tick = system.currentTick, seen = new Set();
     for (const pl of world.getAllPlayers()) {
-      let es; try { es = pl.dimension.getEntities({ location: pl.location, maxDistance: 80, type: CHR }); } catch { continue; }
+      let es; try { es = nearFamily(pl, "etheria_boss", 80).filter((e) => e.typeId === CHR); } catch { continue; }
       for (const e of es) { if (seen.has(e.id)) continue; seen.add(e.id); try { think(e, tick); } catch (er) { console.warn(`[Etheria] chronoa: ${er}`); } }
     }
     if (tick % 600 < SCAN) for (const id of st.keys()) { try { if (!world.getEntity(id)) st.delete(id); } catch { st.delete(id); } }

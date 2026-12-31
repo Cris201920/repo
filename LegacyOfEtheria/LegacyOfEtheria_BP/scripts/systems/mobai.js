@@ -193,7 +193,9 @@ const abilitiesOf = (e) => { const base = baseAbilities(e); return e.typeId === 
 const GCD = { common: 6, uncommon: 5, rare: 4, legendary: 3.2, special: 2.6, boss: 1.5 };   // 6.23: chefes agem bem mais rápido (era 2,2 s) // intervalo mínimo entre ações (s) — raros agem mais
 
 function think(e, tick) {
-  const m = MOBS[e.typeId]; if (!m || e.hasTag("etheria_ally") || e.hasTag("etheria_oct_idle") || e.hasTag("etheria_minion") || e.hasTag("tdr_busy") || e.hasTag("chr_busy")) return;
+  const m = MOBS[e.typeId]; if (!m) return;
+  const s0 = st.get(e.id); if (s0 && (s0.busy || tick < s0.gcd)) return;   // 8.32 (lag): quem ainda espera a vez não gasta 5 leituras de tag
+  if (e.hasTag("etheria_ally") || e.hasTag("etheria_oct_idle") || e.hasTag("etheria_minion") || e.hasTag("tdr_busy") || e.hasTag("chr_busy")) return;
   let s = st.get(e.id); if (!s) { s = { gcd: tick + 20 + Math.floor(rand(0, 40)), cds: {}, busy: false }; st.set(e.id, s); }
   if (s.busy || tick < s.gcd) return;
   const boss = m.rar === "boss" || e.hasTag("etheria_fight");
@@ -252,7 +254,7 @@ export function startMobAI() {
     for (const pl of world.getAllPlayers()) {
       let es; try { es = pl.dimension.getEntities({ location: pl.location, maxDistance: RANGE, families: ["monster"] }); } catch { continue; }
       // chefes primeiro: súditos nunca tiram a vez deles (9.2: a tag é lida 1x por entidade, não a cada comparação da ordenação)
-      let n = 0; const boss = new Set(); for (const e of es) { try { if (e.hasTag("etheria_fight")) boss.add(e); } catch { /* ignore */ } }
+      let n = 0; const boss = new Set(); es = es.filter((e) => MOBS[e.typeId]); for (const e of es) { try { if (profileOf(e) && e.hasTag("etheria_fight")) boss.add(e); } catch { /* ignore */ } }
       if (boss.size) es = [...es.filter((e) => boss.has(e)), ...es.filter((e) => !boss.has(e))];
       for (const e of es) { if (!e.typeId.startsWith("etheria:") || !MOBS[e.typeId]) continue; if (++n > MAX_PER_PLAYER) break; try { think(e, tick); } catch (er) { console.warn(`[Etheria] mobai ${e.typeId}: ${er}`); } }
     }

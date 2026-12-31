@@ -11,6 +11,7 @@ import { MOBS } from "../data/mobs.gen.js";
 import { isValid, say, toast, playSound, heal, healthComp, rand } from "../core/utils.js";
 import { ctx, burst, ringFlat, column, T } from "./fxlib.js";
 import { SOUNDS } from "../config.js";
+import { nearFamily } from "../core/nearq.js";
 
 const SCAN = 20, FAR_HEAL_AFTER = 60, MINION_LIFE = 1800, EAT_RANGE = 4.2, FEED_RANGE = 16, MAX_LIVE = 6, SOFT_ENRAGE = 7200;
 const live = new Map();          // bossId -> estado
@@ -192,7 +193,7 @@ function onAnyDeath(ev) {
 function tick() {
   const now = system.currentTick;
   for (const pl of world.getAllPlayers()) {
-    let es; try { es = pl.dimension.getEntities({ location: pl.location, maxDistance: 64, families: ["etheria_boss"] }); } catch { continue; }
+    let es; try { es = nearFamily(pl, "etheria_boss", 64); } catch { continue; }
     for (const e of es) if (e.typeId.startsWith("etheria:") && PROFILES[keyOf(e)]) register(e);
   }
   for (const [id, b] of live) {

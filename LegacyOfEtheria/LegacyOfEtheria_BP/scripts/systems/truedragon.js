@@ -9,6 +9,7 @@ import { isValid, dist, say, healthComp, heal } from "../core/utils.js";
 import { ctx, burst, implode, ringFlat, column, after, T } from "./fxlib.js";
 import { bankOf } from "./mobflight.js";
 import { dragonFx, actTicks } from "./dragonfx.js";
+import { nearFamily } from "../core/nearq.js";
 
 export const FORMS = {
   "etheria:veldanava": { name: "Veldanava", col: "light", col2: "gold", sound: "etheria.mob.veldora" },
@@ -108,7 +109,7 @@ export function startTrueDragons() {
   system.runInterval(() => {
     const tick = system.currentTick, seen = new Set();
     for (const pl of world.getAllPlayers()) {
-      let es; try { es = pl.dimension.getEntities({ location: pl.location, maxDistance: RANGE * 3, families: ["true_dragon"] }); } catch { continue; }
+      let es; try { es = nearFamily(pl, "etheria_boss", RANGE * 3); } catch { continue; }
       for (const e of es) { if (!FORMS[e.typeId] || seen.has(e.id)) continue; seen.add(e.id); try { think(e, tick); } catch (er) { console.warn(`[Etheria] truedragon ${e.typeId}: ${er}`); } }
     }
     if (tick % 600 < SCAN) for (const id of st.keys()) { try { if (!world.getEntity(id)) st.delete(id); } catch { st.delete(id); } }
