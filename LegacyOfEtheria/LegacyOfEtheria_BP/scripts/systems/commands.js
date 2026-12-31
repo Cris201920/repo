@@ -34,7 +34,7 @@ import { bossCmd, openSummonAltar } from "./bossspawn.js";
 import { coreCmd } from "./charybdis.js";
 import { toggleForm, FORMS } from "./truedragon.js";
 import { setDragonModel, modelName } from "./dragonmodel.js";
-import { placeArena, anchorFromPlayer, keyOfBoss, arenaKeys, verifyAll, ARENAS, results as arenaResults } from "./arenas.js";
+import { placeArenaNear, keyOfBoss, arenaKeys, verifyAll, ARENAS, results as arenaResults } from "./arenas.js";
 import { pvpOn, setPvp, teamOf, setTeam, worldPvp } from "./combat.js";
 import { structCmd } from "./structcmd.js";
 import { canBuild, canSpawnStructures, CREATIVE_ONLY } from "../core/perm.js";
@@ -108,7 +108,7 @@ function run(p, cmd, args, trusted = false) {
       if (q === "verificar") { const r = verifyAll(), bad = r.filter((x) => !x.ok); return say(p, `§6[Etheria] §7Estruturas: §a${r.length - bad.length} OK§7, ${bad.length ? "§c" + bad.length + " com problema: §f" + bad.map((b) => b.id).join(", ") : "§a0 com problema"}§7.`); }
       const key = keyOfBoss(q) ?? arenaKeys().find((k) => k.includes(q));
       if (!key) return say(p, "§cBoss sem arena. Use §f!arena lista§c.");
-      placeArena(p.dimension, key, anchorFromPlayer(p, 14), (res) => say(p, res.ok ? `§a[Etheria] ${ARENAS[key].name} §7(${ARENAS[key].id}) ${res.reused ? "já existia aqui (reaproveitada)" : "colocada instantaneamente"}.` : `§c[Etheria] Falhou: ${ARENAS[key].id}: ${res.err}`));
+      placeArenaNear(p, key, (res) => say(p, res.ok ? `§a[Etheria] ${ARENAS[key].name} §7(${ARENAS[key].id}) ${res.reused ? "já existia aqui (reaproveitada)" : "colocada instantaneamente"}.` : `§c[Etheria] Falhou: ${ARENAS[key].id}: ${res.err}`));
       return;
     }
     case "octagrama": case "octagram": return octCmd(p, args);

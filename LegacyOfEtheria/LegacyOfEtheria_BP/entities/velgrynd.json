@@ -230,6 +230,9 @@
       "etheria_flyer"
      ]
     }
+   },
+   "etheria:keep": {
+    "minecraft:persistent": {}
    }
   },
   "events": {
@@ -274,6 +277,13 @@
     "set_property": {
      "etheria:form": "human",
      "etheria:act": "none"
+    }
+   },
+   "etheria:keep": {
+    "add": {
+     "component_groups": [
+      "etheria:keep"
+     ]
     }
    }
   }

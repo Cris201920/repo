@@ -11,6 +11,7 @@ import { WORLDGEN } from "../config.js";
 import { settlementInfo } from "./settlements.js";
 import { SETTLEMENT_LIST } from "../data/factions.js";
 import { extentOf } from "./citygen.js";
+import { lairOverlap } from "./lairstore.js";
 const nearSettlement = (x, z) => { try { return SETTLEMENT_LIST.some((d) => { const i = settlementInfo(d.id); return i && Math.hypot(x - i.x, z - i.z) < 140 + extentOf(d) + 16; }); } catch { return false; } };
 
 const KEY = "etheria:tempest";
@@ -58,11 +59,11 @@ const freeArea = (dim) => cmd(dim, `tickingarea remove ${AREA}`);
 
 // ------------------------------------------------------------ escolha do local
 function sample(dim, cx, cz) {
-  const hs = []; let wet = false;
+  const hs = []; let wet = 0;
   for (const dx of [-56, 0, 56]) for (const dz of [-56, 0, 56]) {
     let b; try { b = dim.getTopmostBlock({ x: cx + dx, z: cz + dz }); } catch { b = undefined; }
     if (!b) return null;
-    const id = b.typeId; if (id.includes("water") || id.includes("lava") || id.includes("ice")) wet = true;
+    const id = b.typeId; if (id.includes("water") || id.includes("lava") || id.includes("ice")) wet++;
     hs.push(b.location.y);
   }
   const mn = Math.min(...hs), mx = Math.max(...hs);
@@ -74,19 +75,21 @@ function findSite(done) {
   const rot = Math.random() * Math.PI * 2;   // 7.1: direção aleatória (cada mundo tem Tempest num lugar diferente)
   const cands = []; for (const r of SEARCH_R) for (let a = 0; a < 8; a++) cands.push({ x: Math.round(sp.x + Math.cos(a * Math.PI / 4 + rot) * r), z: Math.round(sp.z + Math.sin(a * Math.PI / 4 + rot) * r) });
   let i = 0, best = null;
+  const free = (x, z) => !nearSettlement(x - 32, z - 32) && !lairOverlap(x - 128, z - 128, 192, 192, 24);
   const next = () => {
-    if (i >= cands.length) {
-      // GARANTIA: se nenhum terreno plano e seco foi achado, usa um local fixo (nunca deixa a cidade sem posição)
-      if (!best) { const fx = Math.round(sp.x + 700), fz = Math.round(sp.z); let fy = 64; try { fy = dim.getTopmostBlock({ x: fx, z: fz })?.location.y ?? 64; } catch { /* ignore */ } best = { x: fx, z: fz, y: fy, range: 99, fallback: true }; }
+    // 8.32: 12 locais avaliados e já há um bom (seco, desnível até 14)? fica com ele em vez de varrer os 24
+    if (i >= cands.length || (i >= 12 && best && best.range <= 14)) {
+      // GARANTIA: nada carregou -> um ponto do anel que não encoste em cidade nem em covil (8.32: era sempre (+700, 0) e caía em cima do que houvesse lá)
+      if (!best) { const c = cands.find((q) => free(q.x, q.z)) ?? cands[0]; let fy = 64; try { fy = dim.getTopmostBlock({ x: c.x, z: c.z })?.location.y ?? 64; } catch { /* ignore */ } best = { x: c.x, z: c.z, y: fy, range: 99, fallback: true }; }
       freeArea(dim); searching = false; done(best); return;
     }
     const c = cands[i++];
     // auditoria das cidades: Tempest (700-1300 do spawn) podia cair em cima da Cidadela Carmesim (760) ou do Santuário (940)
-    if (nearSettlement(c.x - 32, c.z - 32)) return system.runTimeout(next, 1);
+    if (!free(c.x, c.z)) return system.runTimeout(next, 1);
     loadArea(dim, c.x, c.z, (ok) => {
       const r = ok ? sample(dim, c.x, c.z) : null;
-      if (r && !r.wet) {
-        const sc = r.range; if (!best || sc < best.range) best = { x: c.x, z: c.z, y: r.y, range: sc };
+      if (r && free(c.x, c.z)) {   // pode ter nascido um covil/cidade ali enquanto carregava
+        const sc = r.range + r.wet * 8; if (!best || sc < best.range) best = { x: c.x, z: c.z, y: r.y, range: sc };   // 8.32: com um pouco de água ainda serve (antes: descartado)
         if (sc <= 6) { freeArea(dim); searching = false; done(best); return; }
       }
       system.runTimeout(next, 5);
@@ -213,6 +216,21 @@ function autoGenerate() {
 }
 
 export { autoGenerate as tempestBackground };
+/** 8.32 (genesis): escolhe e salva o terreno da cidade, sem construir. cb() sempre */
+export function locateTempest(cb) {
+  if (load() || busy || searching) return system.runTimeout(cb, 20);
+  findSite((s) => { if (s && !load()) { S = { x: s.x, y: s.y, z: s.z, done: {}, npcs: {}, ann: 0, lazy: 1 }; save(); } cb(); });
+}
+/** 8.32 (genesis): coloca UM ladrilho que falta (carrega só os 25 chunks dele), com os NPCs. cb("ok" | "fail" | "busy" | "done") */
+export function tempestNextTile(cb) {
+  if (!load() || busy || searching) return system.runTimeout(() => cb("busy"), 20);
+  const t = TILES.find((q) => !S.done[q.id]), dim = ow(); if (!t) return cb("done");
+  busy = true;
+  enqueue((next) => holdRegion(dim, S.x + t.ox, S.z + t.oz, t.sx, t.sz, (ok, _why, release) => {
+    let r = "fail"; try { if (ok && (S.done[t.id] || placeOne(dim, t))) { S.done[t.id] = 1; spawnNpcs(t); save(); r = "ok"; } } catch (e) { console.warn(`[Etheria] Tempest: ${e}`); }
+    release(); next(); busy = false; cb(r);
+  }, 900));
+}
 export function startTempest() {
   // 6.36: o LOCAL da cidade é decidido por systems/origin.js no primeiro spawn (mundo novo -> em volta do jogador, ensureTempestCore;
   // mundo antigo sem Tempest -> terreno distante, autoGenerate). Aqui só se CONTINUA uma cidade que já tem posição salva.

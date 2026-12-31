@@ -12,7 +12,7 @@ import { shopCatalog, buy, sellable, sell, depositCoinItems, forgeInfo, forgeUpg
 import { nameOf, fmtStat, scaled } from "./items.js";
 import { fx } from "./fx.js";
 import { chronoaLine } from "./chronoa.js";
-import { summonRoaming } from "./bossspawn.js";
+import { summonBoss } from "./bossspawn.js";
 import { WORLD_NPCS } from "../data/worldnpcs.gen.js";
 import { openWorldNpc } from "./worldnpc.js";
 
@@ -61,7 +61,7 @@ function openChronoa(player, head) {
         d.coins -= 400;
         try { player.addEffect("speed", 2400, { amplifier: 1, showParticles: false }); player.addEffect("regeneration", 2400, { amplifier: 0, showParticles: false }); } catch { /* ignore */ }
         say(player, "§5[Chronoa] §7O tempo corre a seu favor. Por pouco."); } },
-    { text: "§lDesafiar Chronoa\n§r§7Invoca a Senhora do Tempo (boss)", icon: "menu_skills", run: () => { if (!summonRoaming(player, "chronoa")) say(player, "§cNão achei um ponto livre; tente em campo aberto."); } },
+    { text: "§lDesafiar Chronoa\n§r§7Invoca a Senhora do Tempo (boss)", icon: "menu_skills", run: () => { summonBoss(player, "chronoa", (r) => { if (!r.ok) say(player, "§c" + r.why); }); } },
     { text: "Fechar" },
   ]);
 }

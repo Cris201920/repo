@@ -60,3 +60,5 @@ LegacyOfEtheria_RP/textures/entity/etheria_ref_dragon_carmim.png
 LegacyOfEtheria_RP/textures/entity/etheria_ref_void_dragon.png
 LegacyOfEtheria_RP/textures/entity/etheria_ref_dragon_gelo.png
 LegacyOfEtheria_RP/textures/entity/etheria_ref_dragon_tempestade.png
+# 8.32: covis dos chefes (gerados por tools/lairs.py no build)
+LegacyOfEtheria_BP/structures/etheria_l/

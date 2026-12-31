@@ -2,9 +2,9 @@ import { playBossAnim, kindFor } from "./bossanim.js";
 // systems/bosses.js - IA de bosses: fases, habilidades especiais, invocação por sigilo
 // A barra de vida é nativa (componente minecraft:boss na entidade).
 import { world, system } from "@minecraft/server";
-import { placeArena, anchorFromPlayer, keyOfBoss } from "./arenas.js";
+import { summonBoss, summonBlock } from "./bossspawn.js";
 import { BOSSES, BOSS_BY_TYPE } from "../data/bosses.js";
-import { say, toast, playSound, isValid, add, norm, dot, sub, rand, healthComp, heal } from "../core/utils.js";
+import { say, toast, playSound, isValid, add, norm, dot, sub, rand, healthComp, heal, giveItem } from "../core/utils.js";
 import { fx, ring, line, level as fxLevel } from "./fx.js";
 import { addBuff } from "./effects.js";
 import { SOUNDS } from "../config.js";
@@ -195,17 +195,14 @@ export function useSigil(player, itemTypeId) {
   const now = system.currentTick;
   if ((spawnCd.get(player.id) ?? 0) > now) return { ok: false, msg: "Aguarde antes de invocar novamente." };
   for (const b of live.values()) { if (isValid(b.e) && b.def.key === def.key) return { ok: false, msg: `${def.name} já está ativo no mundo.` }; }
-  const dir = norm(player.getViewDirection()), dim = player.dimension;
-  const loc = { x: player.location.x + dir.x * 8, y: player.location.y + 0.5, z: player.location.z + dir.z * 8 };
-  const key = keyOfBoss(def.key);
-  // 6.24: a arena EXCLUSIVA do boss é colocada na hora (uma chamada), e o boss nasce no ponto dela; se a estrutura falhar, ele nasce no local antigo (aviso já enviado)
-  const spawn = (at) => { try { const e = dim.spawnEntity(def.type, at); register(e, def); return true; } catch { return false; } };
-  if (!key) { if (!spawn(loc)) return { ok: false, msg: "Não foi possível invocar aqui (espaço livre necessário)." }; spawnCd.set(player.id, now + 200); return { ok: true, consume: true }; }
-  let sync = true, returned = false;
-  placeArena(dim, key, anchorFromPlayer(player, 14), (res) => { const okSpawn = spawn(res.ok ? res.spawn : loc) || spawn(loc); if (!returned) sync = okSpawn; else if (!okSpawn) say(player, `§c[Etheria] Não foi possível invocar ${def.name} aqui.`); });
-  returned = true;
-  if (!sync) return { ok: false, msg: "Não foi possível invocar aqui (espaço livre necessário)." };
+  const why = summonBlock(player); if (why) return { ok: false, msg: why };
   spawnCd.set(player.id, now + 200);
+  // 8.32: a arena vai para um terreno livre (antes abria em cima do jogador). O sigilo é consumido agora e volta se a invocação falhar
+  summonBoss(player, def.type, (r) => {
+    if (r.ok) return;
+    spawnCd.delete(player.id); say(player, `§c${r.why}`);
+    try { giveItem(player, itemTypeId, 1); } catch { /* ignore */ }
+  });
   return { ok: true, consume: true };
 }
 

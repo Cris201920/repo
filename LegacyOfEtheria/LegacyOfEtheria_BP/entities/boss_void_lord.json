@@ -39,6 +39,9 @@
     "minecraft:attack": {
      "damage": 37.2
     }
+   },
+   "etheria:keep": {
+    "minecraft:persistent": {}
    }
   },
   "components": {
@@ -171,6 +174,13 @@
      "component_groups": [
       "phase_1",
       "phase_2"
+     ]
+    }
+   },
+   "etheria:keep": {
+    "add": {
+     "component_groups": [
+      "etheria:keep"
      ]
     }
    }

@@ -5,6 +5,8 @@
 // Tempest, Luminus (boss) e as cidades existentes NÃO são tocadas por este sistema.
 import { world, system, ItemStack } from "@minecraft/server";
 import { WGEN } from "../data/wgen.gen.js";
+import { LAIRS } from "../data/lairs.gen.js";
+import { lairSites, lairCenter, lairDef } from "./lairstore.js";
 import { DUNGEONS, DG_LOOT } from "../data/dungeons.gen.js";
 import { SETTLEMENT_LIST } from "../data/factions.js";
 import { isProtectedPos } from "./arenas.js";
@@ -18,7 +20,7 @@ import { NATIVE } from "../data/natgen.gen.js";
 import { rollTomes } from "./tomes.js";
 
 const REC = "etheria:wgrec", SEEN = "etheria:wgseen", MAX_REC = 80, CELL = 320, TICK = 600;
-Object.assign(WGEN, DUNGEONS);   // 8.8: masmorras dos chefes por região (local escolhido por systems/dungeons.js; ficam fora do sorteio comum abaixo)
+Object.assign(WGEN, DUNGEONS, LAIRS);   // 8.8: masmorras dos chefes por região (local escolhido por systems/dungeons.js; ficam fora do sorteio comum abaixo). 8.32: covis dos chefes (systems/genesis.js)
 export const wgKeys = () => Object.keys(WGEN);
 export { WGEN };
 export const results = new Map();   // chave -> {ok, at, err, tick, chests, mobs}
@@ -49,14 +51,16 @@ function lootTable(dim, inv, table, x, y, z) {
   try { const r = dim.runCommand(`loot insert ${x} ${y} ${z} loot "etheria/${table}"`); if (!r || r.successCount > 0) return; } catch { /* sem /loot: lista */ }
   for (const [id, a, c, p] of DG_LOOT[table] ?? []) if (Math.random() < p) { try { inv.addItem(new ItemStack(id, rnd(a, c))); } catch { /* ignore */ } }
 }
-function fillChests(dim, key, o) {
+export function fillChests(dim, key, o) {
   const def = WGEN[key]; let ok = 0, bad = 0;
   for (const [x, y, z, tier] of def.chests) {
     try {
       const b = blockAt(dim, o.x + x, o.y + y, o.z + z), inv = b?.getComponent("minecraft:inventory")?.container;
       if (!inv) { bad++; continue; }
       if (typeof tier === "string") { lootTable(dim, inv, tier, o.x + x, o.y + y, o.z + z); ok++; continue; }
-      for (const [id, a, c, p] of LOOT[tier] ?? LOOT[1]) if (Math.random() < p) { try { inv.addItem(new ItemStack(id, rnd(a, c))); } catch { /* item inexistente: ignora */ } }
+      const L = LOOT[tier] ?? LOOT[1]; let got = 0;
+      for (const [id, a, c, p] of L) if (Math.random() < p) { try { inv.addItem(new ItemStack(id, rnd(a, c))); got++; } catch { /* item inexistente: ignora */ } }
+      if (!got) try { inv.addItem(new ItemStack(L[0][0], L[0][2])); } catch { /* ignore */ }   // 8.32: baú nunca sai vazio
       try { rollTomes(inv, key, tier); } catch { /* sem tomo */ }   // 8.31
       ok++;
     } catch { bad++; }
@@ -95,9 +99,10 @@ export function placeWgen(dim, key, anchor, cb, opts = {}) {
         if (!f || f.typeId === "minecraft:air") { console.warn(`[Etheria] estrutura ${key}: piso não encontrado após colocar`); return fin({ ok: false, err: "piso não encontrado após a colocação" }); }
         const rec = records(); rec.push({ k: key, d: dim.id, x: o.x + (sx >> 1), z: o.z + (sz >> 1), y: o.y, sep: def.sep, sx, sz }); wr(REC, trimRec(rec));
         const loot = fillChests(dim, key, o), mobs = (opts.noMobs || def.manual) ? 0 : spawnMobs(dim, key, o);
-        // auditoria das cidades: colunas da base suspensas (borda em declive) recebem calço até o chão real (reinos aéreos: não)
-        if (!def.realm && def.flat < 99) { try { underpinBox(dim, o.x, o.y, o.z, sx, sz, "minecraft:stone_bricks"); } catch { /* ignore */ } }
-        fin({ ok: true, at: o, center: { x: o.x + (sx >> 1), y: o.y + def.floor, z: o.z + (sz >> 1) }, entry: { x: o.x + def.entry[0] + 0.5, y: o.y + def.entry[1], z: o.z + def.entry[2] + 0.5 }, chests: loot.ok, chestsFailed: loot.bad, mobs });
+        // auditoria das cidades: colunas da base suspensas (borda em declive) recebem calço até o chão real (reinos aéreos: não).
+        // 8.32: a área só é solta DEPOIS do calço (antes os chunks descarregavam no meio e a beirada ficava no ar)
+        const after = (f) => { if (def.realm || def.flat >= 99) return f(); try { underpinBox(dim, o.x, o.y, o.z, sx, sz, "minecraft:stone_bricks", f); } catch { f(); } };
+        after(() => fin({ ok: true, at: o, center: { x: o.x + (sx >> 1), y: o.y + def.floor, z: o.z + (sz >> 1) }, entry: { x: o.x + def.entry[0] + 0.5, y: o.y + def.entry[1], z: o.z + def.entry[2] + 0.5 }, chests: loot.ok, chestsFailed: loot.bad, mobs }));
       }, { instant: !!opts.instant });
     }, 600, !!opts.auto);
   });
@@ -120,7 +125,7 @@ export function groundAt(dim, x, z) {
   } catch { return undefined; }
 }
 /** analisa o local; devolve {ok, y, why} */
-export function checkSite(dim, x, z, key) {
+export function checkSite(dim, x, z, key, slack = 0) {   // slack (8.32): desnível extra aceito na geração ao abrir o mundo
   // auditoria das cidades: antes só 76% da pegada era amostrada (i,j em ±0,38 do tamanho) e a altura era a do CENTRO (um buraco/morrinho no
   // centro afundava/levantava tudo); agora a grade 7x7 cobre a pegada INTEIRA (bordas incluídas), a altura é a MEDIANA e o desnível abaixo
   // dela não pode passar da fundação própria da estrutura (def.floor camadas sob o piso) nem acima dela do limite def.flat.
@@ -139,8 +144,8 @@ export function checkSite(dim, x, z, key) {
   if (!ys.length) return { ok: false, why: "sem solo" };
   ys.sort((a, b) => a - b);
   const lo = ys[0], hi = ys[ys.length - 1], yc = ys[ys.length >> 1];
-  if (hi - lo > def.flat) return { ok: false, why: `terreno irregular (${hi - lo} > ${def.flat})` };
-  if (yc - lo > Math.max(2, def.floor + 2) && def.flat < 99) return { ok: false, why: `vala sob a pegada (${yc - lo} > fundação ${def.floor})` };
+  if (hi - lo > def.flat + slack) return { ok: false, why: `terreno irregular (${hi - lo} > ${def.flat})` };
+  if (yc - lo > Math.max(2, def.floor + 2) + slack && def.flat < 99) return { ok: false, why: `vala sob a pegada (${yc - lo} > fundação ${def.floor})` };
   if (good < n * 0.5) return { ok: false, why: "solo incompatível com o bioma/facção" };
   if (def.near) {                                          // lagartos: pântano — exige água/lama perto
     const nr = new RegExp(def.near); let hit = false;
@@ -157,6 +162,7 @@ export function conflictAt(dim, x, z, sx, sz, sep = 100) {
   if (dim.id === "minecraft:overworld" && Math.hypot(x, z) < 200 + R) return "perto do spawn/Tempest";
   try { const t = tempestInfo(); if (t && Math.hypot(x - t.x, z - t.z) < 260 + R) return "perto de Tempest"; } catch { /* ignore */ }
   try { for (const s of SETTLEMENT_LIST) { const i = settlementInfo(s.id); if (i && Math.hypot(x - i.x, z - i.z) < 120 + R) return `perto de ${s.name}`; } } catch { /* ignore */ }
+  if (dim.id === "minecraft:overworld") for (const s of lairSites()) { const c = lairCenter(s); if (Math.hypot(x - c.x, z - c.z) < R + lairDef(s.k).size[0] / 2 + 24) return `perto do covil ${s.k}`; }   // 8.32
   for (const r of records()) { if (r.d !== dim.id) continue; if (Math.hypot(x - r.x, z - r.z) < Math.max(sep, r.sep ?? 100)) return `perto de outra estrutura (${r.k})`; }
   for (const [a, b] of [[0, 0], [sx / 2, 0], [-sx / 2, 0], [0, sz / 2], [0, -sz / 2], [sx / 2, sz / 2], [-sx / 2, -sz / 2]]) if (isProtectedPos(dim, Math.round(x + a), 70, Math.round(z + b))) return "sobreporia arena de boss";
   return null;
@@ -183,9 +189,10 @@ export function tryGenerate(p, key0, cb) {
   const dim = p.dimension;
   const quiet = quietCell(Math.floor(p.location.x / CELL), Math.floor(p.location.z / CELL));
   const keys = wgKeys();
+  const have = new Set(records().map((q) => q.k));
   const roll = () => {
     if (key0) return key0;
-    const bag = keys.filter((k) => !WGEN[k].manual && !WGEN[k].dg && k !== "veldanava_dominio" && (!WGEN[k].rare || Math.random() < 0.18) && (WGEN[k].rare || !quiet) && (WORLDGEN.script || !NATIVE[k]));   // 9.0: as nativas nascem pelo gerador do mundo   // 6.46: Veldanava só na dimensão própria
+    const bag = keys.filter((k) => !WGEN[k].manual && !WGEN[k].dg && k !== "veldanava_dominio" && (!WGEN[k].rare || Math.random() < 0.18) && (WGEN[k].rare || !quiet) && (WORLDGEN.script || !NATIVE[k]) && !(WGEN[k].rare && have.has(k)));   // 8.32: reino/lendária já existente não se repete   // 9.0: as nativas nascem pelo gerador do mundo   // 6.46: Veldanava só na dimensão própria
     return bag.length ? pickKey(bag) : null;
   };
   const site = pickFarSite(p, roll, (k) => [WGEN[k].size[0], WGEN[k].size[2]], (x, z, k) => (k ? conflict(dim, x, z, k) : "sem tipo"), (x, z, k) => checkSite(dim, x, z, k));

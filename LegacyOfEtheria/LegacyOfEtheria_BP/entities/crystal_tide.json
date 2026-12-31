@@ -135,6 +135,20 @@
     "speed_multiplier": 0.8
    },
    "minecraft:jump.static": {}
+  },
+  "component_groups": {
+   "etheria:keep": {
+    "minecraft:persistent": {}
+   }
+  },
+  "events": {
+   "etheria:keep": {
+    "add": {
+     "component_groups": [
+      "etheria:keep"
+     ]
+    }
+   }
   }
  }
 }

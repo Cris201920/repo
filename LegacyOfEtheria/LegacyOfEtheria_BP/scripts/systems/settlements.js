@@ -22,6 +22,7 @@ import { ADMIN_TAG } from "../config.js";
 import { enqueue, holdRegion, heightRange } from "./placer.js";
 import { wgRecords } from "./worldgen.js";
 import { isProtectedPos } from "./arenas.js";
+import { lairOverlap } from "./lairstore.js";
 import { CITY_VER, planCity, toJobs, samplePoints, makeSurvey, encodeSurvey, decodeSurvey, scoreSite, extentOf, seedOf, styleOf } from "./citygen.js";
 
 const KEY = "etheria:settle", SKEY = (id) => `etheria:settle_s_${id}`;
@@ -90,6 +91,7 @@ function survey(dim, def, cx, cz, cb, perTick = CITY.surveyPerTick) {
 function conflictOf(def, x, z) {
   const E = extentOf(def);
   try { const t = tempestInfo(); if (t && Math.hypot(x - (t.x - 32), z - (t.z - 32)) < 140 + E) return "Tempest"; } catch { /* ignore */ }
+  if (lairOverlap(x - E, z - E, 2 * E + 1, 2 * E + 1, 16)) return "covil";   // 8.32
   const st = load();
   for (const o of SETTLEMENT_LIST) { if (o.id === def.id) continue; const s = st[o.id]; if (s?.x !== undefined && Math.hypot(x - s.x, z - s.z) < E + extentOf(o) + 24) return o.name; }
   try { for (const r of wgRecords()) { if (r.d !== "minecraft:overworld") continue; if (Math.hypot(x - r.x, z - r.z) < E + Math.max(r.sx ?? 64, r.sz ?? 64) / 2 + 16) return `estrutura ${r.k}`; } } catch { /* ignore */ }

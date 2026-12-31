@@ -92,7 +92,7 @@
    },
    "minecraft:boss": {
     "hud_range": 64,
-    "name": "Rimuru, Senhor Dem\u00f4nio",
+    "name": "Rimuru, Senhor Demônio",
     "should_darken_sky": false
    },
    "minecraft:follow_range": {
@@ -129,7 +129,19 @@
    }
   },
   "events": {
-   "etheria:interact": {}
+   "etheria:interact": {},
+   "etheria:keep": {
+    "add": {
+     "component_groups": [
+      "etheria:keep"
+     ]
+    }
+   }
+  },
+  "component_groups": {
+   "etheria:keep": {
+    "minecraft:persistent": {}
+   }
   }
  }
 }

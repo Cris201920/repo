@@ -16,8 +16,10 @@
 // jogador perto (!gerar, arena, chegada repentina) = tudo num tick, atrás de um clarão (revealFx). Medição: tools/sim/structsim.mjs.
 import { world, system } from "@minecraft/server";
 import { TILES } from "../data/tiles.gen.js";
+import { LAIR_TILES } from "../data/lairs.gen.js";
 import { WORLDGEN } from "../config.js";
 
+Object.assign(TILES, LAIR_TILES);   // 8.32: covis dos chefes (tools/lairs.py)
 const SLOTS = 6;                 // tickingareas próprios simultâneos (o mundo aceita 10; sobram 4 para o jogador/outros pacotes)
 const RECT = 10;                 // lado máximo (em chunks) de cada tickingarea retangular: 10x10 = 100 chunks
 const slotName = (i) => `etheria_ld${i}`;
@@ -310,24 +312,25 @@ export function pickFarSite(p, pickKey, sizeOf, conflict, site, tries = 4) {
 // ------------------------------------------------------------------ auditoria das cidades: calço da fundação depois de colocar
 const SOLIDLESS = (b) => !b || b.isAir || b.isLiquid;
 /**
- * Confere a base de uma estrutura recém-colocada (origem x0,y0,z0; pegada sx x sz): em cada coluna da BORDA (todas) e do miolo (de `inner`
- * em `inner`), se o bloco da base (y0) é sólido e o de baixo é ar/líquido, preenche até o chão real com `blk` (máx. `depth`).
- * Em lotes (`perTick` colunas por tick) para não pesar no celular. cb({cols, filled}).
+ * Confere a base de uma estrutura recém-colocada (origem x0,y0,z0; pegada sx x sz): em TODA coluna, se o bloco da base (y0) é sólido e o de baixo é
+ * ar/líquido, preenche até o chão real com `blk` (máx. `depth`). 8.32: antes só a borda da CAIXA e 1 em cada 4 colunas eram calçadas (arena redonda
+ * em declive ficava com a beirada no ar) e um comando por coluna; agora colunas vizinhas saem num `fill` só. Em lotes (`perTick` colunas por tick).
+ * A área tem de continuar carregada até o cb({cols, filled}).
  */
 export function underpinBox(dim, x0, y0, z0, sx, sz, blk = "minecraft:stone_bricks", cb = null, opts = {}) {
-  const inner = opts.inner ?? 4, depth = opts.depth ?? 48, perTick = opts.perTick ?? 160, cols = [];
-  for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) if (x === 0 || z === 0 || x === sx - 1 || z === sz - 1 || (x % inner === 0 && z % inner === 0)) cols.push([x0 + x, z0 + z]);
-  let i = 0, filled = 0; const lo = heightRange(dim).min;
+  const depth = opts.depth ?? 48, perTick = opts.perTick ?? 320, lo = heightRange(dim).min, total = sx * sz;
+  let i = 0, filled = 0, run = null;   // run: {x, z0, z1, y (mais fundo)}
+  const flush = () => { if (!run) return; if (cmd(dim, `fill ${run.x} ${run.y} ${run.z0} ${run.x} ${y0 - 1} ${run.z1} ${blk}`)) filled += run.z1 - run.z0 + 1; run = null; };
   const h = system.runInterval(() => {
-    for (let n = 0; n < perTick && i < cols.length; n++, i++) {
-      const [x, z] = cols[i];
-      let base, below; try { base = dim.getBlock({ x, y: y0, z }); below = dim.getBlock({ x, y: y0 - 1, z }); } catch { continue; }
-      if (SOLIDLESS(base) || !SOLIDLESS(below)) continue;
+    for (let n = 0; n < perTick && i < total; n++, i++) {
+      const x = x0 + Math.floor(i / sz), z = z0 + (i % sz);
+      let base, below; try { below = dim.getBlock({ x, y: y0 - 1, z }); base = SOLIDLESS(below) ? dim.getBlock({ x, y: y0, z }) : null; } catch { below = undefined; }
+      if (!below || !base || SOLIDLESS(base)) { flush(); continue; }
       let y = y0 - 1, k = 0, b = below;
-      while (SOLIDLESS(b) && b && y > lo && k++ < depth) { y--; try { b = dim.getBlock({ x, y, z }); } catch { b = undefined; } }
-      if (cmd(dim, `fill ${x} ${y + 1} ${z} ${x} ${y0 - 1} ${z} ${blk}`)) filled++;
+      while (b && SOLIDLESS(b) && y > lo && k++ < depth) { y--; try { b = dim.getBlock({ x, y, z }); } catch { b = undefined; } }
+      if (run && run.x === x && run.z1 === z - 1) { run.z1 = z; run.y = Math.min(run.y, y + 1); } else { flush(); run = { x, z0: z, z1: z, y: y + 1 }; }
     }
-    if (i >= cols.length) { system.clearRun(h); placerStats.underpin = (placerStats.underpin ?? 0) + filled; try { cb?.({ cols: cols.length, filled }); } catch { /* ignore */ } }
+    if (i >= total) { system.clearRun(h); flush(); placerStats.underpin = (placerStats.underpin ?? 0) + filled; try { cb?.({ cols: total, filled }); } catch { /* ignore */ } }
   }, 1);
 }
 

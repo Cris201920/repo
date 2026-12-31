@@ -8,12 +8,16 @@ import { MOBS } from "../data/mobs.gen.js";
 import { getData } from "../core/db.js";
 import { say, toast, playSound, isValid, rand, pick } from "../core/utils.js";
 import { ADMIN_TAG, SPAWN } from "../config.js";
-import { placeArena, keyOfBoss } from "./arenas.js";
+import { placeArenaNear, keyOfBoss } from "./arenas.js";
+import { groundAt } from "./worldgen.js";
+import { lairOf } from "./lairstore.js";
+import { BOSS_BY_TYPE } from "../data/bosses.js";
 import { auditCmd } from "./bossreg.js";
 import { menu } from "./ui/forms.js";
 import { markDirty } from "../core/db.js";
 
-const TAG = "etheria_roam_boss";
+const TAG = "etheria_roam_boss", PAID = "etheria_paid_boss";   // PAID (8.32): invocado por moedas/sigilo — a limpeza de abandonados espera 20 min
+const PAID_ABANDON = 24000;
 const MIN_LEVEL = { special: 5, rare: 1, legendary: 15, boss: 25 };
 const WEIGHT = { special: 3, legendary: 2, boss: 1, rare: 2 };
 const EXCLUDE = /(^feldway_angel|_royal_beast|_\d)$/;   // 8.7: só a forma angelical do Feldway (o Anjo Caído entra)   // 6.26: variantes Kumo voltam ao sorteio (antes eram inalcançáveis); formas _angel/_royal_beast são transformações do original
@@ -39,9 +43,10 @@ export function reqLevel(b) {
   return b.hp <= 3000 ? 25 : b.hp <= 15000 ? 45 : b.hp <= 26000 ? 60 : b.hp <= 38000 ? 72 : 85;
 }
 function choose(lv, region = "overworld") {
-  const here = POOL.filter((b) => b.region === region && !NATURAL_SKIP.test(b.id));
+  const here = POOL.filter((b) => b.region === region && !NATURAL_SKIP.test(b.id) && !lairOf(keyOfBoss(b.id) ?? ""));   // 8.32: chefe com covil erguido vive nele (systems/lairs.js)
   const ok = here.filter((b) => lv >= reqLevel(b));
   if (!ok.length && region !== "overworld") return null;   // Vazio/Inferno/Oceano: sem chefe abaixo do nível mínimo
+  if (!here.length) return null;
   const all = ok.length ? ok : here.filter((b) => b.rar === "special").slice(0, 3);
   let tot = 0; for (const b of all) tot += WEIGHT[b.rar] ?? 1;
   let r = Math.random() * tot; for (const b of all) { r -= WEIGHT[b.rar] ?? 1; if (r <= 0) return b; }
@@ -81,14 +86,15 @@ function regionOf(p) {
   return "overworld";
 }
 
-function surfaceSpot(p) {
+/** ponto livre no CHÃO (8.32: antes era o topo das árvores: o chefe nascia na copa e a arena flutuava) com 3 de ar */
+function surfaceSpot(p, near = 40, far = 70) {
   const dim = p.dimension;
-  for (let i = 0; i < 8; i++) {
-    const a = rand(0, Math.PI * 2), d = rand(40, 70), x = Math.floor(p.location.x + Math.cos(a) * d), z = Math.floor(p.location.z + Math.sin(a) * d);
+  for (let i = 0; i < 12; i++) {
+    const a = rand(0, Math.PI * 2), d = rand(near, far), x = Math.floor(p.location.x + Math.cos(a) * d), z = Math.floor(p.location.z + Math.sin(a) * d);
     try {
-      const top = dim.getTopmostBlockHeight({ x, z }); if (top == null || top < -60) continue;
-      const b = dim.getBlock({ x, y: top, z }); if (!b || b.isLiquid) continue;
-      return { x: x + 0.5, y: top + 1.2, z: z + 0.5 };
+      const b = groundAt(dim, x, z); if (!b || b.isLiquid || b.location.y < -60) continue;
+      const y = b.location.y; if (i < 9 && [1, 2, 3].some((k) => { const q = dim.getBlock({ x, y: y + k, z }); return q && !q.isAir; })) continue;
+      return { x: x + 0.5, y: y + 1.2, z: z + 0.5 };
     } catch { /* chunk não carregado: tenta outro ponto */ }
   }
   return null;
@@ -97,19 +103,57 @@ function surfaceSpot(p) {
 const DIMS = ["minecraft:overworld", "minecraft:nether", "minecraft:the_end"];
 const roaming = () => { const out = []; for (const d of DIMS) { try { out.push(...world.getDimension(d).getEntities({ tags: [TAG] }).filter(isValid)); } catch { /* ignore */ } } return out; };
 
-export function summonRoaming(p, id, arena = true, region = "overworld") {
+/** faz o chefe nascer em `at` e avisa; devolve a entidade ou null */
+function bringBoss(p, def, at, paid) {
+  let e; try { e = p.dimension.spawnEntity(def.type ?? "etheria:" + def.id, at); } catch { return null; }
+  try { e.addTag(TAG); if (paid) e.addTag(PAID); } catch { /* ignore */ }
+  if (paid) try { e.triggerEvent("etheria:keep"); } catch { /* chefe já é persistente */ }   // 8.32: seis chefes sumiam sozinhos (minecraft:despawn) depois de pagos
+  spawnedAt.set(e.id, system.currentTick);
+  const c = RAR_COLOR[def.rar] ?? "§c"; say(p, `${c}§l⚠ ${def.name} §r§7surgiu por perto! Prepare-se.`); toast(p, `${c}${def.name}`, "§7Um inimigo poderoso apareceu"); playSound(p, "mob.wither.spawn", 0.6, 1.3);
+  return e;
+}
+/** motivo para não poder invocar aqui (conferido ANTES de cobrar), ou null */
+export function summonBlock(p) {
+  if (p.dimension.id === "minecraft:nether") return null;
+  const g = groundAt(p.dimension, Math.floor(p.location.x), Math.floor(p.location.z));
+  if (!g) return "O terreno ainda está carregando. Tente de novo em alguns segundos.";
+  if (g.location.y - p.location.y > 7) return "Você está no subsolo. Suba para a superfície para invocar um chefe.";
+  return null;
+}
+const pending = new Set();
+/**
+ * 8.32: INVOCAÇÃO ÚNICA (altar, sigilo, comando, Chronoa). Procura um terreno bom, coloca a arena do chefe (se ele tiver) e o faz nascer nela;
+ * sem terreno, ele nasce no chão livre mais próximo. cb({ok, entity, arena, why}) é SEMPRE chamado uma vez (quem cobrou devolve se !ok).
+ */
+export function summonBoss(p, id, cb = () => {}, { paid = true } = {}) {
+  const bare = String(id).replace(/^etheria:/, ""), known = (t) => MOBS[t] || BOSS_BY_TYPE[t], type = known("etheria:" + bare) ? "etheria:" + bare : "etheria:boss_" + bare;
+  if (!known(type)) return cb({ ok: false, why: `Chefe "${bare}" não existe.` });
+  const def = POOL.find((b) => "etheria:" + b.id === type) ?? { id: type.slice(8), type, name: MOBS[type]?.name ?? BOSS_BY_TYPE[type].name, rar: "boss" };
+  if (pending.has(p.id)) return cb({ ok: false, why: "Já existe uma invocação sua em andamento." });
+  const block = summonBlock(p); if (block) return cb({ ok: false, why: block });
+  pending.add(p.id);
+  const fin = (res) => { pending.delete(p.id); cb(res); };
+  const free = (r) => {
+    const loc = regionSpot(p, DIM_REGION[p.dimension.id] ?? "overworld") ?? (p.dimension.id === "minecraft:nether" ? null : surfaceSpot(p, 12, 30));
+    const e = loc && bringBoss(p, def, loc, paid);
+    fin(e ? { ok: true, entity: e, arena: false, why: r?.err } : { ok: false, why: "Não achei um ponto livre perto. Vá para um campo aberto e tente de novo." });
+  };
+  const key = p.dimension.id === "minecraft:nether" ? null : keyOfBoss(def.id);
+  if (!key) return free();
+  placeArenaNear(p, key, (res) => {
+    if (!isValid(p)) return fin({ ok: false, why: "jogador saiu" });
+    const e = res.ok && bringBoss(p, def, res.spawn, paid);
+    if (e) return fin({ ok: true, entity: e, arena: true });
+    if (res.site) say(p, "§7Sem terreno livre para a arena por perto: o chefe vem sem ela.");
+    free(res);
+  });
+}
+/** chefe ERRANTE natural: sem arena (estrutura grande na hora = travada) */
+export function summonRoaming(p, id, _arena = false, region = "overworld") {
   const def = id ? POOL.find((b) => b.id === id) ?? { id, name: MOBS["etheria:" + id]?.name ?? id, rar: "boss" } : choose(level(p), region);
   if (!def) return false;
-  const loc = regionSpot(p, id ? (DIM_REGION[p.dimension.id] ?? "overworld") : region); if (!loc) return false;
-  const announce = (e) => { const c = RAR_COLOR[def.rar] ?? "§c"; say(p, `${c}§l⚠ ${def.name} §r§7surgiu por perto! Prepare-se.`); toast(p, `${c}${def.name}`, "§7Um inimigo poderoso apareceu"); playSound(p, "mob.wither.spawn", 0.6, 1.3); };
-  const make = (at) => { try { const e = p.dimension.spawnEntity("etheria:" + def.id, at); e.addTag(TAG); spawnedAt.set(e.id, system.currentTick); announce(e); return true; } catch { return false; } };
-  const key = arena ? keyOfBoss(def.id) : null;   // 7.x: o errante natural não coloca arena na hora (estrutura grande = travada)
-  if (!key) return make(loc);
-  // 6.24: boss com arena exclusiva -> a estrutura é colocada na hora e ele nasce nela
-  let ok = true, returned = false;
-  placeArena(p.dimension, key, { x: loc.x, y: Math.floor(loc.y - 1.2), z: loc.z }, (res) => { const r = make(res.ok ? res.spawn : loc) || make(loc); if (!returned) ok = r; });
-  returned = true;
-  return ok;
+  const loc = regionSpot(p, id ? (DIM_REGION[p.dimension.id] ?? "overworld") : region);
+  return !!(loc && bringBoss(p, def, loc, false));
 }
 
 /** já existe um chefe/lendário (natural ou não) perto do jogador? então não chama outro */
@@ -130,7 +174,7 @@ function tickSpawner() {
   }
   for (const e of live) {   // limpeza de bosses abandonados
     const t0 = spawnedAt.get(e.id) ?? now; if (!spawnedAt.has(e.id)) spawnedAt.set(e.id, now);
-    if (now - t0 < SPAWN.roamAbandon) continue;
+    if (now - t0 < (e.hasTag(PAID) ? PAID_ABANDON : SPAWN.roamAbandon)) continue;
     let far = true; try { far = e.dimension.getPlayers({ location: e.location, maxDistance: SPAWN.roamAbandonDist }).length === 0; } catch { /* ignore */ }
     if (far) { try { e.remove(); } catch { /* ignore */ } spawnedAt.delete(e.id); }
   }
@@ -143,7 +187,7 @@ export function bossCmd(p, args) {
   if (!q || q === "lista") return say(p, "§6[Etheria] §7Bosses errantes: §f" + POOL.map((b) => b.id).join(", ") + "§7. Uso: §f!boss <id>");
   const hit = POOL.find((b) => b.id === q) ?? POOL.find((b) => b.id.includes(q));
   if (!hit) return say(p, "§cNenhum boss com esse nome. Use §f!boss lista§c.");
-  if (!summonRoaming(p, hit.id)) say(p, "§cNão achei um ponto livre perto; tente de novo em campo aberto.");
+  summonBoss(p, hit.id, (r) => { if (!r.ok) say(p, "§c" + r.why); });
 }
 
 export function startBossSpawn() { system.runInterval(tickSpawner, 100); }
@@ -152,7 +196,7 @@ export function startBossSpawn() { system.runInterval(tickSpawner, 100); }
 export const bossPoolIds = () => POOL.map((b) => b.id);
 
 
-// ---------------------------------------------------------------- 6.99: ALTAR DE INVOCAÇÃO (Relógio > Altar de Invocação, ou !invocar)
+// ---------------------------------------------------------------- 6.99: ALTAR DE INVOCAÇÃO (Relógio > Altar de Invocação, ou /function etheria/altar)
 // Paga moedas para chamar qualquer chefe já liberado pelo seu nível; ele nasce por perto (com a arena dele, se tiver).
 export const summonCost = (b) => Math.max(200, Math.round((b.hp ?? 1000) / 8 / 50) * 50);
 const lastSummon = new Map();
@@ -165,7 +209,7 @@ export function openSummonAltar(p, page = 0) {
   });
   if (page > 0) btns.push({ text: "§l« Anterior", icon: "menu_ranking", run: () => openSummonAltar(p, page - 1) });
   if (page < pages - 1) btns.push({ text: "§lPróxima »", icon: "menu_ranking", run: () => openSummonAltar(p, page + 1) });
-  menu(p, "§l§cALTAR DE INVOCAÇÃO", `§7Pague moedas para invocar um chefe perto de você (campo aberto, na superfície).\n§7Você tem §6${d.coins} moedas§7 · nível §e${lv}§7 · página ${page + 1}/${pages}`, btns);
+  menu(p, "§l§cALTAR DE INVOCAÇÃO", `§7Pague moedas para invocar um chefe perto de você. A arena dele surge num terreno livre ao redor.\n§7Você tem §6${d.coins} moedas§7 · nível §e${lv}§7 · página ${page + 1}/${pages}`, btns);
 }
 function confirmSummon(p, b) {
   const d = getData(p), need = reqLevel(b), cost = summonCost(b);
@@ -177,8 +221,12 @@ function confirmSummon(p, b) {
   menu(p, `§l§c${b.name}`, `§7Invocar §f${b.name}§7 por §6${cost} moedas§7?\n§7Vida: §c${b.hp}§7 · Raridade: §f${b.rar}`, [
     { text: "§l§aINVOCAR", icon: "menu_ranking", run: () => {
       const dd = getData(p); if ((dd.coins ?? 0) < cost) return say(p, "§cMoedas insuficientes.");
-      dd.coins -= cost; markDirty(p); lastSummon.set(p.id, system.currentTick);
-      if (!summonRoaming(p, b.id)) { dd.coins += cost; markDirty(p); say(p, "§cNão achei um ponto livre perto; vá para campo aberto e tente de novo (moedas devolvidas)."); }
+      const why = summonBlock(p); if (why) return say(p, "§c" + why);
+      dd.coins -= cost; markDirty(p); say(p, `§7O altar procura um terreno para §f${b.name}§7...`);
+      summonBoss(p, b.id, (r) => {   // 8.32: a arena é colocada em segundo plano; se algo falhar em qualquer etapa, as moedas voltam e não há recarga
+        if (r.ok) { lastSummon.set(p.id, system.currentTick); return; }
+        try { getData(p).coins += cost; markDirty(p); say(p, `§c${r.why} §7(§6${cost} moedas§7 devolvidas)`); } catch { /* jogador saiu */ }
+      });
     } },
     { text: "§lVoltar", icon: "menu_ranking", run: () => openSummonAltar(p) },
   ]);

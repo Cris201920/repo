@@ -129,7 +129,19 @@
    }
   },
   "events": {
-   "etheria:interact": {}
+   "etheria:interact": {},
+   "etheria:keep": {
+    "add": {
+     "component_groups": [
+      "etheria:keep"
+     ]
+    }
+   }
+  },
+  "component_groups": {
+   "etheria:keep": {
+    "minecraft:persistent": {}
+   }
   }
  }
 }

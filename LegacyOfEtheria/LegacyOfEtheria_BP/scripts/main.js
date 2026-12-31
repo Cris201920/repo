@@ -53,6 +53,8 @@ import { startRegionBosses } from "./systems/regionbosses.js";
 import { startMobBar } from "./systems/mobbar.js";
 import { startCharybdis } from "./systems/charybdis.js";
 import { startArenas } from "./systems/arenas.js";
+import { startGenesis } from "./systems/genesis.js";   // 8.32: covis, cidades e reinos erguidos ao abrir o mundo
+import { startLairs } from "./systems/lairs.js";
 import { startPlacer } from "./systems/placer.js";
 import { startAnnouncements } from "./systems/sageannounce.js";
 import { startAgility } from "./systems/agility.js";
@@ -181,6 +183,7 @@ system.run(() => {
   startWorldgen();
   if (WORLDGEN.script) try { startDungeons(); } catch (e) { console.warn(`[Etheria] masmorras: ${e}`); }   // 8.8: masmorras por script (9.0: desligado, agora nativas)
   try { startNatgen(); } catch (e) { console.warn(`[Etheria] natgen: ${e}`); }   // 9.0: ativa as estruturas nativas perto dos jogadores
+  try { startLairs(); startGenesis(); } catch (e) { console.warn(`[Etheria] covis: ${e}`); }   // 8.32
   startOctagrama();
   startRealms();
   startCharacters();

@@ -45,6 +45,7 @@ export function resolve(args) {
 function ahead(p, dist) {
   let d = { x: 0, z: 1 };
   try { const v = p.getViewDirection(); const n = Math.hypot(v.x, v.z) || 1; d = { x: v.x / n, z: v.z / n }; } catch { /* ignore */ }
+  dist /= Math.max(Math.abs(d.x), Math.abs(d.z), 0.7);   // 8.32: olhando em diagonal, o canto da pegada caía em cima do jogador
   const x = Math.floor(p.location.x + d.x * dist), z = Math.floor(p.location.z + d.z * dist);
   // chão real no centro (ignora folhas/plantas); se o chunk ainda não carregou, usa a altura dos pés do jogador
   let y = Math.floor(p.location.y) - 1;

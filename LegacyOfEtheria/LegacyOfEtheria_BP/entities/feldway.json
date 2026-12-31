@@ -129,6 +129,9 @@
       }
      ]
     }
+   },
+   "etheria:keep": {
+    "minecraft:persistent": {}
    }
   },
   "events": {
@@ -143,6 +146,13 @@
     "remove": {
      "component_groups": [
       "etheria_ally"
+     ]
+    }
+   },
+   "etheria:keep": {
+    "add": {
+     "component_groups": [
+      "etheria:keep"
      ]
     }
    }

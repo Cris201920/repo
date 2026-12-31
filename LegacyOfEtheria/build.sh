@@ -28,6 +28,10 @@ if python3 tools/wg_tiles.py >/dev/null && python3 tools/wg_tiles.py --check >/d
 else
   echo "AVISO: ladrilhos das estruturas grandes não validaram — pacote com as originais."; rm -rf LegacyOfEtheria_BP/structures/etheria_t
 fi
+# 8.32: covis dos 29 chefes (structures/etheria_l, gerados por código e fora do git) + contorno das arenas do Altar sem cratera + chefes que não somem
+python3 tools/lairs.py >/dev/null && python3 tools/lairs.py --check >/dev/null || { echo "ERRO: tools/lairs.py falhou - o mundo ficaria sem os covis"; exit 1; }
+python3 tools/arena_void.py --check || { echo "ERRO: arenas com cratera (rode tools/arena_void.py)"; exit 1; }
+python3 tools/keep_event.py --check || { echo "ERRO: chefe sem etheria:keep (rode tools/keep_event.py)"; exit 1; }
 for p in LegacyOfEtheria_BP LegacyOfEtheria_RP LegacyOfEtheria_Voz $SAGEUI; do
   X=""; [ "$p" = LegacyOfEtheria_BP ] && X="$EXCL"
   [ -d "$p" ] && (cd "$p" && zip -9 -qr -X "../dist/$p.mcpack" . ${X:+-x $X})

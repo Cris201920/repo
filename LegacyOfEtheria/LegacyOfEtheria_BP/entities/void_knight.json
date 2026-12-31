@@ -120,6 +120,20 @@
     "priority": 6,
     "speed_multiplier": 0.8
    }
+  },
+  "component_groups": {
+   "etheria:keep": {
+    "minecraft:persistent": {}
+   }
+  },
+  "events": {
+   "etheria:keep": {
+    "add": {
+     "component_groups": [
+      "etheria:keep"
+     ]
+    }
+   }
   }
  }
 }
