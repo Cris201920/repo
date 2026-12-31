@@ -1,0 +1,2 @@
+# Invocar um chefe: const_witch_who_consumed_half_the_world
+scriptevent etheria:cmd boss const_witch_who_consumed_half_the_world

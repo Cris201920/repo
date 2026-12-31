@@ -9,10 +9,10 @@
 //    quebrar o núcleo devolve o item (sem duplicar o conduíte), núcleos destruídos por explosão somem do registro.
 // 6) Recompensa ao derrotar a Caríbdis invocada: itens reais do addon (Núcleo de Evolução, Núcleo de Gelo, Fragmento de Demonita) + moedas ao invocador.
 import { world, system, ItemStack, BlockPermutation, Player } from "@minecraft/server";
+import { isAdmin } from "../core/perm.js";
 import { getData, markDirty } from "../core/db.js";
 import { say, playSound, isValid, healthComp } from "../core/utils.js";
 import { MOBS } from "../data/mobs.gen.js";
-import { ADMIN_TAG } from "../config.js";
 import { placeArena } from "./arenas.js";
 import { ctx, mote, ringFlat, column, burst, implode, orbit, after, T } from "./fxlib.js";
 import { sageText } from "./voice.js";
@@ -167,6 +167,6 @@ export function startCharybdis() {
 }
 /** admin: !nucleo -> recebe um Núcleo de Caríbdis (testes) */
 export function coreCmd(p) {
-  if (!p.hasTag(ADMIN_TAG)) return say(p, "§cApenas administradores.");
+  if (!isAdmin(p)) return say(p, "§cApenas administradores.");
   try { p.getComponent("minecraft:inventory").container.addItem(new ItemStack(CORE_ID, 1)); say(p, "§b[Caríbdis] §7Núcleo entregue."); } catch { say(p, "§cFalha ao entregar o núcleo."); }
 }

@@ -75,7 +75,7 @@ export function startTravelWatch() {
         const l = p.location;
         for (const L of LOCATION_LIST) {
           const i = L.info(); if (!i || i.built === false || (i.total !== undefined && i.done < Math.ceil(i.total * 0.5))) continue;
-          if (Math.hypot(l.x - i.x, l.z - i.z) < 70 && markVisited(p, L.id)) { announceLocation(p, L.id); say(p, `§6[Mundo] §f${L.name} agora é um destino de viagem. Use §e!mundo§f > Territórios > Viajar.`); }
+          if (Math.hypot(l.x - i.x, l.z - i.z) < 70 && markVisited(p, L.id)) { announceLocation(p, L.id); say(p, `§6[Mundo] §f${L.name} agora é um destino de viagem. Viaje por §eRelógio > Mundo e Facções > Territórios§f.`); }
         }
       } catch { /* ignore */ }
     }

@@ -5,11 +5,11 @@
 //  - ao voltar à região (jogador a <150 blocos), quem nunca morreu e sumiu (descarregado/limpo) é reposto uma vez;
 //  - cerimonial: nascem "parados" (tag etheria_oct_idle: presos ao trono, sem habilidades) até serem atacados; depois lutam normalmente.
 import { world, system } from "@minecraft/server";
+import { isAdmin } from "../core/perm.js";
 import { WGEN, placeWgen } from "./worldgen.js";
 import { withLoaded } from "./arenas.js";
 import { MOBS } from "../data/mobs.gen.js";
 import { say, isValid } from "../core/utils.js";
-import { ADMIN_TAG } from "../config.js";
 
 const KEY = "etheria:oct", TAG = "etheria_oct", IDLE = "etheria_oct_idle", AT = { x: 4200, z: 4200 };
 export const OCT_ID = "octagrama";
@@ -71,9 +71,9 @@ const entryOf = (s) => { const d = WGEN[OCT_ID]; return { x: s.x + d.entry[0] + 
 
 /** !octagrama [ir|gerar|reset|status] */
 export function octCmd(p, args) {
-  const q = (args[0] ?? "ir").toLowerCase(), admin = p.hasTag(ADMIN_TAG);
+  const q = (args[0] ?? "ir").toLowerCase(), admin = isAdmin(p);
   if (q === "status") {
-    const s = rd(); if (!s?.built) return say(p, "§7[Octagrama] ainda não foi gerado. Use §f!octagrama§7.");
+    const s = rd(); if (!s?.built) return say(p, "§7[Octagrama] ainda não foi gerado. Abra Relógio > Comandos > Octagrama.");
     const live = octLords().filter((l) => residents(dimOf(s), l[0]).length).map((l) => nameOf(l[0]));
     return say(p, `§5[Octagrama] §7em (${s.x}, ${s.y}, ${s.z}). Presentes: §f${live.join(", ") || "nenhum"}§7. Derrotados: §c${Object.keys(s.dead ?? {}).map(nameOf).join(", ") || "nenhum"}§7.`);
   }

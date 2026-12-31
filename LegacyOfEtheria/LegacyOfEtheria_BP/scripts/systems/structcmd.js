@@ -65,7 +65,7 @@ export function generate(p, entry, force = false) {
     if (key === "octagrama") { say(p, "§6[Etheria] §7Gerando o Octagrama..."); return ensureOctagrama((r) => say(p, r.ok ? `§a[Etheria] Octagrama ${r.reused ? "já existia (reaproveitado)" : "gerado"}. Entrada: ${Math.floor(r.entry.x)}, ${Math.floor(r.entry.y)}, ${Math.floor(r.entry.z)}` : `§c[Etheria] Octagrama: ${r.err}`)); }
     const a = ahead(p, Math.max(def.size[0], def.size[2]) / 2 + 6);
     const old = findWgen(dim, key, a.x, a.z);
-    if (old && !force) return say(p, `§e[Etheria] ${def.name} já existe aqui perto (${old.x}, ${old.z}). Use §f!gerar ${key} forcar§e para colocar outra.`);
+    if (old && !force) return say(p, `§e[Etheria] ${def.name} já existe aqui perto (${old.x}, ${old.z}). Para colocar outra: §f/scriptevent etheria:cmd gerar ${key} forcar`);
     say(p, `§6[Etheria] §7Gerando §f${def.name}§7...`);
     return placeWgen(dim, key, a, (r) => say(p, r.ok
       ? `§a[Etheria] ${def.name} gerada em ${took()} §7(${r.center.x}, ${r.center.y}, ${r.center.z}) · baús: ${r.chests} · mobs: ${r.mobs}`
@@ -103,7 +103,7 @@ export function structCmd(p, args, trusted = false) {
   if (!args.length || norm(args[0]) === "lista" || norm(args[0]) === "menu") return openMenu(p);
   const force = args.some((a) => ["forcar", "force"].includes(norm(a)));
   const r = resolve(args);
-  if (!r.length) return say(p, `§c[Etheria] Estrutura "${args.join(" ")}" não existe. §7Use §f!gerar§7 (menu) ou um destes: §ftempest, guy, ${wgKeys().slice(0, 8).join(", ")}...`);
+  if (!r.length) return say(p, `§c[Etheria] Estrutura "${args.join(" ")}" não existe. §7Abra §fRelógio > Gerar Estrutura§7 ou use um destes: §ftempest, guy, ${wgKeys().slice(0, 8).join(", ")}...`);
   if (r.length > 1) return menu(p, "§l§6QUAL ESTRUTURA?", `§7"${args.join(" ")}" combina com várias:`, r.slice(0, 20).map((e) => ({ text: e.name, run: () => generate(p, e, force) })));
   generate(p, r[0], force);
 }

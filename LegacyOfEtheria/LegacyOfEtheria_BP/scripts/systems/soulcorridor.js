@@ -83,7 +83,7 @@ export function soulTeleport(player, targetName) {
 }
 /** mensagem privada para todos os parceiros online (ou um, se o texto começar com @nome) */
 export function whisper(player, text) {
-  let msg = String(text ?? "").replace(/§./g, "").trim().slice(0, 200); if (!msg) return say(player, `${P}Uso: !sussurro <mensagem> (ou @nome <mensagem>)`);
+  let msg = String(text ?? "").replace(/§./g, "").trim().slice(0, 200); if (!msg) return say(player, `${P}Escreva a mensagem em Relógio > Comandos > Sussurro da Alma (comece com @nome para escolher quem ouve)`);
   let list = partners(player);
   const m = msg.match(/^@(\S+)\s+(.*)$/); if (m) { list = list.filter((x) => x.player.name.toLowerCase().startsWith(m[1].toLowerCase())); msg = m[2]; }
   if (!list.length) return say(player, `${P}§cNenhum parceiro de alma online${m ? ` com "${m[1]}"` : ""}.`);

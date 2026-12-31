@@ -25,7 +25,7 @@ export function bossEntry(id) {
     const l = (WGEN[R.key]?.lords ?? []).find((x) => x[0] === id);
     if (l) { methods.push("reino"); where.push(`${R.name}: altar/posto (${l[1]}, ${l[2]}, ${l[3]}) — comando !${rid}`); }
   }
-  if (COUNCIL.includes(id)) { methods.push("conselho"); where.push("Conselho de Tempest: junto ao ponto de entrada da Cidade de Tempest (!tempest)"); }
+  if (COUNCIL.includes(id)) { methods.push("conselho"); where.push("Conselho de Tempest: junto ao ponto de entrada da Cidade de Tempest"); }
   for (const [wk, w] of Object.entries(WGEN)) {                // estruturas errantes com o boss dentro (ex.: Ninho Taratect)
     if (!w.manual && (w.mobs ?? []).some((m) => m[0] === "etheria:" + id)) { methods.push("estrutura"); where.push(`${w.name} (${wk}) — gerada pelo mundo`); }
   }

@@ -6,12 +6,12 @@
 // O Conselho de Tempest (Rimuru Tempest, Benimaru, Shion) mora na própria Tempest (tempestSpawn) — a cidade NÃO é duplicada nem alterada.
 // Início do Demônio: escolher a raça Demônio (primeira escolha) leva o jogador ao Inferno uma única vez (demonStart). Outras raças não são afetadas.
 import { world, system } from "@minecraft/server";
+import { isAdmin } from "../core/perm.js";
 import { WGEN, placeWgen, checkSite, wgKeys } from "./worldgen.js";
 import { withLoaded } from "./arenas.js";
 import { tempestInfo, tempestSpawn } from "./tempest.js";
 import { MOBS } from "../data/mobs.gen.js";
 import { say, toast, isValid } from "../core/utils.js";
-import { ADMIN_TAG } from "../config.js";
 import { getData, markDirty } from "../core/db.js";
 import { wd } from "./factions.js";
 import { checkAchievements } from "./achievements.js";
@@ -191,7 +191,7 @@ export function enterRealm(p, id, o = {}) {
       safeFx(p, 300); try { p.setDynamicProperty("etheria:rgrace", system.currentTick + 120); } catch { /* ignore */ }
       toast(p, `${R.color}§l${R.name}`, o.start ? "§7Sua jornada de demônio começa aqui" : "§7Chegada segura — o portal de retorno está ao lado");
       if (id === "ceu") { try { const w = wd(getData(p)); w.flags.visited_veldanava = 1; markDirty(p); checkAchievements(p); sageText(p, "Domínio de Veldanava confirmado. Fora do mundo normal. O Guardião da Memória aguarda na chegada.", { pri: 4, key: "realm.ceu", cd: 1200 }); } catch { /* ignore */ } }
-      say(p, `${R.color}§l[${R.name}] §r§7Você chegou. O portal de retorno fica logo atrás de você (${c ? "§f!voltar§7 também funciona" : ""}).`);
+      say(p, `${R.color}§l[${R.name}] §r§7Você chegou. O portal de retorno fica logo atrás de você (${c ? "§fRelógio > Comandos > Voltar do reino§7 também funciona" : ""}).`);
       o.ok?.();
     });
   });
@@ -215,22 +215,22 @@ function retryPending() {
   for (const p of world.getAllPlayers()) {
     if (!gp(p, PEND) || gp(p, STARTED)) continue;
     if (realmAt(p) === "inferno") { sp(p, STARTED, 1); sp(p, PEND, 0); continue; }
-    const n = (gp(p, "etheria:inf_try") ?? 0) + 1; sp(p, "etheria:inf_try", n); if (n > 6) { sp(p, PEND, 0); say(p, "§c[Inferno] não consegui te levar automaticamente. Use §f!inferno§c."); continue; }
+    const n = (gp(p, "etheria:inf_try") ?? 0) + 1; sp(p, "etheria:inf_try", n); if (n > 6) { sp(p, PEND, 0); say(p, "§c[Inferno] não consegui te levar automaticamente. Use §fRelógio > Comandos > Ir ao Inferno§c."); continue; }
     enterRealm(p, "inferno", { start: true, silent: n > 1, ok: () => { sp(p, STARTED, 1); sp(p, PEND, 0); } });
   }
 }
 
 // ------------------------------------------------------------------ comandos
 export function realmCmd(p, name, args = []) {
-  const admin = p.hasTag(ADMIN_TAG), q = (args[0] ?? "").toLowerCase();
+  const admin = isAdmin(p), q = (args[0] ?? "").toLowerCase();
   if (name === "voltar") return realmAt(p) ? leaveRealm(p) : say(p, "§7Você não está em um dos reinos.");
   if (name === "reinos") {
     if (q === "reset") {
       if (!admin) return say(p, "§cSem permissão.");
       const S = st(); S.dead = {}; save(); for (const gk of [...realmIds(), "council"]) ensureGroup(gk); return say(p, "§a[Reinos] registro de derrotados limpo; moradores repostos.");
     }
-    const lines = realmIds().map((id) => { const s = st().r[id], g = st().g[id], R = REALMS[id]; return `${R.color}${R.name}§7: ${s?.built ? `gerado em §f${s.x},${s.y},${s.z}` : "ainda não gerado"}${g?.built ? ` | portal §f${g.x + 6},${g.y + 1},${g.z + 6}` : ""} §7— §f!${id}`; });
-    return say(p, "§6[Reinos] §7Comandos: §f!inferno §7| §f!ceu §7(Domínio de Veldanava) §7| §f!espiritos §7| §f!voltar\n" + lines.join("\n"));
+    const lines = realmIds().map((id) => { const s = st().r[id], g = st().g[id], R = REALMS[id]; return `${R.color}${R.name}§7: ${s?.built ? `gerado em §f${s.x},${s.y},${s.z}` : "ainda não gerado"}${g?.built ? ` | portal §f${g.x + 6},${g.y + 1},${g.z + 6}` : ""} `; });
+    return say(p, "§6[Reinos] §7Para ir ou voltar: §fRelógio > Comandos > Mundo e viagem\n" + lines.join("\n"));
   }
   const id = name === "ceu" ? "ceu" : name; if (!REALMS[id]) return;
   if (q === "status") {
@@ -238,7 +238,7 @@ export function realmCmd(p, name, args = []) {
     const g = groupInfo(id); const live = (g?.list ?? []).filter((m) => found(g.dim, id, m.id).length).map((m) => nameOf(m.id));
     return say(p, `${REALMS[id].color}[${REALMS[id].name}] §7em (${s.x}, ${s.y}, ${s.z}). Moradores-boss presentes: §f${live.join(", ") || "nenhum"}§7. Derrotados: §c${Object.keys(st().dead[id] ?? {}).map(nameOf).join(", ") || "nenhum"}§7.`);
   }
-  if (realmAt(p) === id) return say(p, `§7Você já está no ${REALMS[id].name}. Use §f!voltar§7 para sair.`);
+  if (realmAt(p) === id) return say(p, `§7Você já está no ${REALMS[id].name}. Para sair: §fRelógio > Comandos > Voltar do reino§7.`);
   enterRealm(p, id);
 }
 

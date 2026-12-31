@@ -1,0 +1,2 @@
+# Invocar um chefe: const_prisoner_of_the_golden_headband
+scriptevent etheria:cmd boss const_prisoner_of_the_golden_headband

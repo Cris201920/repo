@@ -2,9 +2,10 @@
 // Ondas de criaturas nascem fora da muralha, avançam sobre o centro; os guardas da nação lutam junto com os jogadores.
 // Ao vencer: XP, moedas e reputação para quem participou, contagem de defesas (missões "defesa") e mudança de relações. Dados em WAR_EVENTS.
 import { world, system } from "@minecraft/server";
+import { isAdmin } from "../core/perm.js";
 import { getData, markDirty } from "../core/db.js";
 import { say, toast, playSound, randInt } from "../core/utils.js";
-import { SOUNDS, ADMIN_TAG } from "../config.js";
+import { SOUNDS } from "../config.js";
 import { addXp } from "./level.js";
 import { addFactionRep, relation, wd, changeRelation } from "./factions.js";
 import { onWorldEvent } from "./quests.js";
@@ -109,7 +110,7 @@ export function startWorldWar() { system.runInterval(tickWar, 20); system.runInt
 export function warCmd(p, args) {
   const a = (args[0] ?? "").toLowerCase();
   if (!a || a === "lista") return say(p, `§6[Guerra] §7Eventos: ${Object.values(WAR_EVENTS).map((e) => `§f${e.id}§7 (${e.name})`).join(", ")}. ${ACTIVE ? `Em andamento: §c${ACTIVE.ev.name}§7.` : "Nenhum em andamento."} Eles ocorrem sozinhos quando você está perto de uma nação ameaçada.`);
-  if (!p.hasTag(ADMIN_TAG)) return say(p, "§cSem permissão.");
+  if (!isAdmin(p)) return say(p, "§cSem permissão.");
   if (a === "parar") { if (ACTIVE) finish(false); return say(p, "§aEvento encerrado."); }
   if (a === "iniciar") {
     const ev = WAR_EVENTS[args[1]]; if (!ev) return say(p, "§7Ids: " + Object.keys(WAR_EVENTS).join(", "));

@@ -15,10 +15,10 @@
 // Mundos antigos: cidade v1 já construída continua como está (nada é apagado); v1 incompleta é concluída com o gerador novo no mesmo lugar;
 // "!aldeia refazer <id>" reconstrói no mesmo lugar com o gerador novo.
 import { world, system } from "@minecraft/server";
+import { isAdmin } from "../core/perm.js";
 import { SETTLEMENT_LIST, TEMPEST_EXTRA, FACTIONS } from "../data/factions.js";
 import { tempestInfo } from "./tempest.js";
 import { say } from "../core/utils.js";
-import { ADMIN_TAG } from "../config.js";
 import { enqueue, holdRegion, heightRange } from "./placer.js";
 import { wgRecords } from "./worldgen.js";
 import { isProtectedPos } from "./arenas.js";
@@ -268,7 +268,7 @@ function ensureNpcs(key, c, npcs, mobs, spots, mobSpots) {
 }
 
 // ------------------------------------------------------------ laço principal (barato: 1 passo por 40 ticks)
-function announce(def, s) { const q = nearestPlayer(s.x, s.z, 200); if (q) say(q, `§6[Mundo] §f${FACTIONS[def.faction].color}${def.name}§f foi avistada em §e${s.x}, ${s.z}§f. Use §e!mundo§f para ver os territórios.`); }
+function announce(def, s) { const q = nearestPlayer(s.x, s.z, 200); if (q) say(q, `§6[Mundo] §f${FACTIONS[def.faction].color}${def.name}§f foi avistada em §e${s.x}, ${s.z}§f. Veja os territórios em §eRelógio > Mundo e Facções§f.`); }
 function step() {
   if (world.getAllPlayers().length === 0 || busy) return;
   tick++;
@@ -302,7 +302,7 @@ export function startSettlements() {
 
 // ------------------------------------------------------------ comando: !aldeia [lista | tp <id> | refazer <id> | diag]
 export function settlementsCmd(p, args) {
-  const a = (args[0] ?? "").toLowerCase(), admin = p.hasTag(ADMIN_TAG), st = load();
+  const a = (args[0] ?? "").toLowerCase(), admin = isAdmin(p), st = load();
   if (a === "diag") { if (!admin) return say(p, "§cSem permissão."); for (const l of cityStats.log.slice(-10)) say(p, `§7${l}`); return say(p, `§7obra: ${cityStats.cmds} comandos, ${cityStats.blocks} blocos, falhas ${cityStats.fails}, esperas ${cityStats.waits}, fundação completada ${cityStats.underpin}`); }
   if (a === "tp" || a === "refazer") {
     if (!admin) return say(p, "§cSem permissão.");

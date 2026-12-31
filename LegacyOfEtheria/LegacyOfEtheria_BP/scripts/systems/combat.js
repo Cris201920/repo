@@ -166,7 +166,7 @@ function hitFull(attacker, target, n) {
   target.applyDamage(keep > 0 ? n / keep : n, { cause: "magic", damagingEntity: attacker });
   if (!worldPvp() && system.currentTick - (warnAt.get(attacker.id) ?? -1e9) > 2400) {   // no máximo um aviso a cada 2 min
     warnAt.set(attacker.id, system.currentTick);
-    try { attacker.sendMessage("§6[Etheria] §cO \"Fogo amigo\" deste mundo está desligado e pode bloquear o dano entre jogadores. §7Ligue nas configurações do mundo, ou um administrador usa §f!pvp on§7."); } catch { /* ignore */ }
+    try { attacker.sendMessage("§6[Etheria] §cO \"Fogo amigo\" deste mundo está desligado e pode bloquear o dano entre jogadores. §7Ligue nas configurações do mundo, ou um administrador usa §fRelógio > Comandos > PvP: ligar§7."); } catch { /* ignore */ }
   }
   return n;
 }

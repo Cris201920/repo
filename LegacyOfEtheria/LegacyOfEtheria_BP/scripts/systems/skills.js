@@ -34,7 +34,18 @@ export function cdLeft(player, key) {
 export function setCdHook(fn) { cdHook = fn; }
 /** inicia a recarga de uma habilidade (segundos) - usado pela passiva do Domo (systems/domepassive.js) para dividir a recarga com a ativa */
 export function startCd(player, key, seconds) { setCd(player, key, seconds); }
+// 8.32: MODO SEM CUSTO (comando "livre"): mana e vigor de graça e recarga de no máximo meio segundo; vale até sair do mundo
+const FREE = new Set();
+export const isFree = (player) => FREE.has(player?.id);
+export function setFree(player, on) { if (on) FREE.add(player.id); else FREE.delete(player.id); }
+/** zera as recargas (e a barra no slot da hotbar). Devolve quantas estavam correndo. */
+export function resetCooldowns(player) {
+  const m = cooldowns.get(player.id); let n = 0; if (!m) return 0;
+  for (const [k, t] of m) if (t > system.currentTick) { n++; if (k !== "w" && cdHook) { try { cdHook(player, k, 1); } catch { /* ignore */ } } }
+  m.clear(); return n;
+}
 function setCd(player, key, seconds) {
+  if (FREE.has(player.id)) seconds = Math.min(seconds, 0.5);
   let m = cooldowns.get(player.id); if (!m) { m = new Map(); cooldowns.set(player.id, m); }
   const ticks = Math.floor(seconds * 20);
   m.set(key, system.currentTick + ticks);
@@ -61,7 +72,7 @@ export function restoreCooldowns(player) {
 }
 export function dropSkillState(id) {
   try { casting.get(id)?.handle?.cancel?.("saiu"); } catch { /* ignore */ }
-  casting.delete(id); cooldowns.delete(id); summons.delete(id); noteState.delete(id);
+  casting.delete(id); FREE.delete(id); cooldowns.delete(id); summons.delete(id); noteState.delete(id);
 }
 
 // ------------------------------------------------------------ aprender / equipar
@@ -93,7 +104,9 @@ export function learnSkill(player, id) {
 export function grantSkill(player, id, opts = {}) {
   const d = getData(player), sk = SKILLS[id];
   if (!sk || hasSkill(d, id)) return;
-  d.unlockedSkills.push(id); try { queueSkillAnnounce(player, id); } catch { /* ignore */ }
+  d.unlockedSkills.push(id);
+  if (opts.silent) { markDirty(player); return; }   // 8.32: comandos que ensinam centenas de uma vez: sem uma fala do Sábio para cada
+  try { queueSkillAnnounce(player, id); } catch { /* ignore */ }
   try { learn(player, sk.cat === "Magia" ? "magic" : "skills", id, sk.name, {}, true); } catch { /* ignore */ }
   markDirty(player);
   emit(EV.SKILL_LEARNED, { player, id });
@@ -114,6 +127,12 @@ export function equipSkill(player, id, slot) {
   return r.ok;
 }
 export function unequipSkill(player, id) { return EquippedSkillManager.unequip(player, id).ok; }
+/** 8.32: tira a habilidade do jogador (e o item dela da hotbar) */
+export function forgetSkill(player, id) {
+  const d = getData(player); if (!hasSkill(d, id)) return false;
+  if (d.equippedSkills.includes(id)) unequipSkill(player, id);
+  d.unlockedSkills = d.unlockedSkills.filter((x) => x !== id); markDirty(player); return true;
+}
 
 // ------------------------------------------------------------ mira e alvos
 // 10.x: a mira prefere a CRIATURA ao bloco. 1) raio exato da visão (o alvo válido mais perto antes da parede; mobs inválidos na frente
@@ -393,6 +412,7 @@ export const CAST = Object.freeze({ READY: "READY", COOLDOWN: "COOLDOWN", LOCKED
 
 /** Custo real (mana/stamina) já com redução de custo e despertar. */
 export function skillCost(player, sk, d = getData(player), s = getStats(player)) {
+  if (FREE.has(player.id)) return { mana: 0, stamina: 0 };
   let mod = 1; try { if (COST_MOD) mod = Math.max(1, COST_MOD(player, sk) || 1); } catch { /* ignore */ }
   return { mana: Math.ceil((sk.mana ?? 0) * (1 - s.manaCost / 100) * (d.awakened?.[sk.id] ? 0.8 : 1) * mod), stamina: sk.stamina ?? 0 };
 }
@@ -409,7 +429,7 @@ export function disabledReason(player, sk) {
 /** Verifica TUDO antes de gastar qualquer coisa: desbloqueio -> estado -> recarga -> mana -> stamina. */
 export function checkCast(player, id, o = {}) {
   const d = getData(player), sk = SKILLS[id];
-  if (!sk || sk.type !== "active" || !hasSkill(d, id)) return { ok: false, state: CAST.LOCKED, msg: "Habilidade indisponível." };
+  if (!sk || sk.type !== "active" || (!o.force && !hasSkill(d, id))) return { ok: false, state: CAST.LOCKED, msg: "Habilidade indisponível." };
   if (isCinematic(player)) return { ok: false, state: CAST.DISABLED, msg: "Transformação em andamento.", quiet: true };
   const dis = disabledReason(player, sk); if (dis) return { ok: false, state: CAST.DISABLED, msg: dis };
   for (const g of BLOCK_GUARDS) { try { const m = g(player, sk); if (m) return { ok: false, state: CAST.DISABLED, msg: m }; } catch { /* ignore */ } }

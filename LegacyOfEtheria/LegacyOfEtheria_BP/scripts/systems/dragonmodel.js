@@ -26,7 +26,7 @@ export function setDragonModel(p, toCubes) {
   if (!canBuild(p)) return "§cSó o dono do mundo (ou um administrador) troca o modelo dos dragões e das feras.";
   cubes = !!toCubes; try { world.setDynamicProperty(WORLD_KEY, cubes); } catch { /* ignore */ }
   syncAll();
-  return `§6[Etheria] §7Modelo dos dragões e das feras: §f${modelName()}§7. ${cubes ? "Para voltar à malha: §f!dragao malha" : "Se algum ficar invisível: §f!dragao cubos"}`;
+  return `§6[Etheria] §7Modelo dos dragões e das feras: §f${modelName()}§7. ${cubes ? "Para voltar à malha: §fRelógio > Comandos > Desempenho" : "Se algum ficar invisível: §fRelógio > Comandos > Desempenho"}`;
 }
 export function startDragonModel() {
   system.run(() => { try { cubes = world.getDynamicProperty(WORLD_KEY) === true; } catch { cubes = false; } syncAll(); });

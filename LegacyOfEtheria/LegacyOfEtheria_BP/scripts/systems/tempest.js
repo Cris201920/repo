@@ -166,7 +166,7 @@ function tempestStep() {
 }
 function announce(p) {
   if (S.ann) return; S.ann = 1; save();
-  say(p, `§6[Etheria] §fVocê sente uma presença enorme à distância: a §eCidade de Tempest§f surgiu em §e${S.x}, ${S.y}, ${S.z}§f. Use §e!tempest§f para ver a rota.`);
+  say(p, `§6[Etheria] §fVocê sente uma presença enorme à distância: a §eCidade de Tempest§f surgiu em §e${S.x}, ${S.y}, ${S.z}§f. A rota está em §eRelógio > Comandos > Mundo e viagem§f.`);
 }
 
 /** Ponto seguro de entrada (calculado dos ladrilhos reais em tools/tempest_pack.py: chão plano, seco, 3 blocos de ar acima, olhando para o centro).
@@ -206,12 +206,12 @@ function autoGenerate() {
       if (!S.spawnSet) {
         S.spawnSet = 1; save();
         try { world.setDefaultSpawnLocation({ x: Math.floor(sp.x), y: Math.floor(sp.y), z: Math.floor(sp.z) }); } catch (e) { console.warn(`[Etheria] spawn do mundo: ${e}`); }
-        tell(`§6[Tempest] §aA Cidade de Tempest está pronta em §e${S.x}, ${S.y}, ${S.z}§a. Use §e!tempest ir§a para ir até lá.`);
+        tell(`§6[Tempest] §aA Cidade de Tempest está pronta em §e${S.x}, ${S.y}, ${S.z}§a. Para ir até lá: §eRelógio > Comandos > Mundo e viagem§a.`);
       }
       return;
     }
     if (++autoTries <= 12) system.runTimeout(autoGenerate, 200);
-    else console.warn("[Etheria] Tempest: não foi possível concluir a geração automática (veja !tempest).");
+    else console.warn("[Etheria] Tempest: não foi possível concluir a geração automática.");
   });
 }
 
@@ -265,7 +265,7 @@ export function tempestCmd(p, args) {
     return buildTempestAt(p);
   }
   const i = load() && tempestInfo();
-  if (!i) return say(p, "§7A Cidade de Tempest ainda está sendo localizada. Aguarde alguns segundos ou use §e!tempest aqui§7.");
+  if (!i) return say(p, "§7A Cidade de Tempest ainda está sendo localizada. Aguarde um pouco.");
   const l = p.location, dx = Math.round(i.x - l.x), dz = Math.round(i.z - l.z);
   say(p, `§6[Tempest] §fCentro: §e${i.x}, ${i.y}, ${i.z}§f · distância §e${Math.round(Math.hypot(dx, dz))}§f blocos · construída: §e${i.done}/${i.total}§f ladrilhos${S.lastErr && i.done < i.total ? `§c (último erro: ${S.lastErr})` : ""}.`);
 }
@@ -346,8 +346,8 @@ export function buildTempestAt(p, done) {
   let last = -1;
   ensureTempest((sp) => {
     const i = tempestInfo();
-    if (sp) say(p, `§a[Tempest] Cidade completa: ${i.done}/${i.total} ladrilhos. Use §e!tempest ir§a para ir à entrada.`);
-    else say(p, `§c[Tempest] Construída ${i?.done ?? 0}/${i?.total ?? 64}. ${S?.lastErr ? "Motivo: " + S.lastErr : "Entrada ainda não verificada."} Use §e!tempest aqui§c de novo para completar.`);
+    if (sp) say(p, `§a[Tempest] Cidade completa: ${i.done}/${i.total} ladrilhos. Para ir à entrada: §eRelógio > Comandos > Mundo e viagem§a.`);
+    else say(p, `§c[Tempest] Construída ${i?.done ?? 0}/${i?.total ?? 64}. ${S?.lastErr ? "Motivo: " + S.lastErr : "Entrada ainda não verificada."} Ela continua sozinha quando houver gente por perto.`);
     done?.(sp);
   }, 0, (n, total) => { if (n >= 0 && n - last >= 16) { last = n; say(p, `§7[Tempest] ${n}/${total} ladrilhos colocados...`); } });
 }

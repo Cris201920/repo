@@ -93,7 +93,7 @@ def(P("life_steal", { name: "Roubo de Vida", cat: "Passiva", rarity: "rare", lev
 // Voo Livre (systems/flight.js): voo controlado por script (não é o voo criativo nativo; ver limitações no cabeçalho de flight.js).
 // Aprendível por todos só em nível alto (nível 50, 5 pontos, exige Teletransporte); raças/formas voadoras recebem por progressão (config FLIGHT.stages).
 def(P("free_flight", { name: "Voo Livre", cat: "Passiva", rarity: "legendary", level: 50, sp: 5, req: ["teleport"],
-  desc: "Voe sem Elytra. SEGURE PULAR para decolar e subir; AGACHE para descer; sem tocar em nada você paira. Mova-se normalmente para os lados. Pousar desliga o voo e não causa dano de queda. Ative/desative neste menu ou com !voo. Sem custo e sem recarga." }));
+  desc: "Voe sem Elytra. SEGURE PULAR para decolar e subir; AGACHE para descer; sem tocar em nada você paira. Mova-se normalmente para os lados. Pousar desliga o voo e não causa dano de queda. Ative/desative neste menu ou em Relógio > Comandos. Sem custo e sem recarga." }));
 
 // ---------------------------------------------------------------- RACIAIS (concedidas pela raça/evolução)
 def(P("human_will", { name: "Vontade Humana", cat: "Racial", rarity: "uncommon", level: 1, sp: 0, desc: "+10% de XP ganho.", stats: { xp: 10 } }));

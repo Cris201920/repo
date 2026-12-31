@@ -231,7 +231,7 @@ export function startOrigin() {
         d.origin = "wild"; markDirty(p); saveNow(p);
         if (!tempestHasSite()) system.runTimeout(locateTempestLazy, 200);
         if (!d.raceChosen) system.runTimeout(() => { if (p.isValid && !getData(p).raceChosen) openRacePick(p); }, 100);
-        system.runTimeout(() => { if (p.isValid) say(p, "§6[Etheria] §fA §eCidade de Tempest§f existe em algum lugar deste mundo. Use §e!tempest§f para ver a direção, ou explore até encontrá-la."); }, 400);
+        system.runTimeout(() => { if (p.isValid) say(p, "§6[Etheria] §fA §eCidade de Tempest§f existe em algum lugar deste mundo. A direção está em §eRelógio > Comandos > Mundo e viagem§f, ou explore até encontrá-la."); }, 400);
       } catch (e) { console.warn(`[Etheria] nascimento: ${e}`); }
     }, 20);
   });

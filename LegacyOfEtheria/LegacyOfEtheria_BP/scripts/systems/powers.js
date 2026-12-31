@@ -88,7 +88,7 @@ export function powersProgress(player) {
   }
   if (!hasSkill(d, "creator") && hasSkill(d, "anti_skill") && d.level >= 70 && (d.bossKills?.yuuki_kagurazaka ?? 0) > 0) {
     grantSkill(player, "creator"); toast(player, "§5§lCRIADOR", "§7Poder de Yuuki conquistado");
-    say(player, "§5§l[Criador] §r§7Você dominou o §fCriador§7: forje suas próprias habilidades em Habilidades > Árvore de Poderes > Criador (ou §f!criar§7).");
+    say(player, "§5§l[Criador] §r§7Você dominou o §fCriador§7: forje suas próprias habilidades em Habilidades > Árvore de Poderes > Criador.");
     markDirty(player); return true;
   }
   return false;

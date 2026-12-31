@@ -3,6 +3,7 @@
 // Orçamento por tick e 3 níveis de detalhe (alto/reduzido/desligado) protegem o desempenho no celular.
 import { MolangVariableMap, system, world } from "@minecraft/server";
 import { getData } from "../core/db.js";
+import { fxGov } from "../core/tps.js";
 import { isValid, add, norm, sub, dist, rand } from "../core/utils.js";
 import { PART_FX, PART_COL, PART_INFO } from "../data/partmap.gen.js";   // gerado por tools/partports.py (partículas portadas dos mods de referência)
 
@@ -27,9 +28,11 @@ const KMAP = { extreme: 1.7, ultra: 1.3, high: 1, medium: 0.7, low: 0.4, off: 0 
 export const fxStats = () => ({ perTick: (system.currentTick === tickMark ? Math.max(used, lastUsed) : 0) + (system.currentTick === fxMark ? fxUsed : 0), peak: peakUsed, total: totalUsed });
 
 export function lvl(p) { try { return p ? getData(p).settings.fx : "high"; } catch { return "high"; } }
+/** freio automático (1 = efeitos cheios); desligável em Configurações */
+export function govOf(p) { const g = fxGov(); if (g >= 1) return 1; try { return p && getData(p).settings.autoFx === false ? 1 : g; } catch { return g; } }
 export function ctx(p, power = 1, dim = undefined) {   // sem jogador: usa a dimensão informada (efeitos de chefes/zonas)
-  const lv = lvl(p);
-  return { p, dim: p?.dimension ?? dim, lv, k: KMAP[lv] ?? 0, power, tier: 1 };
+  const lv = lvl(p), g = govOf(p);   // 8.32: com o servidor lento, menos partículas (core/tps.js)
+  return { p, dim: p?.dimension ?? dim, lv, k: (KMAP[lv] ?? 0) * g, g, power, tier: 1 };
 }
 /** Escala uma contagem pelo nível de detalhe. */
 export const nn = (c, n) => (c.k <= 0 ? 0 : Math.max(1, Math.round(n * c.k)));
@@ -46,7 +49,7 @@ function ownCap(c) {
 function canSpawn(c) {
   if (c.k <= 0) return false;
   if (system.currentTick !== tickMark) { lastUsed = used; if (used > peakUsed) peakUsed = used; tickMark = system.currentTick; used = 0; }
-  if (used >= CAP[c.lv]) return false;
+  if (used >= CAP[c.lv] * (c.g ?? 1)) return false;
   if (c.cap && !ownCap(c)) return false;
   used++; totalUsed++; return true;
 }
@@ -248,7 +251,7 @@ function canFx(c) {
   if (c.k <= 0) return false;
   const now = system.currentTick;
   if (now !== fxMark) { fxMark = now; fxUsed = 0; }
-  if (fxUsed >= (FXCAP[c.lv] ?? 0)) return false;
+  if (fxUsed >= (FXCAP[c.lv] ?? 0) * (c.g ?? 1)) return false;
   fxUsed++; totalUsed++; return true;
 }
 /** Uma partícula portada ("etheria:fx_*"; ids fora de PART_INFO são ignorados). o: { col: nome de PAL | [r,g,b] (só vale para sprites que aceitam tinta), s: escala do tamanho }. */

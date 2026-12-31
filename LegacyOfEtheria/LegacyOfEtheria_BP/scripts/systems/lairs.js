@@ -79,7 +79,7 @@ function openLair(p, k) {
   const s = lairOf(k), d = lairDef(k), c = lairCenter(s), dx = c.x - p.location.x, dz = c.z - p.location.z, w = waitMs(s), on = track.get(p.id) === k;
   const body = `§7Chefe: §f${bossName(k)}\n§7Nível indicado: ${lvCol(p, d.lvl)}${d.lvl}§7 (você: §f${getData(p).level ?? 1}§7)\n§7Local: §e${c.x}, ${c.y}, ${c.z}\n§7Distância: §f${Math.round(Math.hypot(dx, dz))} blocos§7 ao §f${compass(dx, dz)}\n§7Situação: ${w ? `§cderrotado§7, volta em §f${Math.ceil(w / 60000)} min` : "§ano covil"}\n§7Baús de tesouro: §f${d.chests.length}`;
   menu(p, `§l§4${d.name.toUpperCase()}`, body, [
-    { text: on ? "§lParar de rastrear" : "§lRastrear no caminho\n§r§8Seta e distância na tela", icon: "textures/items/compass_item", run: () => { trackLair(p, on ? null : k); say(p, on ? "§7Rastreamento desligado." : `§6[Covis] §fSiga a seta até §e${d.name}§f.`); } },
+    { text: on ? "§lParar de rastrear" : "§lRastrear no caminho\n§r§8Seta e distância na tela", icon: "menu_ranking", run: () => { trackLair(p, on ? null : k); say(p, on ? "§7Rastreamento desligado." : `§6[Covis] §fSiga a seta até §e${d.name}§f.`); } },
     { text: "§8« Voltar", run: () => openLairs(p) }]);
 }
 /** menu "Covis dos Chefes" */

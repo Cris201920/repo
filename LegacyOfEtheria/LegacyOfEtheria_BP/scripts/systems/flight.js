@@ -184,7 +184,7 @@ export function flightEligible(d) {
 export function flightProgress(p) {
   const d = getData(p); if (flightUnlocked(d) || !flightEligible(d)) return false;
   grantSkill(p, FLIGHT.skill, { noEquip: true });
-  say(p, "§b§l[Voo Livre] §r§7Seu poder permite voar! Ative/desative em §fHabilidades > Passivas§7 (ou §f!voo§7). Segure §fpular§7 para decolar; §fagachar§7 para descer. §6Super Voo:§7 no ar, segure o movimento ~1,5 s (ou corra) e voe para onde olha; mergulhe no chão para o §fimpacto§7; golpeie um mob para §fagarrar§7 e de novo para §farremessar§7 (§f!cratera§7 liga/desliga a quebra de blocos).");
+  say(p, "§b§l[Voo Livre] §r§7Seu poder permite voar! Ative/desative em §fHabilidades > Passivas§7. Segure §fpular§7 para decolar; §fagachar§7 para descer. §6Super Voo:§7 no ar, segure o movimento ~1,5 s (ou corra) e voe para onde olha; mergulhe no chão para o §fimpacto§7; golpeie um mob para §fagarrar§7 e de novo para §farremessar§7 (a quebra de blocos se desliga em §fRelógio > Comandos§7).");
   return true;
 }
 /** descrição dos requisitos (menu). */

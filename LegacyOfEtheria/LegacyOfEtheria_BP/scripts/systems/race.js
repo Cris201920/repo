@@ -7,7 +7,7 @@ import { say, toast, playSound, countItem, removeItem } from "../core/utils.js";
 import { RACES, stageOf, nextStages, raceOf, isLordStage } from "../data/races.js";
 import { CLASSES } from "../data/classes.js";
 import { applyDerivedStats } from "./stats.js";
-import { grantSkill, hasSkill } from "./skills.js";
+import { grantSkill, hasSkill, forgetSkill } from "./skills.js";
 import { SKILLS } from "../data/skills.js";
 import { evoChanges } from "../data/racecard.js";
 import { rarityOf } from "../data/skillfmt.js";
@@ -87,11 +87,12 @@ function lordDemonSage(player) {
   const L = [[0, "Analisando..."], [30, "Requisitos confirmados."], [60, "Processo evolutivo iniciado."], [150, "Evolução concluída."], [190, "§dLord Demônio§b registrado."]];
   for (const [t, m] of L) system.runTimeout(() => { try { sageText(player, `§f${m}`); } catch { /* ignore */ } }, t);
 }
-export function evolve(player, stageId) {
+/** opts.free (comando de administrador): sem requisitos nem custo */
+export function evolve(player, stageId, { free = false } = {}) {
   const d = getData(player);
   const opts = nextStages(d).filter((s) => s.id === stageId);
   if (opts.length === 0) return { ok: false, msg: "Evolução inválida." };
-  const st = opts[0], why = evolveCheck(player, st);
+  const st = free ? { ...opts[0], cost: 0, item: null } : opts[0], why = free ? null : evolveCheck(player, st);
   if (why) { sysSay(player, "raceevo", "fail"); return { ok: false, msg: why }; }
   if (isLordStage(st.id)) return beginLord(player, st);   // 7.x: Lord Demônio = sequência de 1 minuto (systems/lordevo.js)
   const scene = sceneOn(player);   // 6.35: com a cena da Voz do Mundo, sem título/voz/chat antigos
@@ -151,6 +152,22 @@ export function finishLord(player, stageId) {
 }
 /** jogador voltou com uma evolução pendente (o jogo caiu no meio): conclui */
 export function resumeLord(player) { try { const d = getData(player); if (d.lordEvo && !lordEvolving(player)) return finishLord(player, d.lordEvo.stage); } catch { /* ignore */ } return false; }
+
+/** 8.32 (administrador): troca de raça/estágio na hora. Tira as habilidades que só a raça antiga dava e concede as do caminho até o estágio. */
+export function forceRace(player, raceId, stageId) {
+  const r = RACES[raceId]; if (!r) return false;
+  const d = getData(player), st = r.stages[stageId ?? r.root]; if (!st) return false;
+  const path = [st.id]; for (let k = st.id, n = 0; k !== r.root && n < 12; n++) { const up = Object.values(r.stages).find((s) => s.next?.includes(k)); if (!up) break; path.unshift(up.id); k = up.id; }
+  const keep = new Set(path.flatMap((k) => r.stages[k].skills ?? [])), old = d.race !== raceId ? Object.values(raceOf(d).stages).flatMap((s) => s.skills ?? []) : Object.values(r.stages).flatMap((s) => s.skills ?? []);
+  for (const id of new Set(old)) if (!keep.has(id) && hasSkill(d, id) && !(SKILLS[id]?.sp > 0)) forgetSkill(player, id);
+  if (d.race !== raceId) { delete d.lineage; d.lform = "base"; d.lcool = 0; }
+  delete d.lordEvo; d.race = raceId; d.raceStage = st.id; d.raceChosen = true;
+  for (const id of keep) grantSkill(player, id, { silent: true });
+  applyDerivedStats(player); refreshName(player); try { applyRaceLook(player); } catch { /* ignore */ }
+  checkAchievements(player); updateRanking(player); saveNow(player);
+  fx(player.dimension, player.location, "transform", player, 2); toast(player, `${r.color}§l${st.name}`, `§7${r.name}`);
+  return true;
+}
 
 export function classCheck(player, cls) {
   const d = getData(player);

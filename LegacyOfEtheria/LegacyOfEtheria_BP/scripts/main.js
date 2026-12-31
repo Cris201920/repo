@@ -4,6 +4,7 @@ import { world, system, ItemStack } from "@minecraft/server";
 import { VERSION, WORLDGEN } from "./config.js";
 import { getData, forget, startAutosave, saveNow } from "./core/db.js";
 import { applyDerivedStats, dropStats } from "./systems/stats.js";
+import { startTps } from "./core/tps.js";
 import { startLoop } from "./systems/loop.js";
 import { startCombat } from "./systems/combat.js";
 import { startPower } from "./systems/power.js";
@@ -216,6 +217,7 @@ system.run(() => {
   startForge();
   startDiscovery();
   try { startNaming(); startSoulCorridor(); startDemonSummon(); } catch (e) { console.warn(`[Etheria] nomeação/demônios: ${e}`); }
+  startTps();
   startLoop();
   registerCommands();
   console.warn(`[Etheria] v${VERSION} carregado.`);

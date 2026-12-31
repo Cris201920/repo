@@ -4,10 +4,11 @@
 // os abandonados somem em 5 min sem ninguém a 96 blocos. Números em config.js (SPAWN). O Altar e o !boss continuam com a arena exclusiva.
 // Admin: !boss [id] força a aparição (id parcial vale), !boss lista.
 import { world, system } from "@minecraft/server";
+import { isAdmin } from "../core/perm.js";
 import { MOBS } from "../data/mobs.gen.js";
 import { getData } from "../core/db.js";
 import { say, toast, playSound, isValid, rand, pick } from "../core/utils.js";
-import { ADMIN_TAG, SPAWN } from "../config.js";
+import { SPAWN } from "../config.js";
 import { placeArenaNear, keyOfBoss } from "./arenas.js";
 import { groundAt } from "./worldgen.js";
 import { lairOf } from "./lairstore.js";
@@ -181,12 +182,12 @@ function tickSpawner() {
 }
 
 export function bossCmd(p, args) {
-  if (!p.hasTag(ADMIN_TAG)) return say(p, "§cApenas administradores (tag §f" + ADMIN_TAG + "§c).");
+  if (!isAdmin(p)) return say(p, "§cSó administradores. §7Quem pode usar comandos do jogo digita §f/function etheria/admin§7 uma vez.");
   const q = (args[0] ?? "").toLowerCase();
   if (q === "auditar") return auditCmd(p);
-  if (!q || q === "lista") return say(p, "§6[Etheria] §7Bosses errantes: §f" + POOL.map((b) => b.id).join(", ") + "§7. Uso: §f!boss <id>");
-  const hit = POOL.find((b) => b.id === q) ?? POOL.find((b) => b.id.includes(q));
-  if (!hit) return say(p, "§cNenhum boss com esse nome. Use §f!boss lista§c.");
+  if (!q || q === "lista") return say(p, "§6[Etheria] §7Chefes: §f" + bossPool().map((b) => b.id).join(", ") + "§7. Use §f/function etheria/chefe/§7 e o nome, ou Relógio > Comandos > Chefes e estruturas.");
+  const L = bossPool(), hit = L.find((b) => b.id === q) ?? L.find((b) => b.id.includes(q));
+  if (!hit) return say(p, "§cNenhum chefe com esse nome. Veja a lista em Relógio > Comandos > Chefes e estruturas.");
   summonBoss(p, hit.id, (r) => { if (!r.ok) say(p, "§c" + r.why); });
 }
 
@@ -194,6 +195,8 @@ export function startBossSpawn() { system.runInterval(tickSpawner, 100); }
 
 /** ids que o sorteio errante pode invocar (auditoria de bosses) */
 export const bossPoolIds = () => POOL.map((b) => b.id);
+/** 8.32: chefes que o comando/painel invoca: os do Altar + os três de sigilo */
+export const bossPool = () => [...Object.values(BOSS_BY_TYPE).map((b) => ({ id: b.type.replace(/^etheria:/, ""), name: b.name, hp: b.hp })), ...POOL].filter((b, i, a) => a.findIndex((x) => x.id === b.id) === i);
 
 
 // ---------------------------------------------------------------- 6.99: ALTAR DE INVOCAÇÃO (Relógio > Altar de Invocação, ou /function etheria/altar)
